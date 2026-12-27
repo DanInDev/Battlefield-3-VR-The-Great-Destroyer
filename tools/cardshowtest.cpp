@@ -1,8 +1,9 @@
 // The cards of the player's own controller (src/cardshow.h), checked:
 //   a1  every act on every controller: a button that is there (a Quest: no D-pad, no View), named with its hand; what has no button is refused, exactly those
 //   a2  the controllers' names as the headsets' runtimes give them
-//   a3  every picture: the controller and the lit control are there and in the ring, it moves, never more pieces than the card takes
-//   a4  the words fit, for every act of every controller with the longest words of the lessons
+//   a3  every picture: the controller and the lit control are there and in the ring, it moves, never more pieces than the card takes; the tank's cabin's two:
+//       both controllers with the screen between them go from his face or to it, in the ring all the way, their grips lit at the screen's ends
+//   a4  the words fit, for every act of every controller with the longest words of the lessons; what takes two lines more is broken well, both of one size
 //   a5  in a quarter of a second, out in 0.4, one over the other
 //   a6  where it stands: under the sight and the cross, as wide as wanted, still while he looks about a little, after him on foot, with the seat in a seat
 //   a7  the mod's own code from Show to the window on Windows' software device: both eyes, the animation moving, the state put back, nothing with "cards 0", nothing
@@ -23,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/cabinrun.h"
 #include "../src/cardart.h"
 #include "../src/carddraw.h"
 #include "../src/cardfade.h"
@@ -76,6 +78,8 @@ std::atomic<int> g_seat{0};
 namespace overlay {
 int EyePicturesSoFar() { return test::g_eyes; }
 bool PictureBlurred() { return test::g_blurred; }
+int LastFramePictures() { return test::g_eyes; }
+bool LastFrameBlurred() { return test::g_blurred; }
 }  // namespace overlay
 namespace tutorialrun {
 std::atomic<bool> g_up{false};
@@ -136,8 +140,8 @@ void Keys() {
             default: break;
             }
             const std::string name = k.name;
-            for (const char* no : {"D-PAD", "DPAD", "VIEW", "SELECT", "STEAM", "SYSTEM"})
-                ok &= name.find(no) == std::string::npos;
+            for (const char* no : {"D-PAD", "DPAD", "VIEW", "SELECT", "STEAM", "SYSTEM"})  // (the cabin's two name what is done, no button: "THE FULL VIEW")
+                ok &= name.find(no) == std::string::npos || k.how == How::kPush || k.how == How::kPull;
             ok &= h.f != Family::kQuest || (name.find("PAD") == std::string::npos && name.find("MENU") == std::string::npos);
             // (Named by the hand it is in, where the name has a hand at all; the letter on its cap as the name says.)
             const bool left = name.find("LEFT ") != std::string::npos, right = name.find("RIGHT ") != std::string::npos;
@@ -234,8 +238,80 @@ void Pictures() {
                 bad += one;
             }
         }
-    Report("a3", "the pictures", bad.empty() && drawn == 169 && pieces < kMostSprites, "%d of them; the lit control %.0f to %.0f units large, moving by %.0f at least, %d pieces at the most%s", drawn, least, most,
+    Report("a3", "the pictures", bad.empty() && drawn == 183 && pieces < kMostSprites, "%d of them; the lit control %.0f to %.0f units large, moving by %.0f at least, %d pieces at the most%s", drawn, least, most,
            moves, pieces, bad.c_str());
+}
+
+// The tank's cabin's two cards, every controller's: what he carries (the pair with the screen) and the lit grips.
+void Carried() {
+    constexpr float per = 0.9f;
+    const Alike alike(per);
+    std::string bad;
+    float widest = 0.0f, least = 1e9f, tall = 1e9f;
+    for (int f = 0; f < kFamilies; ++f)
+        for (const Act act : {Act::kSitBack, Act::kSitIn}) {
+            const Family family = static_cast<Family>(f);
+            const Key k = cardkeys::KeyOf(family, act);
+            const Art art = Paint(family, k, 0, Text{}, per, alike);
+            // Where they stand at rest, and at the end of the way (a push: from his face up the picture; a pull: down to it).
+            const auto pair = [&](float t) {
+                const Sprites s = At(k, art.spot, 0, t);
+                for (int i = 0; i < s.count; ++i)
+                    if (s.s[i].layer == kRipple)
+                        return s.s[i];
+                return Sprite{};
+            };
+            const Sprite a = pair(0.35f), b = pair(2.7f);
+            const bool push = act == Act::kSitBack;
+            bool ok = a.layer == kRipple && b.layer == kRipple && a.alpha > 0.99f && b.alpha > 0.99f && (push ? a.at[1] == 0.0f && b.at[1] < -35.0f : a.at[1] < -35.0f && b.at[1] == 0.0f);
+            // (All of it that is solid, the glow left out, stays inside the ring's line.)
+            const ga::Picture& p = art.layer[kRipple];
+            float reach = 0.0f;
+            for (int y = 0; y < p.f.h; ++y)
+                for (int x = 0; x < p.f.w; ++x)
+                    if (p.at[(static_cast<size_t>(y) * p.f.w + x) * 4 + 3] > 0.97f) {
+                        const float ux = p.f.x0 + (x + 0.5f) / p.f.perUnit, uy = p.f.y0 + (y + 0.5f) / p.f.perUnit;
+                        for (const Sprite& at : {a, b})
+                            reach = (std::max)(reach, std::hypot(ux, uy + at.at[1]));
+                    }
+            ok &= reach < ga::kRing - 5.0f;
+            // The lit grips go with it, one at each end of the screen (a wand's two at each), white while they are held, and gone with it before it begins anew.
+            const auto grips = [&](float t, float (&x)[2], float& y, float& white, float& alpha) {
+                const Sprites s = At(k, art.spot, 0, t);
+                int n = 0;
+                x[0] = 1e9f, x[1] = -1e9f;
+                for (int i = 0; i < s.count; ++i)
+                    if (s.s[i].layer == kLit)
+                        ++n, x[0] = (std::min)(x[0], s.s[i].at[0]), x[1] = (std::max)(x[1], s.s[i].at[0]), y = s.s[i].at[1], white = s.s[i].white, alpha = s.s[i].alpha;
+                return n;
+            };
+            float x[2], y0 = 0.0f, y1 = 0.0f, white0 = 0.0f, white1 = 0.0f, alpha = 0.0f;
+            const int n = grips(0.35f, x, y0, white0, alpha);
+            ok &= n == (family == Family::kVive ? 4 : 2) && std::fabs(x[0] + x[1]) < 0.01f && x[1] > 40.0f;
+            grips(2.7f, x, y1, white1, alpha);
+            ok &= white0 == 0.0f && white1 > 0.99f && std::fabs((y1 - y0) - (b.at[1] - a.at[1])) < 0.01f;
+            grips(Period(k) - 0.01f, x, y1, white1, alpha);
+            ok &= alpha < 0.01f;
+            // Large enough to be seen: the lit grip's own size, a unit 2 minutes of arc.
+            const ga::Picture& l = art.layer[kLit];
+            float box[4] = {1e9f, 1e9f, -1e9f, -1e9f};
+            for (int y = 0; y < l.f.h; ++y)
+                for (int xx = 0; xx < l.f.w; ++xx)
+                    if (l.at[(static_cast<size_t>(y) * l.f.w + xx) * 4 + 3] > 0.97f) {
+                        const float ux = l.f.x0 + (xx + 0.5f) / l.f.perUnit, uy = l.f.y0 + (y + 0.5f) / l.f.perUnit;
+                        box[0] = (std::min)(box[0], ux), box[1] = (std::min)(box[1], uy), box[2] = (std::max)(box[2], ux), box[3] = (std::max)(box[3], uy);
+                    }
+            least = (std::min)(least, box[2] - box[0]), tall = (std::min)(tall, box[3] - box[1]), widest = (std::max)(widest, reach);
+            ok &= box[2] - box[0] > 9.0f && box[3] - box[1] > 23.0f;
+            if (!ok) {
+                char one[200];
+                std::snprintf(one, sizeof(one), " [%s %s: reaches %.0f, from %.0f to %.0f, %d grips, %.0f x %.0f]", cardkeys::FamilyName(family), cardkeys::ActName(act), reach, a.at[1], b.at[1], n,
+                              box[2] - box[0], box[3] - box[1]);
+                bad += one;
+            }
+        }
+    Report("a3", "the tank's cabin's two", bad.empty(), "from his face and to it on %d controllers, no further out than %.0f of the ring's %.0f units; the grips lit at the screen's ends, %.0f by %.0f units at the least%s", kFamilies, widest,
+           ga::kRing, least, tall, bad.c_str());
 }
 
 // ---- a4 ----
@@ -261,6 +337,21 @@ void Words() {
             }
         }
     Report("a4", "the words fit", fit == all, "%d of %d%s", fit, all, bad.c_str());
+    // The cabin's two have a line for the deed and two for how: nothing lost, both of one size, neither much longer than the other; all else as ever, two at the most.
+    bool two = true;
+    for (int a = 1; a < kActs; ++a) {
+        const Act act = static_cast<Act>(a);
+        const Key k = cardkeys::KeyOf(Family::kQuest, act);
+        if (k.part == Part::kNone)
+            continue;
+        Text t;
+        const bool made = cardtext::Make(k.name, cardkeys::Sample(act), kPerUnit, t), cabin = act == Act::kSitBack || act == Act::kSitIn;
+        two &= made && (cabin ? t.lines == 3 && t.line[1].h == t.line[2].h && t.line[1].w <= kWordsWide * kPerUnit && t.line[2].w <= kWordsWide * kPerUnit && (std::min)(t.line[1].w, t.line[2].w) > 0.6f * (std::max)(t.line[1].w, t.line[2].w)
+                              : t.lines <= 2);
+    }
+    Text none;
+    const bool word = !cardtext::Make("HOLD A", "SUPERCALIFRAGILISTICEXPIALIDOCIOUSLYLONG", kPerUnit, none) && none.lines == 1;  // (nowhere to break: the control alone)
+    Report("a4", "three lines", two && word, "the cabin's two alone have three, broken into halves of one size: %s; one word too long for a line leaves the control's name: %s", two ? "yes" : "NO", word ? "yes" : "NO");
 }
 
 // ---- a5 ----
@@ -453,6 +544,29 @@ void Places() {
         Report("a6", "in the tank's driver's seat", up2.aside < -15.0f && up2.aside + 0.5f * up2.wide < -8.0f && std::fabs(up2.under - 15.5f) < 1.0f && std::fabs(up2.facing) > 0.99f && nearest2 > 7.5f,
                "%.1f degrees to the left and %.1f under, its right edge %.1f from the middle; turning, looking away and down never nearer than %.1f", -up2.aside, up2.under, -(up2.aside + 0.5f * up2.wide), nearest2);
     }
+    // In the tank's cabin the same card stands before the screens: nearer, as large to the eye and in the same place; one that is up as he sits back glides there.
+    {
+        cardplace::Stand tank;
+        gripicon::Placed q;
+        const Camera at = Look(20, 0);
+        float turn[4] = {0, 0, 0, 1}, rows[9];
+        cardplace::SeatOf(at.rows, turn, rows);
+        tank.Step(at, rows, nullptr, dt, true, q, cardplace::kAsideDriving, cardplace::kAway);
+        const Where out = Seen(at, q);
+        float step2 = 0.0f, was2 = out.metres, off = 0.0f;
+        for (int i = 0; i < 144; ++i) {
+            tank.Step(at, rows, nullptr, dt, false, q, cardplace::kAsideDriving, cardplace::kAwayCabin);
+            const Where w = Seen(at, q);
+            step2 = (std::max)(step2, was2 - w.metres), was2 = w.metres;
+            off = (std::max)(off, (std::max)(std::fabs(w.aside - out.aside), (std::max)(std::fabs(w.under - out.under), std::fabs(w.wide - out.wide))));
+        }
+        cardplace::Stand anew;
+        gripicon::Placed r;
+        anew.Step(at, rows, nullptr, dt, true, r, cardplace::kAsideDriving, cardplace::kAwayCabin);
+        const Where in = Seen(at, r);
+        Report("a6", "in the tank's cabin", in.metres > 0.40f && in.metres < 0.47f && std::fabs(was2 - in.metres) < 0.01f && step2 < 0.08f && off < 0.05f && std::fabs(in.wide - out.wide) < 0.05f && std::fabs(in.aside - out.aside) < 0.05f,
+               "%.2f m away (the screens %.2f), %.1f degrees wide and %.1f to the left as in the full view; one that is up glides there, %.0f mm a frame at the most", in.metres, 0.50f, in.wide, -in.aside, step2 * 1000.0f);
+    }
     // He looks away: it waits, then comes before him; he leans: it stays where it is.
     int frames = 0;
     for (; frames < 600; ++frames) {
@@ -547,6 +661,45 @@ void Weapon(const char* text, std::string* left = nullptr) {
         *left = copy;
 }
 constexpr float kGround[4] = {0.043f, 0.063f, 0.078f, 1.0f};
+// The card's own drawing of one that is ready, a pixel of it for a pixel of the window, against the same layers laid together here.
+void AsOnSheets(Screen& s, Family family, Act act, const char* words, float t, const char* what) {
+    cardkeys::Key key;
+    Spot spot;
+    int side = 0, picture = -1;
+    for (const double end = Seconds() + 60.0; Seconds() < end && ((picture = carddraw::Ask(family, act, words)) < 0 || !carddraw::Prepare(s.ctx, picture));)
+        Sleep(4);
+    carddraw::Item item;
+    if (!carddraw::About(picture, key, spot, side)) {
+        Report("a7", what, false, "its picture was never ready");
+        return;
+    }
+    item.picture = picture, item.alpha = 1.0f, item.sprites = At(key, spot, side, t);
+    float box[4];
+    Box(box);
+    const int w = static_cast<int>(std::lround((box[2] - box[0]) * kPerUnit)), h = static_cast<int>(std::lround((box[3] - box[1]) * kPerUnit));
+    for (int i = 0; i < 4; ++i)  // (a pixel of it for a pixel of the window)
+        item.corners[0][i][0] = -1.0f + 2.0f * (i & 1 ? w : 0) / s.side, item.corners[0][i][1] = 1.0f - 2.0f * (i & 2 ? h : 0) / s.side, item.corners[0][i][2] = 0.5f, item.corners[0][i][3] = 1.0f;
+    item.in[0] = true;
+    s.ctx->ClearRenderTargetView(s.target, kGround);
+    carddraw::Draw(s.ctx, s.chain.window, &item, 1);
+    const std::vector<uint8_t> gpu = s.Back();
+    Text text;
+    cardtext::Make(key.name, words, kPerUnit, text);
+    const Art art = Paint(family, key, side, text, kPerUnit, Alike(kPerUnit));
+    ga::Picture cpu(Canvas(kPerUnit));
+    Compose(art, item.sprites, 1.0f, cpu);
+    double off = 0.0;
+    int many = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            for (int k = 0; k < 3; ++k) {
+                const float* c = &cpu.at[(static_cast<size_t>(y) * w + x) * 4];
+                const float d = std::fabs(c[k] + kGround[k] * (1.0f - c[3]) - gpu[(static_cast<size_t>(y) * 2 * s.side + x) * 4 + k] / 255.0f);
+                off += d, many += d > 0.12f;
+            }
+    off /= 3.0 * w * h;
+    Report("a7", what, off < 0.004 && many < w * h * 3 / 200, "off by %.4f on average, %d of %d numbers by more than 0.12", off, many, w * h * 3);
+}
 // A frame as the mod makes it: the hands' step, each eye's picture, the Present.
 void Frame(Screen& s, bool step = true) {
     s.ctx->ClearRenderTargetView(s.target, kGround);
@@ -612,39 +765,7 @@ void Whole(Screen& s) {
     Report("a7", "one asked for", seen >= 0.0 && n[0] > 8000 && std::abs(n[0] - n[1]) < n[0] / 40 && std::fabs(apart - want) < 0.8f && moved > 80 && Said("Cards: \"LEFT STICK: DRIVE\" comes up (the Steam Frame's, on foot") == 1,
            "there %.2f s after; %d pixels in the left eye, %d in the right, %.1f apart (%.1f wanted for 1.3 m); %d of them moved within a second", seen, n[0], n[1], apart, want, moved);
     // The same picture as the sheets have it: the card's own layers laid together here.
-    {
-        cardkeys::Key key;
-        Spot spot;
-        int side = 0, picture = carddraw::Ask(Family::kFrame, Act::kLeftStickMove, "DRIVE");
-        carddraw::Item item;
-        carddraw::About(picture, key, spot, side);
-        item.picture = picture, item.alpha = 1.0f, item.sprites = At(key, spot, side, 0.45f);
-        float box[4];
-        Box(box);
-        const int w = static_cast<int>(std::lround((box[2] - box[0]) * kPerUnit)), h = static_cast<int>(std::lround((box[3] - box[1]) * kPerUnit));
-        for (int i = 0; i < 4; ++i)  // (a pixel of it for a pixel of the window)
-            item.corners[0][i][0] = -1.0f + 2.0f * (i & 1 ? w : 0) / s.side, item.corners[0][i][1] = 1.0f - 2.0f * (i & 2 ? h : 0) / s.side, item.corners[0][i][2] = 0.5f, item.corners[0][i][3] = 1.0f;
-        item.in[0] = true;
-        s.ctx->ClearRenderTargetView(s.target, kGround);
-        carddraw::Draw(s.ctx, s.chain.window, &item, 1);
-        const std::vector<uint8_t> gpu = s.Back();
-        Text text;
-        cardtext::Make(key.name, "DRIVE", kPerUnit, text);
-        const Art art = Paint(Family::kFrame, key, side, text, kPerUnit, Alike(kPerUnit));
-        ga::Picture cpu(Canvas(kPerUnit));
-        Compose(art, item.sprites, 1.0f, cpu);
-        double off = 0.0;
-        int far_ = 0;
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
-                for (int k = 0; k < 3; ++k) {
-                    const float* c = &cpu.at[(static_cast<size_t>(y) * w + x) * 4];
-                    const float d = std::fabs(c[k] + kGround[k] * (1.0f - c[3]) - gpu[(static_cast<size_t>(y) * 2 * s.side + x) * 4 + k] / 255.0f);
-                    off += d, far_ += d > 0.12f;
-                }
-        off /= 3.0 * w * h;
-        Report("a7", "as on the sheets", off < 0.004 && far_ < w * h * 3 / 200, "off by %.4f on average, %d of %d numbers by more than 0.12", off, far_, w * h * 3);
-    }
+    AsOnSheets(s, Family::kFrame, Act::kLeftStickMove, "DRIVE", 0.45f, "as on the sheets");
     // The game's own state as it was.
     {
         ID3D11BlendState *blend = nullptr, *blend2 = nullptr;
@@ -733,6 +854,25 @@ void Whole(Screen& s) {
     const bool on = Frames(s, 60.0, [] { return cardshow::Up(); }) >= 0.0;
     cardshow::Hide();
     Report("a7", "a button that isn't there; the switch", refused && off && on, "refused and said once: %s; \"cards 0\" nothing: %s; no line again: %s", refused ? "yes" : "NO", off ? "yes" : "NO", on ? "there" : "NOT THERE");
+    // The tank's cabin: its two cards by the test's word, the second while he sits back; as on the sheets, their two controllers moved and mirrored.
+    tankrun::g_driving = test::g_tank = true;
+    Weapon("cardtest 26 1\n");
+    const bool back26 = Frames(s, 60.0, [] { return Said("Cards: \"SIT BACK IN THE TANK: HOLD BOTH GRIPS BESIDE YOUR FACE, PUSH AWAY\" comes up (the Quest's, fixed to the seat") == 1; }) >= 0.0;
+    cabinrun::g_out = true;
+    Weapon("cardtest 27 1\n");
+    const bool in27 = Frames(s, 60.0, [] { return Said("Cards: \"BACK TO THE FULL VIEW: GRIP THE SCREEN'S SIDES, PULL IT TO YOUR FACE\" comes up (the Quest's, fixed to the seat") == 1; }) >= 0.0;
+    Frames(s, 1.0, [] { return false; });
+    // (Seen from both eyes 0.44 m away: 64 mm between them are 8 degrees there, 3 at the other cards' 1.3 m.)
+    const std::vector<uint8_t> cabin = s.Back();
+    float side2[2];
+    const int m[2] = {Changed(s, cabin, plain, 0, &side2[0]), Changed(s, cabin, plain, 1, &side2[1])};
+    const float apart2 = side2[0] - side2[1], perMetre = s.side / (2.0f * std::tan(50.0f * kDegree)) * 0.064f / (std::cos(15.5f * kDegree) * std::cos(16.0f * kDegree));
+    Report("a7", "the tank's cabin's two", back26 && in27 && m[0] > 8000 && std::abs(m[0] - m[1]) < m[0] / 10 && std::fabs(apart2 - perMetre / cardplace::kAwayCabin) < 0.06f * perMetre / cardplace::kAwayCabin,
+           "both came up: %s; the second %.0f pixels apart in the two eyes (%.0f wanted for %.2f m)", back26 && in27 ? "yes" : "NO", apart2, perMetre / cardplace::kAwayCabin, cardplace::kAwayCabin);
+    Weapon(""), cabinrun::g_out = tankrun::g_driving = test::g_tank = false;
+    Frames(s, 2.0, [] { return !cardshow::Up(); });
+    test::g_log.clear();
+    AsOnSheets(s, Family::kVive, Act::kSitBack, cardkeys::Sample(Act::kSitBack), 1.5f, "the first as on the sheets");
     // The test's word; the seat; the headset off.
     tankrun::g_driving = test::g_tank = true;
     test::g_fight = true;  // (the test's word is seen through that too)
@@ -861,6 +1001,7 @@ int main(int argc, char** argv) {
     Keys();
     Names();
     Pictures();
+    Carried();
     Words();
     Fades();
     Places();

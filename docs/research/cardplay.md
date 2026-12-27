@@ -29,6 +29,8 @@ weapon.txt: `cardplay 0` none of it: the game's own lines and the older vehicle 
 | | right stick click | THERMAL VIEW |
 | | A | CHANGE GUN |
 | | left stick click | BOOST (only for ten minutes after the game's own tip named it, and in a build where one click keeps it: `tankboost.h`) |
+| | both grips, pushed away from the face | SIT BACK IN THE TANK: HOLD BOTH GRIPS BESIDE YOUR FACE, PUSH AWAY (only where its inside can be drawn: `cabinrun::Usable()`) |
+| sitting back in it | both grips, pulled to the face | BACK TO THE FULL VIEW: GRIP THE SCREEN'S SIDES, PULL IT TO YOUR FACE |
 | at a mounted gun | both grips | HOLD THE GUN |
 | | right trigger (a left-handed player's: left) | FIRE, EITHER TRIGGER (either counts) |
 
@@ -37,6 +39,11 @@ in the last 8 s (the game's red arcs), and, once he knows the fire, his own shot
 longer than 25 s says nothing any more). Never in a scene, a quick-time event, a menu, or while a prompt, a tip or a sign stands. Missed: once more in the
 next quiet stretch (after a fight, a scene, a load, or 90 s with no card), then it counts as taught. At a mounted gun no quiet is asked for: it is only
 manned in a fight. The older tips of `tutorial.h` for the gun, the jet and the tank stand back while the cards are on.
+
+The tank's inside (`docs/research/tank-cabin.md`) has the last two. The way out comes after all the others, the way in before them, as soon as he sits there and
+three seconds were quiet: he hasn't been told yet how to get back. Both stand 9 s, for their two lines more. He knows the way out once `cabinrun::Out()` comes true, with
+a card or without, and the way in once it goes false within 1.5 s of both his grips being held: a scene or a load takes him in as well, and teaches nothing. Going out
+or in sends away whatever card stands there and begins a new quiet stretch.
 
 A quick-time event has the view to itself: `cardplay::QuickTime()`, a fist fight, the knife's stab, any trigger live in a scripted moment. **Not**
 `input::QteAnyLive()`: the levels ask ordinary steps by the same triggers. In the log of 2026-12-22 one was live for the canopy (77 s), the helmet, both
@@ -56,6 +63,7 @@ both drives, so its card comes only where the game itself says it.
 ## Where the tank's cards stand (2026-12-23)
 
 In the driver's seat 16 degrees to the left of the look (`cardplace.h` kAsideDriving): ahead they lay over the display's own line (CANNON AP RDY, 7 degrees left to 13 right, 19 to 23 down).
+Sitting back in the tank: the same place and the same size to the eye, 0.44 m away instead of 1.3 (kAwayCabin), as the upper screen is half a metre before him.
 
 ## The takeoff
 

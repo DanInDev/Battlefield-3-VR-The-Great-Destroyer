@@ -3,7 +3,8 @@
 //   Asks     what the game itself asks for now: a prompt of its own world (kPrompts, by its text id). Its card is up exactly as long as the game goes on
 //            asking, never by a clock, and the game's own line isn't drawn meanwhile. The jet's checklist is all of this kind.
 //   Notes    the game's own tips (kTips), which it only sends: each row its card, till it's done or its five seconds are over.
-//   Lessons  what no prompt teaches well enough: the tank's six controls on the quiet drive, a mounted gun's two. Each once in the player's life.
+//   Lessons  what no prompt teaches well enough: the tank's six controls on the quiet drive, the way back into its cabin and in again, a mounted gun's two. Each
+//            once in the player's life.
 // This header is the rules alone, no call of the game's: tools/cardplaytest.cpp runs it. cardplay.cpp runs it in the game.
 //
 // weapon.txt: "cardplay 0" none of it, the game's own lines and the older tips of the vehicles as before (no line: on); "cardplaylog 1" why a card came or
@@ -68,7 +69,8 @@ inline bool CardsOff(const char* text) {
 inline const char* ActName(Act a) {
     static constexpr const char* kNames[] = {"none", "left stick", "right stick", "left trigger", "right trigger", "left grip", "right grip", "both grips", "left stick click",
                                              "right stick click", "left stick flicked left", "left stick flicked right", "left stick flicked down", "left stick held down",
-                                             "A", "B", "X", "Y", "A held", "B held", "X held", "Y held", "thumbs up", "head turned", "right stick down", "right stick held down"};
+                                             "A", "B", "X", "Y", "A held", "B held", "X held", "Y held", "thumbs up", "head turned", "right stick down", "right stick held down",
+                                             "both grips pushed away", "both grips pulled near"};
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Act::kCount));
     return a < Act::kCount ? kNames[static_cast<int>(a)] : "?";
 }
@@ -78,8 +80,10 @@ struct Pads {
     float left[2] = {}, right[2] = {};       // the sticks: right and up positive
     float trigger[2] = {}, grip[2] = {};     // 0 the left hand's, 1 the right's
     bool leftClick = false, rightClick = false, a = false, x = false, y = false;
+    bool out = false;                        // he sits back in the tank's cabin (cabinrun.h Out)
 };
 constexpr double kStickFor = 0.4, kHeldFor = 0.6;  // s: a stick is worked, not brushed; a button is held
+constexpr double kByHandsFor = 1.5;                // s: back in the full view so soon after both his grips were held, it was his doing, no scene's or load's
 class Doing {
 public:
     void Step(const Pads& p, double dt) {
@@ -87,6 +91,7 @@ public:
         const auto count = [&](double& t, bool on) { t = on ? t + dt : 0.0; };
         count(left_, std::hypot(p.left[0], p.left[1]) > 0.4f), count(right_, std::hypot(p.right[0], p.right[1]) > 0.4f);
         count(down_, p.left[1] < -0.6f), count(rightDown_, p.right[1] < -0.6f), count(a_, p.a), count(x_, p.x), count(y_, p.y);
+        count(noGrips_, !(p.grip[0] > 0.5f && p.grip[1] > 0.5f));
     }
     bool Does(Act act) const {
         const Pads& p = now_;
@@ -112,13 +117,15 @@ public:
         case Act::kHoldA: return a_ >= kHeldFor;
         case Act::kHoldX: return x_ >= kHeldFor;
         case Act::kHoldY: return y_ >= kHeldFor;
+        case Act::kSitBack: return p.out;
+        case Act::kSitIn: return !p.out && noGrips_ < kByHandsFor;
         default: return false;  // (B, a thumb, the head: not known here)
         }
     }
 
 private:
     Pads now_;
-    double left_ = 0.0, right_ = 0.0, down_ = 0.0, rightDown_ = 0.0, a_ = 0.0, x_ = 0.0, y_ = 0.0;
+    double left_ = 0.0, right_ = 0.0, down_ = 0.0, rightDown_ = 0.0, a_ = 0.0, x_ = 0.0, y_ = 0.0, noGrips_ = 1e9;
 };
 // The same control on the other hand, for what goes with the hand the gun is in.
 constexpr Act Other(Act a) {
@@ -152,6 +159,8 @@ inline constexpr Lesson kLessons[] = {
     {Sign::kCardTankThermal, Place::kTank, Act::kRightStickClick, false, "THERMAL VIEW"},
     {Sign::kCardTankGun, Place::kTank, Act::kButtonA, false, "CHANGE GUN"},
     {Sign::kCardTankBoost, Place::kTank, Act::kLeftStickClick, false, "BOOST", true},
+    {Sign::kCardTankSitBack, Place::kTank, Act::kSitBack, false, "HOLD BOTH GRIPS BESIDE YOUR FACE, PUSH AWAY"},
+    {Sign::kCardTankSitIn, Place::kTank, Act::kSitIn, false, "GRIP THE SCREEN'S SIDES, PULL IT TO YOUR FACE"},
     {Sign::kCardGunHold, Place::kGun, Act::kBothGrips, false, "HOLD THE GUN"},
     {Sign::kCardGunFire, Place::kGun, Act::kRightTrigger, true, "FIRE, EITHER TRIGGER"},
 };
@@ -200,6 +209,9 @@ constexpr bool Replaces(Sign s) {
 }
 
 constexpr double kUpFor = 5.0;        // s: a card he doesn't answer
+constexpr double kUpForTwo = 9.0;     // ... and one that asks for both hands and has two lines to read
+constexpr bool OfCabin(Act a) { return a == Act::kSitBack || a == Act::kSitIn; }
+constexpr double UpFor(Act a) { return OfCabin(a) ? kUpForTwo : kUpFor; }
 constexpr double kDoneFor = 1.0;      // ... goes this long after he has done it
 constexpr double kLeastFor = 2.0;     // ... but no card is read in less
 constexpr double kEmptyFor = 2.0;     // the view empty between two
@@ -224,7 +236,11 @@ struct LessonIn {
     bool calm = false;     // ... and he doesn't fire himself: a card that is up stays, none comes
     bool leftHanded = false;
     bool seen = true;      // what draws the cards has one up: a card nobody saw taught nothing
+    bool cabin = false;    // the tank's cabin is there to sit back in (cabinrun.h Usable) ...
+    bool out = false;      // ... and he does (Out)
 };
+// How to sit back is shown while he looks through the sight, how to go in again once he sits there.
+constexpr bool Stands(Act a, const LessonIn& in) { return a == Act::kSitBack ? in.cabin && !in.out : a == Act::kSitIn ? in.out : true; }
 class Lessons {
 public:
     Event event = Event::kNone;  // this frame's, for the log ...
@@ -256,11 +272,21 @@ public:
         const bool gap = in.now - was_ > kStepGap || in.now < was_;
         was_ = in.now;
         const bool fits = !gap && in.place != Place::kNone && in.play && (in.quiet || in.place == Place::kGun);
+        // Out of the full view or in again: he knows that way now, card or none. All that is round him changes, so whatever stands there goes, and the place is a
+        // new one: quiet for a while before the next.
+        const bool moved = in.out != out_;
+        out_ = in.out;
+        const auto went = [&](const Lesson& l) { return moved && OfCabin(l.act) && doing.Does(l.act); };
+        for (const Lesson& l : kLessons)
+            if (went(l) && book.show(l.sign))
+                book.done(l.sign);
         if (cur_ >= 0) {
             const Lesson& l = kLessons[cur_];
             upFor = in.now - at_;
             seen_ |= in.seen;
-            if (!fits || in.place != l.place) {
+            if (went(l)) {
+                End(Event::kDone, in.now);
+            } else if (!fits || in.place != l.place || moved || !Stands(l.act, in)) {
                 if (doneAt_ < 0.0 && seen_ && upFor >= kLeastFor && ++cuts_[cur_] >= kCutTwice)
                     cuts_[cur_] = 0, book.missed(l.sign);
                 End(Event::kCut, in.now);
@@ -272,7 +298,7 @@ public:
                 }
                 if (doneAt_ >= 0.0 && in.now >= (std::max)(doneAt_ + kDoneFor, at_ + kLeastFor)) {
                     End(Event::kNone, in.now);
-                } else if (doneAt_ < 0.0 && upFor >= kUpFor) {
+                } else if (doneAt_ < 0.0 && upFor >= UpFor(l.act)) {
                     tried_[cur_] = true;
                     if (seen_)
                         book.missed(l.sign);
@@ -280,7 +306,7 @@ public:
                 }
             }
         }
-        if (!fits || in.place != place_) {
+        if (!fits || in.place != place_ || moved) {
             place_ = in.place, since_ = in.now;
             std::fill(std::begin(tried_), std::end(tried_), false);  // (the quiet stretch is over: what he missed comes in the next)
             if (!fits)
@@ -302,7 +328,9 @@ private:
             std::fill(std::begin(tried_), std::end(tried_), false);
         for (const bool asked : {true, false})
             for (int i = 0; i < kLessonCount; ++i) {
-                if (kLessons[i].place != in.place || tried_[i] || ((asked || kLessons[i].asked) && (askedAt_[i] <= 0.0 || in.now - askedAt_[i] > kAskedMost)) || !book.show(kLessons[i].sign))
+                // (The way in again comes before all others: he sits out there and doesn't know it yet.)
+                const bool now = kLessons[i].act == Act::kSitIn || (askedAt_[i] > 0.0 && in.now - askedAt_[i] <= kAskedMost);
+                if (kLessons[i].place != in.place || tried_[i] || !Stands(kLessons[i].act, in) || ((asked || kLessons[i].asked) && !now) || !book.show(kLessons[i].sign))
                     continue;
                 // At a gun nothing is taught that he is doing this very moment (both hands on it already): the view stays empty, and he knows it.
                 if (const Lesson& l = kLessons[i]; l.place == Place::kGun && (doing.Does(l.act) || (l.gunHand && doing.Does(Other(l.act))))) {
@@ -315,7 +343,7 @@ private:
             }
     }
     int cur_ = -1;
-    bool seen_ = false;
+    bool seen_ = false, out_ = false;
     double at_ = 0.0, doneAt_ = -1.0, was_ = -1e9, since_ = 0.0, freeAt_ = -1e9;
     Place place_ = Place::kNone;
     bool tried_[kLessonCount] = {};

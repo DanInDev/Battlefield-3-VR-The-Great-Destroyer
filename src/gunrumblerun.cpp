@@ -9,6 +9,7 @@
 
 #include "at4shot.h"
 #include "buzzrun.h"
+#include "cabinrun.h"
 #include "camera.h"
 #include "crewrun.h"
 #include "gamebuild.h"
@@ -301,6 +302,8 @@ void Frame(const mountgun::SeatRead& read, uint32_t vehicle, bool gunner) {
     if (shots) {
         r.shots += shots;
         r.shotAt = now;
+        if (seat == Seat::kTank && in.gun == Gun::kCannon)
+            cabinrun::Shot();  // (the tank rocks back round him as he sits in it)
         if (!r.saidFirst) {
             r.saidFirst = true;
             Log("Gun rumble: the first shot of this seat: %s, %.0f ms after the trigger", GunName(in.gun), (now - r.pressedAt) * 1000.0);

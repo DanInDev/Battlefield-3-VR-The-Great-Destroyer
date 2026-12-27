@@ -14,8 +14,10 @@
 #include "config.h"
 #include "eyetonerun.h"
 #include "fullcam.h"
+#include "lensfitrun.h"
 #include "log.h"
 #include "overlay.h"
+#include "rimshift.h"
 #include "scopeview.h"
 #include "shaders.h"
 #include "tankseat.h"
@@ -1225,9 +1227,11 @@ void KeepTargets(const Targets& t, bool mapFollowed) {
     g_keptThere = true;
 }
 
-void NoteShader(ID3D11PixelShader* ps, uint64_t checksum) {
+void NoteShader(ID3D11PixelShader* ps, uint64_t checksum, const void* code, size_t size) {
     const auto p = reinterpret_cast<uintptr_t>(ps);
     const int kind = KindOfChecksum(checksum);
+    if (kind == kVignette || kind == kClearMiddle)
+        rimshift::NoteShader(ps, checksum, code, size);
     std::lock_guard lock(g_shaderMutex);  // shaders are made seldom; the draws only read
     // A pointer the driver hands out again is the new shader's: an old entry for it goes.
     for (int i = 0; i < kMostShaders; ++i)
@@ -1395,7 +1399,13 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
         else
             g_censusOn.store(false, std::memory_order_relaxed);
     }
-    if (kind < 0 || kind >= kKinds || (!scaled && kind != kVignette))
+    // (Nothing scaled, at 100 degrees or less: the tone map alone, and in a picture made for its eye's lens the suppression blur too: its clear middle has to lie straight ahead.)
+    lensfit::Rim fit;
+    const int eye = overlay::EyePicturesSoFar() - (kind == kClearMiddle ? 1 : 0);
+    if (kind < 0 || kind >= kKinds)
+        return;
+    const bool fitted = (eye == 0 || eye == 1) && lensfitrun::RimFor(eye, fit);
+    if ((!scaled && kind != kVignette) && !fitted)
         return;
     if (scaled && g_loggedFactor.exchange(Bits(factor)) != Bits(factor))
         Log("Post pin: the picture %.2f degrees wide: the vignette's and the suppression blur's clear middle's reach (.xy) scaled by %.5f, so each is as at 100 "
@@ -1489,6 +1499,19 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
         game->Release();
         return;
     }
+    // In a picture made for its eye's lens (lensfitrun.h): the middle straight ahead, by the same shader with its middle moved, and the vignette as far out as the picture goes.
+    // (The tone map is the picture of the eye being drawn; the blur's clear middle is laid over it once it's on the window.) Not made yet: as it was.
+    // At every width, a player's own narrower one too: the pictures are moved there all the same.
+    ID3D11PixelShader* moved = nullptr;
+    if (fitted && rimshift::For(shaders::ChecksumOf(ps), eye, fit.x, fit.y, moved)) {
+        if (kind == kVignette)
+            factor = fit.reach;
+        static std::atomic<int> s_said[kKinds][2];
+        const int now = 1 + static_cast<int>(1000.0f * fit.x) + 1000 * static_cast<int>(1000.0f * fit.y);
+        if (s_said[kind][eye].exchange(now, std::memory_order_relaxed) != now)
+            Log("Post pin: %s in the %s eye's picture about straight ahead (%.4f %.4f of it)%s, its reach (.xy) times %.5f", kNames[kind], eye ? "right" : "left", fit.x, fit.y,
+                moved ? "" : ", where the game has it", factor);
+    }
     ID3D11Buffer* own = OwnBuffer(ctx, blob->size);
     if (!own) {
         game->Release();
@@ -1527,6 +1550,11 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
         Log("Post pin: the pod's camera: its dark rim left out of the picture (weapon.txt podrim 1: as the game draws it)");
     ctx->UpdateSubresource(own, 0, nullptr, bytes, 0, 0);
     ctx->PSSetConstantBuffers(0, 1, &own);
+    if (moved) {
+        ps->AddRef();
+        m_shader = ps;
+        ctx->PSSetShader(moved, nullptr, 0);
+    }
     g_pinned[kind].fetch_add(1, std::memory_order_relaxed);
     g_scaledBy[blob->way][viaList].fetch_add(1, std::memory_order_relaxed);
     m_ctx = ctx;
@@ -1534,6 +1562,11 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
 }
 
 void Pin::End() {
+    if (m_shader) {
+        m_ctx->PSSetShader(m_shader, nullptr, 0);
+        m_shader->Release();
+        m_shader = nullptr;
+    }
     m_ctx->PSSetConstantBuffers(0, 1, &m_game);
     m_game->Release();
     m_game = nullptr;

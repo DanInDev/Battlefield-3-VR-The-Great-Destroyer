@@ -28,6 +28,7 @@ using std::min;
 #include "../src/quaddraw.h"
 #include "../src/snapturn.h"
 #include "../src/vignette.h"
+#include "../src/resolution.h"
 #include "../src/vrkeep.h"
 #include "../src/vrpaint.h"
 #include "../src/vrpanel.h"
@@ -592,8 +593,10 @@ void Panel() {
         const char* const* words;
         for (int i = 0, n = Options(r, &words); i < n; ++i) {
             const Box o = OptionBox(r, i);
-            CHECK(o.right <= kWidth - 8 + 1 && (r == kHud || o.left > kSide + std::strlen(Name(r)) * 29.0f) && (i == 0 || o.left >= OptionBox(r, i - 1).right - 0.01f), "row %d's choice %d at %.0f",
-                  r, i, o.left);
+            // (Beside the row's name; TANK CONTROLS' two on a line of their own under it.)
+            const bool clear = r == kHud || (r == kTank ? o.left >= b.left && o.top > b.top + kTankHelp : o.left > kSide + std::strlen(Name(r)) * 29.0f);
+            CHECK(o.right <= kWidth - 8 + 1 && clear && (i == 0 || o.left >= OptionBox(r, i - 1).right - 0.01f) && (r == kHud || (o.top >= b.top && o.bottom <= b.bottom)),
+                  "row %d's choice %d at %.0f", r, i, o.left);
         }
         const float tall = std::atan(kRowTall / kWidth * 2.0f * std::tan(0.5f * menulaser::kPanelWide * kDeg)) / kDeg;
         CHECK(tall > 2.8f, "a row of the panel is %.1f degrees tall", tall);
@@ -628,23 +631,66 @@ void Panel() {
     CHECK(Now(c, files).camera == 0.0f && press(kCamera, middle(OptionBox(kCamera, 1))).value == 1.0f && c.set[kCamera] && Word(kCamera, 1) == "SCREEN" &&
               press(kCamera, middle(OptionBox(kCamera, 0))).value == 0.0f && Word(kCamera, 0) == "FULL",
           "TARGET CAM: all round him, the flat screen, and back");
+    {  // TANK CONTROLS: the thumbsticks alone as the mod comes; MOTION by its word, on the row's name the next one round, by the stick and by A
+        const auto pick = [&](int which) {
+            const Box o = OptionBox(kTank, which);
+            const Change ch = vrpanel::Press(s, middle(o), o.Middle(), Now(c, files), c.Any());
+            Apply(c, ch);
+            return ch;
+        };
+        CHECK(Now(c, files).tank == 0.0f && Word(kTank, 0) == "THUMBSTICKS" && Word(kTank, 1) == "MOTION (EXPERIMENTAL)" && !std::strcmp(Name(kTank), "TANK CONTROLS"), "TANK CONTROLS: THUMBSTICKS");
+        CHECK(pick(0).what == Do::kNothing && pick(1).value == 1.0f && c.set[kTank] && Now(c, files).tank == 1.0f, "MOTION by its word");
+        CHECK(pick(1).what == Do::kNothing && pick(0).value == 0.0f && Now(c, files).tank == 0.0f, "... and THUMBSTICKS by its own");
+        const Box row = RowBox(kTank);
+        for (const float down : {kTankName, kTankHelp}) {  // (his line on the name or on the words under it, not on a pick)
+            const Change ch = vrpanel::Press(s, 60.0f, row.top + down, Now(c, files), c.Any());
+            Apply(c, ch);
+            CHECK(ch.what == Do::kSet && ch.row == kTank, "on its name and its help: the next one round");
+        }
+        CHECK(Now(c, files).tank == 0.0f, "twice round: THUMBSTICKS again");
+        vrpanel::State at;
+        at.lit = kTank;
+        CHECK(StickSide(at, 1, Now(c, files), false).value == 1.0f && StickSide(at, -1, Now(c, files), false).what == Do::kNothing && StickPick(at, Now(c, files), false).value == 1.0f,
+              "the stick to the right and A: MOTION; left of THUMBSTICKS is nothing");
+        Values on = files;
+        on.tank = 1.0f;
+        CHECK(StickSide(at, 1, on, true).what == Do::kNothing && StickSide(at, -1, on, true).what == Do::kSet && StickSide(at, -1, on, true).value == 0.0f && StickPick(at, on, true).what == Do::kSet &&
+                  StickPick(at, on, true).value == 0.0f,
+              "from MOTION: back by the stick and by A");
+        CHECK(pick(1).what == Do::kSet, "MOTION picked, for RETURN TO DEFAULT below");
+    }
+    CHECK(Now(c, files).resolution == 0.0f && press(kResolution, middle(OptionBox(kResolution, 2))).value == 2.0f && c.set[kResolution] && Word(kResolution, 2) == "100%" &&
+              press(kResolution, 60.0f).value == 0.0f && press(kResolution, middle(OptionBox(kResolution, 1))).value == 1.0f && Word(kResolution, 1) == "87%" && Word(kResolution, 0) == "75%",
+          "RESOLUTION: 100%%, on its name round to 75%%, 87%%");
     CHECK(press(kRecenter, 400).what == Do::kRecenter, "RECENTER");
-    CHECK(press(kReset, 400).what == Do::kReset && !c.Any() && Now(c, files).turnSpeed == 266.0f, "ALL AS IT WAS");
+    CHECK(press(kReset, 400).what == Do::kReset && !c.Any() && Now(c, files).turnSpeed == 266.0f && Now(c, files).tank == 0.0f, "RETURN TO DEFAULT");
     CHECK(press(kReset, 400).what == Do::kNothing, "... with nothing chosen: nothing");
     CHECK(vrpanel::Press(s, 400, 20, Now(c, files), false).what == Do::kNothing, "the title does nothing");
     CHECK(AheadIn(1000.0, 1000.0 + kAheadMs) == 3 && AheadIn(3999.0, 4000.0) == 1 && AheadIn(4000.0, 4000.0) == 0 && AheadIn(9.0, 0.0) == 0, "RECENTER counts 3, 2, 1");
     // The stick: every row that lives once round, and each changed by it.
     s = vrpanel::State{};
     int seen = 0;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < kRows - 1; ++i)
         StickRow(s, 1, Now(c, files), c.Any()), seen |= 1 << s.lit;
-    CHECK(seen == 0xFF, "the stick down goes through all eight (ALL AS IT WAS has nothing to do): %02X", seen);
+    CHECK(kRows == 11 && seen == 0x3FF, "the stick down goes through all ten (RETURN TO DEFAULT has nothing to do): %03X", seen);
     StickRow(s, 1, Now(c, files), c.Any());
     CHECK(s.lit == kTurn, "and round to the first");
     s.lit = kTurnSpeed;
     CHECK(StickSide(s, 1, Now(c, files), false).value == 270.0f && StickSide(s, -1, Now(c, files), false).value == 260.0f, "266 to 270 or 260 by the stick");
     s.lit = kHud;
     CHECK(StickPick(s, Now(c, files), false).value == 1.0f && StickSide(s, -1, Now(c, files), false).what == Do::kNothing, "A turns the HUD on; left of OFF is nothing");
+    // RESOLUTION with a size of bf3vr.ini's own (2000, 4000): none of the three is his, and each can be picked, the first too.
+    Values own = files;
+    own.resolution = static_cast<float>(resolution::StepOf(2000));
+    s.lit = kResolution;
+    CHECK(own.resolution == -1.0f && Word(kResolution, -1.0f) == "bf3vr.ini's own" && vrpanel::Press(s, middle(OptionBox(kResolution, 0)), RowBox(kResolution).Middle(), own, false).value == 0.0f &&
+              vrpanel::Press(s, middle(OptionBox(kResolution, 0)), RowBox(kResolution).Middle(), own, false).what == Do::kSet && StickSide(s, 1, own, false).value == 0.0f &&
+              StickSide(s, 1, own, false).what == Do::kSet && StickPick(s, own, false).what == Do::kSet && StickSide(s, 1, files, false).value == 1.0f,
+          "RESOLUTION from a size of the player's own");
+    for (int i = 0; i < resolution::kSteps; ++i) {
+        const float half = std::atan(0.5f * resolution::kSize[i] / resolution::PixelsPerTangent(i)) / kDeg;
+        CHECK(resolution::StepOf(resolution::kSize[i]) == i && std::fabs(2.0f * half - 105.89f) < 0.02f, "RESOLUTION %d: %d pixels, the view %.2f degrees wide", i, resolution::kSize[i], 2.0f * half);
+    }
     CHECK(Word(kTurn, 2) == "SNAP 45" && Word(kHeight, 0) == "0 cm" && Word(kHeight, -4) == "-4 cm" && Word(kVibration, 0.5f) == "50%", "the log's words");
 }
 
@@ -683,6 +729,33 @@ void Keeping() {
                   again.choices.value.height == -8.0f && std::fabs(again.choices.value.vibration - 0.3f) < 1e-4f && !again.choices.set[kHud] && !again.choices.set[kVignette],
               "start %d: all as chosen", start + 1);
     }
+    // TANK CONTROLS is kept by a name of its own in both files, whatever row it stands in, and a number that is no pick isn't one.
+    {
+        vrkeep::Kept tank = k;
+        Apply(tank.choices, {Do::kSet, kTank, 1.0f});
+        CHECK(vrkeep::Save(a, tank) == 2 && vrkeep::Text(tank).find("\r\ntank_motion=1\r\n") != std::string::npos, "TANK CONTROLS: MOTION written");
+        for (const std::wstring& file : {a.beside, a.copy}) {
+            const vrkeep::Kept again = vrkeep::Read(file);
+            CHECK(again.read && again.choices.set[kTank] && again.choices.value.tank == 1.0f && !again.choices.set[kCamera] && !again.choices.set[kResolution], "... and read again, alone of its neighbours");
+        }
+        CHECK(!vrkeep::Parse("saved=3\ntank_motion=2\nend=1\n").choices.set[kTank] && vrkeep::Parse("saved=3\ntank_motion=0\nend=1\n").choices.set[kTank], "a number that is no pick");
+        k = tank;
+        k.choices.set[kTank] = false;
+        CHECK(vrkeep::Save(a, k) == 2 && !vrkeep::Start(a, from).choices.set[kTank], "... and out again");
+    }
+    // RESOLUTION counts before there is a panel: the newer file read, neither written.
+    {
+        const std::wstring lone = TestFolder(L"release three") + L"\\";
+        vrkeep::Kept sharp = k;
+        Apply(sharp.choices, {Do::kSet, kResolution, 2.0f});
+        CHECK(vrkeep::Save(a, sharp) == 2 && vrkeep::Newest(a).choices.value.resolution == 2.0f && vrkeep::Newest(a).choices.set[kResolution], "RESOLUTION kept and read again");
+        const vrkeep::Places c = vrkeep::PlacesFor(lone, local);
+        CHECK(vrkeep::Newest(c).choices.set[kResolution] && GetFileAttributesW(c.beside.c_str()) == INVALID_FILE_ATTRIBUTES, "a new folder: from the copy, nothing written");
+        CHECK(!vrkeep::Newest({}).choices.Any(), "no file, no pick");
+        k = sharp;
+        Apply(k.choices, {Do::kSet, kResolution, 0.0f});
+        CHECK(vrkeep::Save(a, k) == 2 && vrkeep::Newest(a).choices.value.resolution == 0.0f, "... and back to 75%%");
+    }
     // A new release in a new folder.
     const vrkeep::Places b = vrkeep::PlacesFor(second, local);
     vrkeep::Kept n = vrkeep::Start(b, from);
@@ -701,14 +774,14 @@ void Keeping() {
     CHECK(odd.read && odd.number == 9 && odd.choices.set[kVignette] && !odd.choices.set[kTurn] && !odd.choices.set[kTurnSpeed] && !odd.choices.set[kHeight] &&
               !odd.choices.set[kVibration], "lines it can't take are left out alone");
     CHECK(!vrkeep::Parse("[panel]\nsaved=9\nturn=1\n").read && !vrkeep::Parse("turn=1\nend=1\n").read, "no end, or no number: not read");
-    // ALL AS IT WAS: an older copy never brings one back.
+    // RETURN TO DEFAULT: an older copy never brings one back.
     vrkeep::Kept r = vrkeep::Start(a, from);
     Apply(r.choices, {Do::kSet, kTurn, 1.0f});
     vrkeep::Save(a, r);
     PutFile(b.beside, vrkeep::Text(r));
     Apply(r.choices, {Do::kReset, kReset, 0.0f});
     vrkeep::Save(a, r);
-    CHECK(!vrkeep::Start(b, from).choices.Any() && from == vrkeep::From::kCopy && !vrkeep::Start(b, from).choices.Any(), "ALL AS IT WAS stays so in every folder");
+    CHECK(!vrkeep::Start(b, from).choices.Any() && from == vrkeep::From::kCopy && !vrkeep::Start(b, from).choices.Any(), "RETURN TO DEFAULT stays so in every folder");
     // The file beside can't be written (a read-only folder): the copy alone, said as one.
     vrkeep::Places half = a;
     half.beside = first + L"no such folder\\" + vrkeep::kFile;
@@ -861,6 +934,44 @@ void Drawing() {
                 in += (panel.dots[static_cast<size_t>(y) * panel.width + x] >> 8 & 255) > 120;
         CHECK(in > 200 || r == vrpanel::kReset, "row %d has its name (%d dots)", r, in);
     }
+    // Every row of picks, whichever is picked (its letters are bolder), pointed at or not: each word inside its own box, none past the panel's side.
+    for (int r = 0; r < vrpanel::kSettings; ++r) {
+        const char* const* words = nullptr;
+        const int n = r == vrpanel::kHud ? 0 : vrpanel::Options(r, &words);
+        for (int state = 0; state < 2 * n; ++state) {
+            vrpanel::Values v;
+            vrpanel::Of(v, r) = static_cast<float>(state / 2);
+            vrpanel::State at;
+            at.lit = state % 2 ? r : -1;
+            vrpaint::Picture p;
+            CHECK(vrpaint::Panel(p, v, true, at, -1), "the panel painted");
+            // The letters between two heights: how far left and right they reach, in the panel's units (nothing there: left over right).
+            const auto letters = [&](float top, float bottom, float from, float to, float& least, float& most) {
+                least = 1e9f, most = -1e9f;
+                for (int y = static_cast<int>(top * 1.25f); y < static_cast<int>(bottom * 1.25f); ++y)
+                    for (int x = static_cast<int>(from * 1.25f); x < static_cast<int>(to * 1.25f); ++x)
+                        if ((p.dots[static_cast<size_t>(y) * p.width + x] >> 8 & 255) > 150)
+                            least = std::min(least, x / 1.25f), most = std::max(most, (x + 1) / 1.25f);
+            };
+            float least = 0.0f, most = 0.0f;
+            for (int i = 0; i < n; ++i) {
+                const vrpanel::Box o = vrpanel::OptionBox(r, i);
+                letters(o.top + 2.0f, o.bottom - 2.0f, o.left, o.right, least, most);
+                CHECK(least > o.left + 4.0f && most < o.right - 4.0f && most > least + 30.0f, "%s with %s picked%s: \"%s\" from %.0f to %.0f, its box from %.0f to %.0f", vrpanel::Name(r), words[state / 2],
+                      state % 2 ? " and pointed at" : "", words[i], least, most, o.left, o.right);
+            }
+            if (r != vrpanel::kTank)
+                continue;
+            // TANK CONTROLS' three lines: the help ends before the panel's side, and there is air between each two.
+            const float top = vrpanel::RowBox(r).top, side = vrpanel::kSide - 6.0f, end = vrpanel::kWidth - side;
+            letters(top + vrpanel::kTankHelp - 12.0f, top + vrpanel::kTankHelp + 12.0f, side, vrpanel::kWidth - 14.0f, least, most);
+            CHECK(least > side && most > 600.0f && most <= vrpanel::kWidth - vrpanel::kSide + 2.0f, "TANK CONTROLS' help from %.0f to %.0f", least, most);
+            for (const float gap : {0.5f * (vrpanel::kTankName + vrpanel::kTankHelp) + 4.0f, 0.5f * (vrpanel::kTankHelp + vrpanel::kTankPicks) - 3.0f}) {
+                letters(top + gap - 2.5f, top + gap + 2.5f, side, end, least, most);
+                CHECK(least > most, "TANK CONTROLS: air between its lines at %.0f (%.0f to %.0f)", gap, least, most);
+            }
+        }
+    }
     // A picture of four colours on the menu's sheet lands in each eye where the sheet's corners are, and nowhere else.
     Room room;
     vrpaint::Picture four;
@@ -972,6 +1083,25 @@ int Pictures(const std::wstring& folder, const std::wstring& menuFile) {
     vrpanel::Values now;
     vrpaint::Panel(panel, now, false, lit, -1);
     Save(panel, folder + L"\\panel.png", false);
+    {  // TANK CONTROLS in each of its states, four panels beside each other: as the mod comes, pointed at, MOTION picked and pointed at, MOTION with all else changed
+        struct {
+            float tank, resolution;
+            int lit;
+        } const four[] = {{0, 0, -1}, {0, 0, vrpanel::kTank}, {1, 0, vrpanel::kTank}, {1, 2, -1}};
+        vrpaint::Picture all;
+        all.width = 4 * panel.width + 100, all.height = panel.height;
+        all.dots.assign(static_cast<size_t>(all.width) * all.height, 0xFF20262Bu);
+        for (int i = 0; i < 4; ++i) {
+            vrpanel::Values v;
+            v.tank = four[i].tank, v.resolution = four[i].resolution;
+            vrpanel::State state;
+            state.lit = four[i].lit, state.restart = four[i].resolution > 0.0f;
+            vrpaint::Panel(panel, v, v.tank > 0.0f, state, -1);
+            for (int y = 0; y < panel.height; ++y)
+                std::copy_n(&panel.dots[static_cast<size_t>(y) * panel.width], panel.width, &all.dots[static_cast<size_t>(y) * all.width + i * (panel.width + 33)]);
+        }
+        Save(all, folder + L"\\panel_states.png", true);
+    }
     vrpaint::Beam(beam), vrpaint::Dot(dot), vrpaint::Wand(wand);
     menu.width = menumap::kShownWidth, menu.height = menumap::kShownHeight;
     menu.dots.assign(static_cast<size_t>(menu.width) * menu.height, 0xFF030C15u);

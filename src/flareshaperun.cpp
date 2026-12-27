@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <mutex>
 
+#include "lensfitrun.h"
 #include "log.h"
 #include "scopeview.h"
 #include "weaponwords.h"
@@ -20,9 +21,10 @@ std::atomic<float> g_white{kWhite}, g_lamp{kLamp};
 std::mutex g_mutex;
 Done g_done;            // under g_mutex, as all to the empty line
 bool g_broken = false;  // the table wasn't as read, or a fault: the game's own way from then on
-bool g_said = false, g_saidSun = false;
+bool g_said = false, g_saidSun = false, g_saidAhead = false;
 
 std::atomic<uint64_t> g_seenAt{0};  // when a view's flares were last gone through (0: never)
+std::atomic<bool> g_canAhead{false};
 
 bool Guarded(uint8_t* drawer, const uint8_t* view, uint32_t kind, const Words& words) {
     __try {
@@ -86,17 +88,24 @@ float White() {
     return seen && GetTickCount64() - seen <= 1000 ? 1.0f : kNoHook;
 }
 
+void SetAhead(bool can) { g_canAhead.store(can, std::memory_order_relaxed); }
+
+const float* Round::Ahead() const { return mine_ && (g_done.ahead[0] != 0.0f || g_done.ahead[1] != 0.0f) ? g_done.ahead : nullptr; }
+
 Round::Round(uint8_t* drawer, void* view, uint32_t kind) {
-    if (!Wanted() || !view || scopeview::Drawing())  // (the scope's own picture has the flat game's shape: its flares are right)
+    const bool ahead = g_canAhead.load(std::memory_order_relaxed) && lensfitrun::WholeAhead();
+    if ((!Wanted() && !ahead) || !view || scopeview::Drawing())  // (the scope's own picture has the flat game's shape: its flares are right)
         return;
     g_mutex.lock();
     mine_ = true;
+    g_done.ahead[0] = g_done.ahead[1] = 0.0f;
     if (g_broken)
         return;
-    const Words words{g_shape.load(std::memory_order_relaxed), g_lamp.load(std::memory_order_relaxed), g_white.load(std::memory_order_relaxed)};
+    const Words words{g_shape.load(std::memory_order_relaxed), g_lamp.load(std::memory_order_relaxed), g_white.load(std::memory_order_relaxed), ahead};
     if (!Guarded(drawer, static_cast<const uint8_t*>(view), kind, words)) {
         g_broken = true;
         GuardedAfter();
+        g_done.ahead[0] = g_done.ahead[1] = 0.0f;
         Log("Flares: the game's table of its lamps isn't as read: their sizes and light as the game has them from here on (flareshape)");
         return;
     }
@@ -106,6 +115,12 @@ Round::Round(uint8_t* drawer, void* view, uint32_t kind) {
         Log("Flares: the sun's own glow (the %s one) is %.0f degrees from its middle to its edge, %.1f times white in its middle; drawn %.0f degrees, so 10 degrees beside the sun it adds %.2f at the most "
             "(whiteglare)",
             g_done.sun.yellow ? "yellow" : "white", std::atan(g_done.sun.half) * 57.29578f, g_done.sun.light, std::atan(g_done.sun.half * g_done.sun.size) * 57.29578f, words.sun);
+    }
+    if (!g_saidAhead && g_done.lamps && Ahead()) {
+        g_saidAhead = true;
+        Log("Flares: a light's ghosts and halos laid through straight ahead, one direction for both eyes, not through the middle of a picture made for its own lens (this view's straight ahead: "
+            "%.4f across and %.4f up from its middle, its half being 1)",
+            g_done.ahead[0], g_done.ahead[1]);
     }
     if (!g_said && g_done.lamps) {
         g_said = true;

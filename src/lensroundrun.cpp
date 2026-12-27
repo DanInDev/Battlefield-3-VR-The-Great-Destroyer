@@ -5,14 +5,20 @@
 #include <d3d11.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
+#include "dirtpatch.h"
 #include "handleap.h"
+#include "lensfitrun.h"
 #include "log.h"
+#include "overlay.h"
 #include "scopeview.h"
 #include "shaders.h"
 #include "skin.h"
+#include "views.h"
 
 namespace lensround {
 namespace {
@@ -86,7 +92,103 @@ void SayWhyNot(Kind kind, const char* why) {
     Log("Glass: the %s left as the game lays them over the picture: %s (lensround)", drops ? "drops" : "dirt's spots", why);
 }
 
+// The dirt's shaders as the game made them, and with their pattern to be moved (dirtpatch.h).
+struct Dirt {
+    uint64_t sum = 0;
+    std::vector<uint8_t> code;
+    ID3D11PixelShader* made = nullptr;
+    bool never = false;  // not as read, or Direct3D doesn't take it
+};
+std::mutex g_dirtMutex;
+std::vector<Dirt> g_dirt;           // under it, as the device
+ID3D11Device* g_dirtDevice = nullptr;
+
+constexpr float kThere = 0.002f;  // a window moved by less than this share of the picture isn't
+bool Off(int eye, float& right, float& up) {
+    return lensfitrun::WholeAhead() && views::OffCentre(eye, right, up) && (std::fabs(right) > kThere || std::fabs(up) > kThere);
+}
+// The drops' draw now under way on this thread (Bigger).
+struct Drops {
+    ID3D11DeviceContext* ctx = nullptr;
+    ID3D11Buffer* own = nullptr;
+    Screen now;
+    float view[kViewBytes / 4];
+};
+thread_local Drops t_drops;
+void Count(float* view, Screen now, float bigger) {
+    float* screen = view + kScreenAt / 4;
+    now.wide *= bigger, now.high *= bigger;
+    screen[0] = now.wide, screen[1] = now.high, screen[2] = 1.0f / now.wide, screen[3] = 1.0f / now.high;
+}
+void Again(float bigger) {
+    if (!t_drops.ctx || !(bigger > 0.0f))
+        return;
+    Count(t_drops.view, t_drops.now, bigger);
+    t_drops.ctx->UpdateSubresource(t_drops.own, 0, nullptr, t_drops.view, 0, 0);
+}
+// The one that can be moved, for this draw; null: none (yet).
+ID3D11PixelShader* MovedShader(uint64_t sum) {
+    std::lock_guard lock(g_dirtMutex);
+    for (const Dirt& d : g_dirt)
+        if (d.sum == sum)
+            return d.made;
+    return nullptr;
+}
+
 }  // namespace
+
+void NoteShader(ID3D11PixelShader* ps, uint64_t checksum, const void* code, size_t size) {
+    if (!ps || !code || !size || Of(checksum, kDirtCount) != Kind::kDirt)
+        return;
+    std::lock_guard lock(g_dirtMutex);
+    if (!g_dirtDevice)
+        ps->GetDevice(&g_dirtDevice);
+    for (const Dirt& d : g_dirt)
+        if (d.sum == checksum)
+            return;
+    Dirt d;
+    d.sum = checksum;
+    d.code.assign(static_cast<const uint8_t*>(code), static_cast<const uint8_t*>(code) + size);
+    g_dirt.push_back(std::move(d));
+}
+
+void Step() {
+    float right = 0.0f, up = 0.0f;
+    if (!g_on.load(std::memory_order_relaxed) || !Off(0, right, up))
+        return;
+    std::vector<uint8_t> code;
+    uint64_t sum = 0;
+    ID3D11Device* device = nullptr;
+    {
+        std::lock_guard lock(g_dirtMutex);
+        for (const Dirt& d : g_dirt)
+            if (!d.made && !d.never) {
+                code = d.code, sum = d.sum, device = g_dirtDevice;
+                break;
+            }
+    }
+    if (!sum || !device)
+        return;
+    std::vector<uint8_t> changed;
+    ID3D11PixelShader* made = nullptr;
+    const bool ok = dirtpatch::Make(code.data(), code.size(), changed) && SUCCEEDED(device->CreatePixelShader(changed.data(), changed.size(), nullptr, &made)) && made;
+    if (ok)
+        shaders::NoteAs(made, sum);  // (whoever tells the game's flares by their shaders takes it for the game's own)
+    std::lock_guard lock(g_dirtMutex);
+    size_t done = 0, never = 0;
+    for (Dirt& d : g_dirt) {
+        if (d.sum == sum)
+            d.made = made, d.never = !ok;
+        done += d.made != nullptr, never += d.never;
+    }
+    if (!ok)
+        Log("Glass: the dirt's shader %016llx isn't as read: its pattern stays where the picture's corner has it, another place for each eye (lensround)", static_cast<unsigned long long>(sum));
+    static int s_said = 0;
+    if (done + never == g_dirt.size() && s_said < 4) {
+        ++s_said;
+        Log("Glass: %zu of the %zu shaders that show dirt in a light made ready to have its pattern about straight ahead, in one direction for both eyes", done, g_dirt.size());
+    }
+}
 
 void ReadWord(char* text) {
     const bool on = handleap::TakeWord(text, "lensround", kOnByDefault);
@@ -136,7 +238,12 @@ Guard::Guard(ID3D11DeviceContext* ctx, unsigned count) {
             SayWhyNot(kind, why == Why::kNoSize ? "no size read for the picture" : "the view read last isn't this picture's");
         return;
     }
-    screen[0] = now.wide, screen[1] = now.high, screen[2] = 1.0f / now.wide, screen[3] = 1.0f / now.high;
+    Count(view, now, kind == Kind::kDrops && detail::t_bigger > 0.0f ? detail::t_bigger : 1.0f);
+    // The dirt's pattern about straight ahead, in a picture that isn't. (A flare is drawn into the light of the eye's own view, before that picture is put onto the window.)
+    float right = 0.0f, up = 0.0f;
+    ID3D11PixelShader* moved = nullptr;
+    if (kind == Kind::kDirt && Off(overlay::EyePicturesSoFar() <= 0 ? 0 : 1, right, up) && (moved = MovedShader(sum)) != nullptr)
+        Moved(read, now, {port.TopLeftX, port.TopLeftY, port.Width, port.Height}, right, up, screen[0], screen[1]);
     ID3D11Device* device = nullptr;
     ctx->GetDevice(&device);
     bool said = false;
@@ -147,6 +254,15 @@ Guard::Guard(ID3D11DeviceContext* ctx, unsigned count) {
             ctx->UpdateSubresource(own, 0, nullptr, view, 0, 0);
             ctx->PSSetConstantBuffers(kViewSlot, 1, &own);
             ctx_ = ctx, view_ = bound, bound = nullptr;
+            if (moved) {
+                ctx->PSGetShader(&ps_, nullptr, nullptr);
+                ctx->PSSetShader(moved, nullptr, 0);
+            }
+            if (kind == Kind::kDrops) {
+                t_drops.ctx = ctx, t_drops.own = own, t_drops.now = now;
+                std::memcpy(t_drops.view, view, sizeof(view));
+                detail::t_again = &Again;
+            }
             if (kind == Kind::kDirt) {
                 dirt_ = true;
                 ctx->PSGetSamplers(0, 2, samplers_);
@@ -171,8 +287,14 @@ Guard::Guard(ID3D11DeviceContext* ctx, unsigned count) {
 Guard::~Guard() {
     if (!ctx_)
         return;
+    detail::t_again = nullptr;
+    t_drops.ctx = nullptr;
     ctx_->PSSetConstantBuffers(kViewSlot, 1, &view_);
     view_->Release();
+    if (ps_) {
+        ctx_->PSSetShader(ps_, nullptr, 0);
+        ps_->Release();
+    }
     if (!dirt_)
         return;
     ctx_->PSSetSamplers(0, 2, samplers_);

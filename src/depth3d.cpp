@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "burstcount.h"
+#include "cabinown.h"
 #include "casings.h"
 #include "effects.h"
 #include "gripicon_run.h"
@@ -74,6 +75,8 @@ void OnClear(ID3D11DepthStencilView* dsv, UINT flags, FLOAT value) {
 }
 
 void STDMETHODCALLTYPE Clear0(ID3D11DeviceContext* c, ID3D11DepthStencilView* v, UINT f, FLOAT d, UINT8 s) {
+    if (cabinrun::OwnDraw())  // (the tank's inside, the mod's own drawing: its depth is no eye's of the game's)
+        return g_origClear[0](c, v, f, d, s);
     OnClear(v, f, d);
     if (gripicon::Watching())
         gripicon::NoteClear(v, f);

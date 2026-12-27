@@ -193,3 +193,14 @@ the dirt's own samplers go back and forth past the pattern's end. `lensround 0`:
 `Flares: each part drawn 0.786 as wide and 0.393 as high ...` (once), `Flares: the sun's own glow (the white one) is 47 degrees ..., drawn 15 degrees ...` (once),
 `Sky: the sun it draws itself (size 0.0050, 800 times white) added 1.20 of white 10 degrees beside it; its size 0.0020 now, so 0.20 ...` (once a sun), `Glass: the dirt's spots round ...`, `Glass: the drops round ...` (once each, or
 why not), and with `glowlog 1` every see-through draw of a picture with its size and the light it adds (never the sky).
+
+## In pictures that aren't centred (2026-12-26)
+
+The game sends a light's ghosts and halos through the middle of the picture, and counts the dirt on the glass from the picture's corner. In two pictures each made for its own lens (lens-fit.md)
+both are other directions for each eye. So:
+
+- the ghosts and halos go through straight ahead: the light's place is told from there before the game lays them out, and put back after (ownglowrun.cpp, two places in the game's own code;
+  flareshape.h);
+- the 80 shaders that show the dirt are made a second time with one number more, where the pattern begins (dirtpatch.h): its middle is straight ahead, as in the flat game's picture.
+
+Seen in Thunder Run's desert and Rock and a Hard Place, the sun ahead: both eyes alike.

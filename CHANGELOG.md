@@ -4,6 +4,61 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-26: BF3 VR 0.2.1-prealpha, a hotfix: the black right eye, the dead stick, no key for crouching, no more black edges, and the tank's inside (stage: pre-alpha, experimental)
+
+What players found on the first day of the Kwanzaa update, put right, and what they asked for. Everything else is as it was in 0.2.0.
+
+- **The right eye no longer stays black.** It did in any mission that loaded while the game ran in its own full screen. The mod now keeps the
+  game in a window by itself, whatever FULLSCREEN says in OPTIONS, VIDEO, and takes it back out if Windows puts it there (Alt+Enter).
+- **Crouching and lying down work without a key of yours.** The mod presses the keys set in your game. With no key set for crouch and prone,
+  pulling the right stick down did nothing, and Operation Swordbreaker's rooftop couldn't be passed. As you start, the launcher now gives an
+  action without a key the game's usual one, or a spare letter if yours is on that, and tells you which. Your own keys stay as they are.
+- **The right stick aims again** in Going Hunting's targeting camera and in Thunder Run's tank. On many PCs the mod gets into the game a few
+  seconds after it starts, and by then the game had already looked for its controllers and found none: the camera and the turret stood still,
+  and walking went in eight directions only. The mod now puts its controller into the game's list, however late it comes.
+- **Both eyes get the same light on those PCs too.** The mod knows the game's shaders by looking on as the game makes them, and coming in late
+  it had missed the first ones. It now finds them again by itself.
+- **The black edges are gone.** Each eye's picture was made around straight ahead, but a lens sees farther outward and down than inward and up,
+  so a part of it stayed black (a quarter of it on a Steam Frame). Now each eye's picture is made for its own lens, by the headset's own
+  numbers: the game draws the real world out to the edge. Nothing is stretched and no border is painted in; everything keeps its size and its
+  place. What the game lays over the whole view (blood, drops, dirt, the sun's flares) lies in one direction for both eyes. A headset with a
+  wide view needs up to a third more pixels for it at the same sharpness (a Quest 3 none, a Steam Frame about 31% more). On the very widest,
+  such as a Pimax 8KX, a thin strip may stay at the far sides. A view you made yourself, with Page Up or Page Down or a smaller `size` in
+  `build\bf3vr.ini`, stays as wide as you made it. `lensfit 0` in `build\weapon.txt` gives the old picture back.
+- **Headsets with screens turned outward, like the Valve Index**, had a wide black strip in the right eye and pointed a few degrees to the left.
+  Both eyes look straight ahead now.
+- **Walking straight is easy, and crouching doesn't turn you.** The left stick within 10 degrees of straight ahead or back walks exactly
+  straight. The right stick pulled down or pushed up for your stance no longer turns you with it. `stickzone 0` gives the old way back.
+- **No more "DirectX Error"**, neither as the game starts nor when the picture's size changes in the middle of a level. The mod's own throwaway
+  picture chain made EA's overlay forget to let go of the game's picture. And the game no longer closes by itself, without a word, when another
+  program's overlay makes a picture chain of its own: Steam's overlay and the mod could hand the picture back and forth without end.
+- **RESOLUTION in VR SETTINGS**: 75%, 87% or 100%, for a sharper picture. 75% is how the mod comes: 2400 pixels for each eye. 87% is 2800, 100%
+  is 3200, nearly twice as many pixels as 75%, so it needs a strong graphics card (with a Steam Frame, whose wide view needs more of them, an
+  RTX 3080 held 72 pictures a second in Comrades' parking garage at 75%, and 55 at 100%). A pick counts from the next time you start the
+  game, and a newer release keeps it. Until now it took two numbers in `build\bf3vr.ini`; they still work as long as nothing is picked there.
+- **ALL AS IT WAS is called RETURN TO DEFAULT now**, the button at the foot of VR SETTINGS. It does what it did.
+- **A report tells more**: the lines about the window, the gamepad, the lenses and the two eyes' pictures are in it now.
+
+**New: the tank's inside** (Thunder Run, Fear No Evil)
+
+- **Sit back in the tank.** You begin in the gun's sight, all around you, as before. Hold both controllers beside your face, one at each side of
+  the headset, squeeze both grips and push your arms out: you slide back into your seat, and the tank's own inside is round you. The upper
+  screen shows the view outside, live, with the game's own display on it. The lower one is a map: your tank in the middle, your squad in blue,
+  enemies in orange. Your hands lie on two control sticks, which lean as you move the thumbsticks, and everything drives, aims and fires as in
+  the sight. To go back into it, take the upper screen by the handles at its sides and pull it to your face.
+- **The inside moves with the tank**, by the game's own movement, picture by picture. It leans as the tank stands, uphill, downhill and to the
+  side (20 degrees at the most, so the screen stays in front of you), and bumps, shots and hits shake it. `tankcabinshake` in `build\weapon.txt`
+  sets how hard: 1 by itself, from 0 to 3. How brightly it's lit is `tankcabinlight`: 0.08 by itself, from 0.05 to 2.
+- **Red light while the tank is damaged.** As long as the game says WARN, the light inside is red, and after each hit it beats for three seconds.
+  With the tank nearly lost it goes on beating.
+- **The toy dinosaur rides along**, on a little plate beside the upper screen. Pick it up, turn it round, toss it. If it falls where you can't
+  reach it, it's back on its plate a few seconds later.
+- **TANK CONTROLS in VR SETTINGS**: THUMBSTICKS, as always, or MOTION, an experiment. With MOTION you can also squeeze a grip and tilt that hand,
+  as if it held the stick: the left one drives, the right one turns the turret. The thumbsticks go on working.
+- **Two more pictures of your own controller** teach it: how to sit back, after the tank's other ones, and how to go in again, the first time you
+  sit there.
+- **It's new, and not yet tried on every headset.** `tankcabin 0` in `build\weapon.txt` leaves the inside out: the gun's sight alone, as before.
+
 ## 2026-12-26: BF3 VR 0.2.0-prealpha, the Kwanzaa update: ten of the twelve missions, the tank, the jet and a solid world (stage: pre-alpha, experimental)
 
 The biggest update so far: two weeks of work in one download. Ten of the campaign's twelve missions can be played in VR from start to end

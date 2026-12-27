@@ -2,6 +2,7 @@
 // the tank's six in their order for a player who does everything at once, one who does nothing, one under fire, one who fires all the time; a load in the
 // middle; what he knows already; the game's own tips; the mounted gun's two and a left-handed player's; the jet's checklist in its order and out of it, a step
 // done before its card, a death, a card that can't be seen; the cards' own fade in the signs' flag; the boost asked for once; the game's tips, held back, not seen; every hint of the campaign on a card, a grip's sign or left alone for a reason;
+// the tank's cabin: how to sit back after all the others, how to go in again as soon as he sits there, both learned by doing them, card or none;
 // weapon.txt's words.
 #include <cstdio>
 #include <cstring>
@@ -32,6 +33,7 @@ struct Run {
     Pads pads;
     Place place = Place::kTank;
     bool play = true, leftHanded = false, seen = true;
+    bool cabin = false, out = false;  // the tank's cabin can be used; he sits back in it
     double now = 100.0;
     std::vector<Came> came;
     int up = -1;
@@ -41,6 +43,7 @@ struct Run {
     Signs signs;
     void Frame(double dt = 1.0 / 72) {
         now += dt;
+        pads.out = out;
         doing.Step(pads, dt < 0.1 ? dt : 0.1);
         if (pads.trigger[1] > 0.6f)
             fight.Fires(now);
@@ -48,6 +51,7 @@ struct Run {
         if (up >= 0)
             fadesTill = now + fade;
         in.now = now, in.place = place, in.play = play && !signs.Step(now, up >= 0, sign || (fade > 0.0 && now < fadesTill)), in.leftHanded = leftHanded, in.seen = seen;
+        in.cabin = cabin, in.out = out;
         in.quiet = fight.Quiet(now), in.calm = fight.Calm(now, !kBook.show(Sign::kCardTankFire));
         const int row = lessons.Step(in, doing, kBook);
         if (row != up) {
@@ -166,6 +170,90 @@ static void Boost() {
     CHECK(o.came.empty());
 }
 // A stretch that never ends: what was missed comes again after a long while of an empty view.
+// The tank's cabin. His hands go to his face, both grips held, and he sits back; or he is back in the full view.
+static const char* const kBack = "HOLD BOTH GRIPS BESIDE YOUR FACE, PUSH AWAY";
+static const char* const kIn = "GRIP THE SCREEN'S SIDES, PULL IT TO YOUR FACE";
+static void Hands(Run& r, bool out) {
+    r.pads.grip[0] = r.pads.grip[1] = 1.0f, r.For(0.4);
+    r.out = out, r.For(0.4);
+    r.pads.grip[0] = r.pads.grip[1] = 0.0f;
+}
+static void TankKnown() {
+    g_taught.clear();
+    for (const Lesson& l : kLessons)
+        if (l.place == Place::kTank && !OfCabin(l.act))
+            g_taught[l.sign] = 2;
+}
+static void Cabin() {
+    // After all the others, and nine seconds long; not done it comes once more in another quiet stretch, then never. Not a word of it where there is no cabin.
+    g_taught.clear();
+    Run r;
+    r.cabin = true;
+    r.For(70.0);
+    CHECK(r.Order() == std::string(kAll) + ", " + kBack);
+    CHECK(r.came.back().gone - r.came.back().at >= kUpForTwo - 0.001 && r.came.back().gone - r.came.back().at < kUpForTwo + 0.05);
+    CHECK(kBook.show(Sign::kCardTankSitBack));
+    r.play = false, r.For(5.0), r.play = true, r.For(80.0);
+    CHECK(r.came.size() == 14 && r.came.back().what == kBack && !kBook.show(Sign::kCardTankSitBack));
+    r.play = false, r.For(5.0), r.play = true, r.For(80.0);
+    CHECK(r.came.size() == 14);
+    TankKnown();
+    Run none;
+    none.For(120.0);
+    none.place = Place::kGun, none.cabin = true, none.For(30.0);  // (a mounted gun has none)
+    CHECK(none.came.size() == 2 && none.Order().find("FACE") == std::string::npos && kBook.show(Sign::kCardTankSitBack));
+
+    // He knows the others (0.2.0's player): it is the first thing, and as he does it the card goes at once and is learned. Three quiet seconds later the way in.
+    TankKnown();
+    Run k;
+    k.cabin = true;
+    k.For(3.5);
+    CHECK(k.up == LessonOf(Sign::kCardTankSitBack));
+    k.pads.grip[0] = k.pads.grip[1] = 1.0f, k.For(1.0);
+    CHECK(k.up == LessonOf(Sign::kCardTankSitBack) && kBook.show(Sign::kCardTankSitBack));  // (both grips alone aren't it)
+    k.out = true, k.Frame();
+    CHECK(k.up < 0 && k.lessons.event == Event::kDone && !kBook.show(Sign::kCardTankSitBack));
+    const double since = k.now;
+    k.pads.grip[0] = k.pads.grip[1] = 0.0f, k.For(4.0);
+    CHECK(k.up == LessonOf(Sign::kCardTankSitIn) && k.came.back().at - since >= 3.0 && k.came.back().at - since < 3.2);
+    Hands(k, false);
+    CHECK(k.up < 0 && !kBook.show(Sign::kCardTankSitIn));
+    Hands(k, true), k.For(30.0), Hands(k, false), k.For(30.0);
+    CHECK(k.Order() == std::string(kBack) + ", " + kIn);
+
+    // By himself, before a card said so: that one never comes. The way in does, before what is left of the others; and one that was up is gone with the view,
+    // not counted against him, and comes again.
+    g_taught.clear();
+    Run s;
+    s.cabin = true;
+    s.For(3.5);
+    CHECK(s.up == LessonOf(Sign::kCardTankDrive));
+    Hands(s, true);
+    CHECK(s.up < 0 && s.came.size() == 1 && s.came[0].gone - s.came[0].at < 1.5 && !kBook.show(Sign::kCardTankSitBack) && g_taught[Sign::kCardTankDrive] == 0);
+    s.For(4.0);
+    CHECK(s.came.size() == 2 && s.came[1].what == kIn && s.up >= 0);
+    // A scene takes him back into the full view: no doing of his, so the way in is still to be told. The others go on in there too.
+    s.out = false, s.play = false, s.For(5.0), s.play = true;
+    CHECK(s.up < 0 && kBook.show(Sign::kCardTankSitIn) && g_taught[Sign::kCardTankSitIn] == 0);
+    Hands(s, true), s.For(3.0);
+    CHECK(s.came.size() == 3 && s.came[2].what == kIn);
+    s.For(60.0);
+    CHECK(s.Order() == std::string("DRIVE, ") + kIn + ", " + kIn + ", " + kAll);
+    CHECK(g_taught[Sign::kCardTankSitIn] == 1);
+    // Back in and out while nobody shows anything: known.
+    TankKnown();
+    Run q;
+    q.play = false, q.cabin = true;
+    q.For(2.0), Hands(q, true), q.For(2.0), Hands(q, false), q.play = true, q.For(20.0), Hands(q, true), q.For(20.0);
+    CHECK(q.came.empty() && !kBook.show(Sign::kCardTankSitBack) && !kBook.show(Sign::kCardTankSitIn));
+    // It can't be drawn any more (its word taken out while the card stands): no card for it.
+    TankKnown();
+    Run w;
+    w.cabin = true, w.For(4.0);
+    CHECK(w.up == LessonOf(Sign::kCardTankSitBack));
+    w.cabin = false, w.Frame();
+    CHECK(w.up < 0 && kBook.show(Sign::kCardTankSitBack));
+}
 static void NoBreak() {
     g_taught.clear();
     Run r;
@@ -564,7 +652,7 @@ static void ReadsWords() {
 }
 
 int main() {
-    EverythingAtOnce(), Nothing(), OwnFade(), Boost(), NoBreak(), Answers(), UnderFire(), Firing(), Loads(), Known(), Asked(), Gun(), Checklist(), TakesOff(), Tips(), Campaign(), ReadsWords();
+    EverythingAtOnce(), Nothing(), OwnFade(), Boost(), Cabin(), NoBreak(), Answers(), UnderFire(), Firing(), Loads(), Known(), Asked(), Gun(), Checklist(), TakesOff(), Tips(), Campaign(), ReadsWords();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;
 }

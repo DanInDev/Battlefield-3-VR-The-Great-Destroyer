@@ -303,6 +303,15 @@ void Places() {
     const auto angle = [](float eye) { return std::atan(hp::FlatSize(1.0f, eye) * 20.0f / (0.5f * eye) * std::tan(0.5f * kFov)) / hp::kDegree; };
     Report("p3f", "a flat piece of 20 pixels the same angle on eyes of 1800, 2400 and 3600 px", std::fabs(angle(1800) - angle(2400)) < 1e-3f && std::fabs(angle(3600) - angle(2400)) < 1e-3f,
            "%.3f %.3f %.3f degrees", angle(1800), angle(2400), angle(3600));
+    // Made wider for its lens (lensfitrun.h: 2752 px over 113.3 degrees), the same size as in the 2400 over 105.9; a zoomed view's as it was.
+    const auto inEye = [](float pixels, float degrees) {
+        hp::Eyes e;
+        e.pixels = pixels, e.fov = degrees * hp::kDegree;
+        return e;
+    };
+    const float before = hp::FlatSize(1.0f, inEye(2400.0f, 105.88573f)), wider = hp::FlatSize(1.0f, inEye(2752.0f, 113.2733f)), panel = 2752.0f * hp::LayoutSize(1.0f, inEye(2752.0f, 113.2733f));
+    Report("p3h", "in a picture made wider for its lens a flat piece and a corner panel as many pixels as before; zoomed as it was",
+           std::fabs(before - 1.0f) < 1e-4f && std::fabs(wider - 1.0f) < 2e-3f && std::fabs(panel - 2400.0f) < 5.0f && hp::FlatSize(1.0f, inEye(2400.0f, 12.0f)) == 1.0f, "%.4f %.4f, %.1f px", before, wider, panel);
     // A scissor rectangle of the game's follows, outward to whole pixels.
     const eyefx::Viewport window{0, 0, 4800, 2400}, eye{0, 0, 2400, 2400};
     const eyefx::Rect r1 = hp::PlaceRect({4560, 2340, 4700, 2380}, window, ammo[0]), r2 = hp::PlaceRect({2280, 2340, 2350, 2380}, eye, ammo[0]);

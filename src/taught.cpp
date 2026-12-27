@@ -24,7 +24,8 @@ constexpr const char* kNames[] = {
     "shoulders", "knife", "floor_gun", "menu", "gun_sign", "grenade", "launcher", "underbarrel", "scope_zoom", "light", "c4", "claymore", "designator", "mortar",
     "gas_mask", "mounted_gun", "jet_fire", "jet_flares", "jet_turn", "pod_zoom", "pod_fire", "tank_drive", "tank_turret", "tank_fire",
     "lift_lid", "ladder",
-    "card_tank_drive", "card_tank_turret", "card_tank_fire", "card_tank_zoom", "card_tank_thermal", "card_tank_gun", "card_gun_hold", "card_gun_fire", "card_tank_boost", "bolt"};
+    "card_tank_drive", "card_tank_turret", "card_tank_fire", "card_tank_zoom", "card_tank_thermal", "card_tank_gun", "card_gun_hold", "card_gun_fire", "card_tank_boost", "bolt",
+    "card_tank_sit_back", "card_tank_sit_in"};
 static_assert(sizeof(kNames) / sizeof(kNames[0]) == kSigns);
 
 enum : uint8_t { kNew, kOnce, kTaught };  // (kOnce: up its whole time once, not done)

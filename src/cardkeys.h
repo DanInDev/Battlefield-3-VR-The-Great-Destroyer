@@ -46,7 +46,7 @@ inline bool FamilyOf(const char* profile, Family& f) {
 
 // What is worked, where it is on the controller, and how.
 enum class Part : uint8_t { kNone, kStick, kPad, kTrigger, kGrip, kFaceA, kFaceB, kFaceX, kFaceY, kMenu, kThumb, kHead };
-enum class How : uint8_t { kPress, kHold, kMove, kFlickLeft, kFlickRight, kFlickDown, kHoldDown };
+enum class How : uint8_t { kPress, kHold, kMove, kFlickLeft, kFlickRight, kFlickDown, kHoldDown, kPush, kPull };  // kPush, kPull: held, and both hands go away from the face, or to it
 struct Key {
     Part part = Part::kNone;
     How how = How::kPress;
@@ -119,6 +119,9 @@ inline Key KeyOf(Family f, Act a) {
     case Act::kRightStickDown: put(stick, How::kFlickDown, false, pad ? "PRESS RIGHT PAD DOWN" : "RIGHT STICK DOWN"); break;
     case Act::kRightStickHoldDown: put(stick, How::kHoldDown, false, pad ? "HOLD RIGHT PAD DOWN" : "HOLD RIGHT STICK DOWN"); break;
     case Act::kTurnHead: put(Part::kHead, How::kMove, false, "TURN YOUR HEAD"); break;
+    // (What it is for stands first here: a deed of two hands has no button's name.)
+    case Act::kSitBack: put(Part::kGrip, How::kPush, false, "SIT BACK IN THE TANK"), k.both = true; break;
+    case Act::kSitIn: put(Part::kGrip, How::kPull, false, "BACK TO THE FULL VIEW"), k.both = true; break;
     default: break;
     }
     return k;
@@ -129,7 +132,7 @@ inline bool Has(Family f, Act a) { return KeyOf(f, a).part != Part::kNone; }
 inline const char* ActName(Act a) {
     static constexpr const char* kNames[kActs] = {"none", "left stick", "right stick", "left trigger", "right trigger", "left grip", "right grip", "both grips",
         "left stick click", "right stick click", "left stick flicked left", "left stick flicked right", "left stick flicked down", "left stick held down",
-        "A", "B", "X", "Y", "A held", "B held", "X held", "Y held", "thumb up", "turn the head", "right stick down", "right stick held down"};
+        "A", "B", "X", "Y", "A held", "B held", "X held", "Y held", "thumb up", "turn the head", "right stick down", "right stick held down", "both grips pushed away", "both grips pulled near"};
     return a >= Act::kNone && a < Act::kCount ? kNames[static_cast<int>(a)] : "?";
 }
 
@@ -137,7 +140,7 @@ inline const char* ActName(Act a) {
 inline const char* Sample(Act a) {
     static constexpr const char* kWords[kActs] = {"", "DRIVE", "TURN THE GUN", "ZOOM", "FIRE", "HOLD ON", "HOLD ON", "HOLD THE GUN", "BOOST", "THERMAL VIEW", "SELECT GUN",
         "SELECT MISSILE", "SELECT BOMB", "BRAKE", "CHANGE GUN", "GO BACK", "MAGAZINE", "CLOSE CANOPY", "CLIMB OUT", "MENU", "RELOAD", "HELMET ON", "TAKE OFF",
-        "LOOK LEFT, LOOK RIGHT", "CROUCH", "LIE DOWN"};
+        "LOOK LEFT, LOOK RIGHT", "CROUCH", "LIE DOWN", "HOLD BOTH GRIPS BESIDE YOUR FACE, PUSH AWAY", "GRIP THE SCREEN'S SIDES, PULL IT TO YOUR FACE"};
     return a >= Act::kNone && a < Act::kCount ? kWords[static_cast<int>(a)] : "";
 }
 

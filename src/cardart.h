@@ -33,7 +33,9 @@ using ga::Shape;
 // ---- The canvas, every layer's ----
 constexpr float kLeft = -256.0f, kTop = -186.0f, kWide = 512.0f, kHigh = 482.0f;  // units: the ring's middle 0,0; the words under it
 constexpr float kWordsWide = 416.0f;                                             // a line of words is no wider
+constexpr int kMostLines = 3;
 constexpr float kLine1 = 190.0f, kLine2 = 234.0f;                                // the lines' middles; one line alone stands on the first
+constexpr float kOfThree[kMostLines] = {184.0f, 222.0f, 254.0f};                 // ... and of three
 constexpr float kPerUnit = 1.15f;                                                // the mod's: some 1.4 pixels of it for one of the headset's
 inline ga::Frame Canvas(float perUnit) {
     ga::Frame f;
@@ -59,7 +61,7 @@ enum Layer : int {
     kBase,    // the ring, the controller with every control dark, the words
     kLit,     // the control, lit (for both sides of a pair: the right one's)
     kArrow,   // an arrow by itself, about the canvas's own 0,0, pointing right
-    kRipple,  // a ring of light, 30 units about 0,0
+    kRipple,  // a ring of light, 30 units about 0,0; where both hands go away from the face or to it: what they carry, the two controllers and the screen
     kArc,     // the ring's line white all round: shown as far as it is swept
     kLayers
 };
@@ -99,9 +101,10 @@ struct Spot {
     float reach = 60.0f;            // a stick's arrows stand this far from its middle
     float bodyX = 0.0f;             // the wands' grips: the middle between their two sides
     bool twoSides = false;          // ... are squeezed from both
+    float away = 0.0f;              // both hands from the face: so far up the picture
 };
 struct Text {
-    ta::Cover line[2];
+    ta::Cover line[kMostLines];
     int lines = 0;
 };
 struct Art {
@@ -150,6 +153,7 @@ struct Body {
     float cap[4] = {};                // the stick's cap from the side: its two ends
     Eyeing close, whole, beside;      // the face near, all of it, from the side
     float pair = 0.80f, apart = 57.0f;  // two of them beside each other: so much of `whole`, and each this far aside
+    float carry = 0.78f;              // ... carried before him, his head between them: so much of that (as large as stays in the ring all the way)
     float grow = 1.32f;               // the trigger drawn so much larger than it is: it's what is shown
 };
 template <int N>
@@ -192,7 +196,7 @@ inline Body BodyOf(Family f) {
         b.pivot[0] = 47.0f, b.pivot[1] = 17.0f;
         b.grip[0] = -27.5f, b.grip[1] = 56.0f, b.grip[2] = -17.5f, b.grip[3] = 86.0f;
         b.close = {0.0f, 40.0f, 2.1f}, b.whole = {0.0f, 58.0f, 1.62f}, b.beside = {66.0f, 22.0f, 1.10f, 0.0f, 0.0f, 44.0f};
-        b.pair = 0.60f, b.apart = 62.0f, b.grow = 1.75f;
+        b.pair = 0.60f, b.apart = 62.0f, b.carry = 0.65f, b.grow = 1.75f;
         break;
     case Family::kMixed:
         Take(cs::kMixedFace, b.face, b.faces), Take(cs::kMixedSide, b.side, b.sides), Take(cs::kMixedTrigger, b.trigger, b.triggers);
@@ -201,6 +205,7 @@ inline Body BodyOf(Family f) {
         b.grip[0] = -26.0f, b.grip[1] = 80.0f, b.grip[2] = -14.5f, b.grip[3] = 108.0f;
         b.cap[0] = 34.0f, b.cap[1] = -7.0f, b.cap[2] = 45.0f, b.cap[3] = -16.0f;
         b.close = {0.0f, 46.0f, 1.72f, 0.0f, 6.0f}, b.whole = {0.0f, 69.0f, 1.5f}, b.beside = {74.0f, 6.0f, 1.5f, 0.0f, 0.0f, 50.0f};
+        b.carry = 0.575f;
         break;
     default:  // the Quest's, and the plain one's shape
         Take(cs::kQuestFace, b.face, b.faces), Take(cs::kQuestSide, b.side, b.sides), Take(cs::kQuestTrigger, b.trigger, b.triggers);
@@ -397,6 +402,12 @@ inline ga::Picture ArcPicture(const ga::Frame& f) {
     return ga::Glowing(std::move(p), ga::kHotGlow);
 }
 
+// Somebody from above, looking up the picture, about 0,0: the shoulders, the head, its headset with the strap.
+inline Shape Shoulders() { return Path().M(-104, 44).C(-104, 18, -60, 6, 0, 6).C(60, 6, 104, 18, 104, 44).C(104, 70, 60, 78, 0, 78).C(-60, 78, -104, 70, -104, 44).Z().lines; }
+inline Shape HeadRound() { return Path().M(0, -30).C(28, -30, 43, -8, 43, 18).C(43, 46, 24, 64, 0, 64).C(-24, 64, -43, 46, -43, 18).C(-43, -8, -28, -30, 0, -30).Z().lines; }
+inline Shape Strap() { return Path().M(-41, 12).C(-20, 24, 20, 24, 41, 12).lines; }
+inline Shape Visor() { return Path().M(-46, -14).C(-46, -44, -34, -50, 0, -50).C(34, -50, 46, -44, 46, -14).C(30, -24, -30, -24, -46, -14).Z().lines; }
+
 // The words' font for a line this wide in the canvas's units at `font` high: smaller till it fits.
 constexpr float kFont = 45.0f, kFontOneLine = 34.0f;
 
@@ -422,6 +433,8 @@ inline Art Paint(Family family, const Key& key, int side, const Text& text, floa
     OverAt(base, alike.ring);
     const Body b = BodyOf(family);
     ga::Picture p(f);
+    const bool carried = key.how == How::kPush || key.how == How::kPull;
+    ga::Picture pair(carried ? f : ga::Frame{0, 0});
     const auto close = [&] {
         Eyeing e = b.close;
         e.left = key.left;
@@ -520,6 +533,34 @@ inline Art Paint(Family family, const Key& key, int side, const Text& text, floa
     }
     case Part::kGrip: {
         Eyeing e = b.whole;
+        if (carried) {
+            // From above: he sits below with his headset on, and what his hands hold goes from his face up the picture: a controller at each side of the screen, the
+            // lit grips at its ends, all of it one layer that moves.
+            constexpr float kHis = 0.56f, kHead = 66.0f, kScreen = 28.0f, kHalf = 48.0f;  // his size, his head's place, the screen's as he looks into it, half its width
+            const auto his = [](Shape s) { return ta::Map(std::move(s), kHis, 0, 0, kHis, 0, kHead); };
+            Skin(p, his(Shoulders()), 4.6f);
+            Filled(p, ga::Hex(0x0f4375), his(HeadRound())), Lined(p, ga::Hex(kInk), his(HeadRound()), 4.6f);
+            Lined(p, ga::Hex(kInk), his(Strap()), 3.4f);
+            Filled(p, ga::Hex(0xa9d4f2), his(Visor())), Lined(p, ga::Hex(kInk), his(Visor()), 3.0f);
+            const float across = 0.5f * (b.grip[0] + b.grip[2]), middle = 0.5f * (b.grip[1] + b.grip[3]);
+            e.scale *= b.pair * b.carry;
+            // (The grips are what is shown: never so slim or short, where the controller is drawn this little, that they can't be made out.)
+            const float w = (std::max)(b.grip[2] - b.grip[0], 11.0f / e.scale), h = (std::max)(b.grip[3] - b.grip[1], 26.0f / e.scale);
+            e.ox = kHalf - (across - 0.5f * w - e.cx) * e.scale, e.oy = kScreen - (middle - e.cy) * e.scale;
+            Eyeing other = e;
+            other.left = true;
+            const Point m = e.To(across, middle);
+            const Shape screen = Path().Box(-kHalf + 2.0f, kScreen - 7.0f, 2.0f * kHalf - 4.0f, 14.0f, 4.0f).lines;
+            Filled(pair, ga::Hex(kHollow), screen, 0.9f), Lined(pair, ga::Hex(kInk), screen, 4.0f);
+            Face(pair, family, b, other, true, nullptr);
+            Face(pair, family, b, e, true, nullptr);
+            pair = ga::Glowing(std::move(pair), ta::kLineGlow);
+            lit = Lit(f, Oblong(e, across - 0.5f * w, middle - 0.5f * h, across + 0.5f * w, middle + 0.5f * h, 4.0f));
+            spot.x = m.x, spot.y = m.y, spot.travel = 3.4f * e.scale, spot.twoSides = family == Family::kVive, spot.bodyX = e.To(0.0f, 0.0f).x;
+            spot.away = -42.0f, spot.ax = 0.0f, spot.ay = -56.0f, spot.turned = key.how == How::kPush ? -90.0f : 90.0f;
+            clip = false;
+            break;
+        }
         if (key.both)
             e.scale *= b.pair, e.ox = b.apart;
         e.left = key.left;
@@ -557,8 +598,7 @@ inline Art Paint(Family family, const Key& key, int side, const Text& text, floa
         break;
     }
     case Part::kHead: {  // from above: the shoulders stay, the head with its headset turns
-        const Shape shoulders = Path().M(-104, 44).C(-104, 18, -60, 6, 0, 6).C(60, 6, 104, 18, 104, 44).C(104, 70, 60, 78, 0, 78).C(-60, 78, -104, 70, -104, 44).Z().lines;
-        Skin(p, shoulders, 5.6f);
+        Skin(p, Shoulders(), 5.6f);
         ga::Picture h(f);
         // Where he looks: a fan of light, fading out.
         const Shape fan = Path().M(-26, -20).L(-62, -112).L(62, -112).L(26, -20).Z().lines;
@@ -569,12 +609,10 @@ inline Art Paint(Family family, const Key& key, int side, const Text& text, floa
                 light[static_cast<size_t>(y) * f.w + x] *= k;
         }
         h.Over(ga::Hex(0x7cc6ff), light, 0.42f);
-        const Shape head = Path().M(0, -30).C(28, -30, 43, -8, 43, 18).C(43, 46, 24, 64, 0, 64).C(-24, 64, -43, 46, -43, 18).C(-43, -8, -28, -30, 0, -30).Z().lines;
-        Filled(h, ga::Hex(0x0f4375), head), Lined(h, ga::Hex(kInk), head, 5.2f);
-        Lined(h, ga::Hex(kInk), Path().M(-41, 12).C(-20, 24, 20, 24, 41, 12).lines, 4.4f);  // (the headset's strap)
+        Filled(h, ga::Hex(0x0f4375), HeadRound()), Lined(h, ga::Hex(kInk), HeadRound(), 5.2f);
+        Lined(h, ga::Hex(kInk), Strap(), 4.4f);
         ga::Picture v(f);
-        const Shape visor = Path().M(-46, -14).C(-46, -44, -34, -50, 0, -50).C(34, -50, 46, -44, 46, -14).C(30, -24, -30, -24, -46, -14).Z().lines;
-        Filled(v, ga::Hex(0xd7efff), visor), Lined(v, ga::Hex(0xffffff), visor, 3.0f);
+        Filled(v, ga::Hex(0xd7efff), Visor()), Lined(v, ga::Hex(0xffffff), Visor(), 3.0f);
         lit = std::move(h), lit.Over(ga::Glowing(std::move(v), ga::kHotGlow, 0.9f));
         spot.x = 0.0f, spot.y = 16.0f, spot.travel = 42.0f, spot.ax = 92.0f, spot.ay = -44.0f, spot.turned = 48.0f;
         break;
@@ -593,11 +631,11 @@ inline Art Paint(Family family, const Key& key, int side, const Text& text, floa
         wf.h -= from, wf.y0 += from / wf.perUnit;
         ga::Picture w(wf);
         for (int i = 0; i < text.lines; ++i)
-            ta::Ink(w, text.line[i], -0.5f * text.line[i].w / f.perUnit, i ? kLine2 : kLine1);
+            ta::Ink(w, text.line[i], -0.5f * text.line[i].w / f.perUnit, text.lines == kMostLines ? kOfThree[i] : i ? kLine2 : kLine1);
         ta::Words(w);
         OverAt(base, w);
     }
-    art.layer.push_back(alike.arrow), art.layer.push_back(alike.ripple), art.layer.push_back(alike.arc);
+    art.layer.push_back(alike.arrow), art.layer.push_back(carried ? std::move(pair) : alike.ripple), art.layer.push_back(alike.arc);
     return art;
 }
 
@@ -616,6 +654,8 @@ inline float Period(const Key& k) {
     case How::kMove: return 3.6f;
     case How::kHold:
     case How::kHoldDown: return 2.8f;
+    case How::kPush:
+    case How::kPull: return 3.4f;
     default: return 1.5f;
     }
 }
@@ -703,6 +743,25 @@ inline Sprites At(const Key& k, const Spot& o, int side, float seconds) {
         const float way = o.turned == 0.0f ? 1.0f : -1.0f;
         Turn(litAt(o.x, o.y, 1.0f, in), o.travel * in);
         ArrowAt(s, o.ax + way * 14.0f * in, o.ay, o.turned, 0.55f + 0.45f * in, 1.1f);
+        return s;
+    }
+    if (k.how == How::kPush || k.how == How::kPull) {
+        // Pressed at the one end and held on the way to the other. There it goes out and begins anew: no way back is shown, that is the other card's.
+        const bool push = k.how == How::kPush;
+        const float held = Go(t, 0.45f, 0.65f), gone = Go(t, 0.95f, 1.95f), there = Go(t, 0.0f, 0.25f) * (1.0f - Go(t, 3.05f, 3.35f)), goes = Between(t, 0.75f, 1.0f, 2.0f, 2.4f);
+        const float dy = o.away * (push ? gone : 1.0f - gone);
+        s.Add(kRipple, there).at[1] = dy;
+        const auto grip = [&](float x, bool mirror) {
+            Sprite& l = litAt(x, o.y + dy, there, held);
+            if (mirror)
+                l.m[0] = -1.0f;
+        };
+        const float x = o.x + o.travel * held;
+        grip(x, false), grip(-x, true);
+        if (o.twoSides)
+            grip(2.0f * o.bodyX - x, true), grip(x - 2.0f * o.bodyX, false);
+        for (int i = 0; i < 2; ++i)
+            ArrowAt(s, o.ax, o.ay - 27.0f * i + (push ? -8.0f : 8.0f) * goes, o.turned, 0.35f + 0.65f * goes, 0.92f);
         return s;
     }
     if (k.part == Part::kGrip) {

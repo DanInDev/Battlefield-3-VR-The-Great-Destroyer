@@ -155,6 +155,10 @@ inline Picture Draw(const Scene& s, const Camera& cam, int size, const std::stri
         }
         if (!seen)
             continue;
+        float view[3];  // (towards the viewer from here: the picture's own way only in a flat one)
+        std::memcpy(view, cam.toward, 12);
+        if (cam.perspective)
+            Sub(cam.eye, a, view), Unit(view);
         const int x0 = std::max(0, static_cast<int>(std::min({q[0][0], q[1][0], q[2][0]}))), x1 = std::min(n - 1, static_cast<int>(std::max({q[0][0], q[1][0], q[2][0]})) + 1);
         const int y0 = std::max(0, static_cast<int>(std::min({q[0][1], q[1][1], q[2][1]}))), y1 = std::min(n - 1, static_cast<int>(std::max({q[0][1], q[1][1], q[2][1]})) + 1);
         const float area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
@@ -177,7 +181,7 @@ inline Picture Draw(const Scene& s, const Camera& cam, int size, const std::stri
                 for (int k = 0; k < 3; ++k)
                     m[k] = w0 * nn[k] + w1 * nn[3 + k] + w2 * nn[6 + k];
                 Unit(m);
-                if (Dot(m, flat) * Dot(flat, cam.toward) < 0.0f && Dot(m, cam.toward) < 0.0f)
+                if (Dot(m, flat) * Dot(flat, view) < 0.0f && Dot(m, view) < 0.0f)
                     for (float& v : m)
                         v = -v;
                 float half[3];

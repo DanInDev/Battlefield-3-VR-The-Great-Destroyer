@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string>
 
+#include "cabinrun.h"
 #include "carddraw.h"
 #include "cardfade.h"
 #include "cardkeys.h"
@@ -154,7 +155,8 @@ void PlaceEye(int eye, const gripicon::Camera& c) {
         if (g_seat)
             cardplace::SeatOf(c.rows, g_turn, seat);
         g_place = {};
-        g_stand.Step(c, g_seat ? seat : nullptr, g_headAt, dt, fresh, g_place, g_seat && tankrun::g_driving.load(std::memory_order_relaxed) ? cardplace::kAsideDriving : 0.0f);
+        g_stand.Step(c, g_seat ? seat : nullptr, g_headAt, dt, fresh, g_place, g_seat && tankrun::g_driving.load(std::memory_order_relaxed) ? cardplace::kAsideDriving : 0.0f,
+                     cabinrun::Out() ? cardplace::kAwayCabin : cardplace::kAway);
         Items();
     }
     float box[4];
@@ -309,13 +311,13 @@ void Step(const XrPosef& head) {
 }
 
 void EyePicture(int picture, const gripicon::Camera& camera) {
-    if (!Up() || picture < 0 || picture > 1)
+    if (!Up() || picture < 0 || picture > 1 || cabinrun::Drawn())  // (with the tank's inside over it: Present's own, late)
         return;
     g_camera = camera, g_haveCamera = true;
     PlaceEye(picture, camera);
 }
 
-void Present(IDXGISwapChain* swap) {
+void Present(IDXGISwapChain* swap, const Late* late) {
     if (!Up())
         return;
     static double s_last = -1.0;
@@ -332,10 +334,18 @@ void Present(IDXGISwapChain* swap) {
     ID3D11DeviceContext* ctx = nullptr;
     if (device)
         device->GetImmediateContext(&ctx);
-    const bool eyes = overlay::EyePicturesSoFar() == 2 && !overlay::PictureBlurred() && !skin::GamePaused();
+    // (Late, the next frame's count has begun already: the last one's then.)
+    const bool blurred = late ? overlay::LastFrameBlurred() : overlay::PictureBlurred();
+    const bool eyes = (late ? overlay::LastFramePictures() : overlay::EyePicturesSoFar()) == 2 && !blurred && !skin::GamePaused();
     // (Its layers go onto the card first, one a frame; then it comes up.)
     const int want = ready && ctx && g_want >= 0 && carddraw::Prepare(ctx, g_want) ? g_want : -1;
     g_fade.Step(want, from, dt);
+    if (late) {
+        g_camera = *late->camera, g_haveCamera = true;
+        std::copy_n(late->turn, 4, g_turn), std::copy_n(late->head, 3, g_headAt);
+        g_placed = false;
+        PlaceEye(0, g_camera), PlaceEye(1, g_camera);
+    }
     bool drawn = false;
     if (eyes && ready && ctx && g_haveCamera && g_count > 0) {
         for (int eye = 0; eye < 2; ++eye)
@@ -351,7 +361,7 @@ void Present(IDXGISwapChain* swap) {
             s_sum += took, s_most = (std::max)(s_most, took);
             if (++s_frames == 300)  // (once a run)
                 Log("Cards: one up takes the processor %.0f us a frame on average, %.0f at the most (%d frames); drawn in both eyes %.2f m away, %.0f degrees across", s_sum / s_frames, s_most,
-                    s_frames, cardplace::kAway, cardplace::kDegrees);
+                    s_frames, g_place.distance, cardplace::kDegrees);
         }
     }
     // (Seen is what was drawn: not a card that stands behind the game's own blur, in a pause or with one flat view. A frame or two without it is nothing.)
@@ -364,7 +374,7 @@ void Present(IDXGISwapChain* swap) {
         g_drawnAt = from;
     g_notDrawn = drawn || want < 0             ? ""
                  : skin::GamePaused()          ? "the game is paused"
-                 : overlay::PictureBlurred()   ? "the game's picture is blurred"
+                 : blurred                     ? "the game's picture is blurred"
                  : !eyes || !g_haveCamera      ? "a film, a flat view or no camera of the picture's"
                                                : "the window can't be drawn into as both eyes' pictures";
     const bool alive = g_fade.now.picture >= 0 || g_fade.old.picture >= 0;

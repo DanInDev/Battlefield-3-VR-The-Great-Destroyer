@@ -9,6 +9,8 @@
 //   4  600 written another way (600.0, blanks round it, words after it): as 2
 //   5  any other number counts as written (599, 601, 900, 30, 0.5), nothing said; a number below 0, no number, no line: the game's own time
 //   6  no file at all: the one the mod writes then has the game's own time, nothing said
+//   7  RESOLUTION picked in VR SETTINGS (bf3vr.panel.ini beside it, or its copy in %LOCALAPPDATA%, here a folder of the test's own): both numbers of the
+//      picture's size go up together, the view as wide; not picked, taken back or a broken file: bf3vr.ini's own
 // Usage: oldinitest [an older release's bf3vr.ini]   (release\settings is looked for beside the build folder, then from the folder it's run in; 1 and its
 // half of 2 SKIP without it. A file given is read as 2 has it, the file itself only copied.)
 
@@ -77,9 +79,19 @@ bool ReadText(const std::wstring& path, std::string& text) {
 // One start of the mod with this bf3vr.ini beside it (null: none), in a folder of its own.
 std::wstring g_base;
 int g_starts = 0;
-float Start(const std::string* ini) {
+float Start(const std::string* ini, const char* panel = nullptr, const char* copy = nullptr) {
     g_dir = g_base + std::to_wstring(++g_starts) + L"\\";
     CreateDirectoryW(g_dir.c_str(), nullptr);
+    // (%LOCALAPPDATA% is this start's own folder: what the player of this PC picked is never read, nor written.)
+    SetEnvironmentVariableW(L"LOCALAPPDATA", g_dir.substr(0, g_dir.size() - 1).c_str());
+    CreateDirectoryW((g_dir + L"BF3 VR").c_str(), nullptr);
+    const auto put = [](const std::wstring& path, const char* text) {
+        FILE* f = nullptr;
+        if (text && _wfopen_s(&f, path.c_str(), L"wb") == 0 && f)
+            std::fputs(text, f), std::fclose(f);
+    };
+    put(g_dir + L"bf3vr.panel.ini", panel);
+    put(g_dir + L"BF3 VR\\bf3vr.panel.ini", copy);
     const std::wstring file = g_dir + L"bf3vr.ini";
     DeleteFileW(file.c_str());
     if (ini) {
@@ -200,8 +212,34 @@ int wmain(int argc, wchar_t** argv) {
     Check(written.find("\ncorpse_seconds=") != std::string::npos && seconds == 0.0f && Said() == 0,
           "6   no file: the one the mod writes has the game's own time, nothing said", "%u bytes written, %g s, %d lines", static_cast<unsigned>(written.size()), seconds, Said());
 
+    // 7: RESOLUTION.
+    {
+        const std::string ini = "[stereo]\r\nrender_fov=106\r\npixels_per_tangent=906.2271\r\n\r\n[window]\r\nsize=2400\r\n", odd = "[window]\r\nsize=2000\r\n";
+        const char *full = "[panel]\r\nsaved=5\r\nresolution=2\r\nend=1\r\n", *first = "[panel]\r\nsaved=6\r\nresolution=0\r\nend=1\r\n", *none = "[panel]\r\nsaved=7\r\nend=1\r\n";
+        const struct { const char* what; const std::string* ini; const char *panel, *copy; int size, file; bool said; } picks[] = {
+            {"not picked: as the file says", &ini, nullptr, nullptr, 2400, 2400, false},
+            {"100%", &ini, full, nullptr, 3200, 2400, true},
+            {"100% from the copy alone (a new download's folder)", &ini, nullptr, full, 3200, 2400, true},
+            {"75% again, the newer file counts", &ini, full, first, 2400, 2400, true},
+            {"RETURN TO DEFAULT, the newer file counts", &ini, none, full, 2400, 2400, false},
+            {"a file cut short: as with none", &ini, "[panel]\r\nsaved=5\r\nresolution=2\r\n", nullptr, 2400, 2400, false},
+            {"a number that is none of them: as with none", &ini, "[panel]\r\nsaved=5\r\nresolution=9\r\nend=1\r\n", nullptr, 2400, 2400, false},
+            {"100% over a size of the player's own", &odd, full, nullptr, 3200, 2000, true},
+            {"a size of the player's own, not picked", &odd, none, nullptr, 2000, 2000, false}};
+        for (const auto& p : picks) {
+            Start(p.ini, p.panel, p.copy);
+            const config::Settings& now = config::Get();
+            const bool wide = p.ini == &odd || std::fabs(now.renderFovDeg - 105.89f) < 0.02f;  // (the view as wide at every step)
+            Check(now.windowSize == p.size && now.windowSizeFile == p.file && wide && (g_said.find("Resolution: ") != std::string::npos) == p.said,
+                  "7   RESOLUTION", "%s: %d pixels (the file's %d), %.2f degrees, %s", p.what, now.windowSize, now.windowSizeFile, now.renderFovDeg, p.said ? "said" : "nothing said");
+        }
+    }
+
     for (int i = 1; i <= g_starts; ++i) {
         const std::wstring folder = g_base + std::to_wstring(i);
+        DeleteFileW((folder + L"\\bf3vr.panel.ini").c_str());
+        DeleteFileW((folder + L"\\BF3 VR\\bf3vr.panel.ini").c_str());
+        RemoveDirectoryW((folder + L"\\BF3 VR").c_str());
         DeleteFileW((folder + L"\\bf3vr.ini").c_str());
         RemoveDirectoryW(folder.c_str());
     }

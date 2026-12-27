@@ -8,7 +8,9 @@
 #include <string>
 
 #include "log.h"
+#include "resolution.h"
 #include "streamsmooth.h"
+#include "vrkeep.h"
 
 namespace {
 
@@ -380,6 +382,15 @@ void Load(HMODULE self) {
     s.windowFit = ReadBool(L"window", L"fit", s.windowFit);
     // The sharpness held: the angle follows the size (only while the wider view is on at all).
     s.pixelsPerTangent = ReadFloat(L"stereo", L"pixels_per_tangent", s.pixelsPerTangent);
+    // RESOLUTION, picked in VR SETTINGS in an earlier start: both numbers together, over the file's own.
+    s.windowSizeFile = s.windowSize;
+    if (const vrkeep::Kept kept = vrkeep::Newest(vrkeep::PlacesFor(g_path.substr(0, g_path.find_last_of(L"\\/") + 1), vrkeep::Local())); kept.choices.set[vrpanel::kResolution]) {
+        const int step = std::clamp(static_cast<int>(std::lround(kept.choices.value.resolution)), 0, resolution::kSteps - 1);
+        s.windowSize = resolution::kSize[step];
+        s.pixelsPerTangent = resolution::PixelsPerTangent(step);
+        Log("Resolution: %s, picked in VR SETTINGS: each eye's picture %d pixels (bf3vr.ini's own [window] size is %d)", vrpanel::Word(vrpanel::kResolution, static_cast<float>(step)).c_str(),
+            s.windowSize, s.windowSizeFile);
+    }
     if (s.pixelsPerTangent >= 100.0f && s.windowSize > 0 && s.renderFovDeg > 0.0f) {
         const float degrees = 2.0f * std::atan(0.5f * static_cast<float>(s.windowSize) / s.pixelsPerTangent) * 57.29578f;
         if (degrees >= 40.0f && degrees <= 140.0f) {
@@ -398,7 +409,7 @@ void Load(HMODULE self) {
         if (vertical)
             s.gameVerticalFovDeg = std::clamp(v, 20.0f, 150.0f);
         if (render)
-            s.renderFovDeg = r > 0.0f ? std::clamp(r, 40.0f, 140.0f) : 0.0f;
+            s.renderFovDeg = r > 0.0f ? std::clamp(r, 40.0f, 140.0f) : 0.0f, s.renderFovOwn = r > 0.0f;
         if (last)
             s.renderFovLastDeg = std::clamp(l, 40.0f, 140.0f);
         if (vertical || render || last)

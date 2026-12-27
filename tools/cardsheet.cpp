@@ -72,6 +72,8 @@ void Moments(const Key& k, float (&t)[4]) {
         put(0.1f, 0.42f, 0.52f, 1.2f);
     else if (k.how == How::kMove)
         put(0.45f, 1.35f, 2.25f, 3.15f);
+    else if (k.how == How::kPush || k.how == How::kPull)
+        put(0.35f, 0.8f, 1.5f, 2.6f);
     else if (k.how == How::kHold || k.how == How::kHoldDown)
         put(0.1f, 0.65f, 1.3f, 2.2f);
     else if (k.how != How::kPress)
@@ -186,8 +188,9 @@ int main(int argc, char** argv) {
     for (int f = 0; f < cardkeys::kFamilies; ++f)
         if (what.empty() || what == kFiles[f])
             Family_(folder, static_cast<cardkeys::Family>(f));
-    static constexpr Lesson kTank[] = {{Act::kLeftStickMove, "DRIVE"}, {Act::kRightStickMove, "TURN THE TURRET"}, {Act::kRightTrigger, "FIRE"}, {Act::kLeftTrigger, "ZOOM"},
-        {Act::kRightStickClick, "THERMAL VIEW"}, {Act::kButtonA, "CHANGE GUN"}, {Act::kLeftStickClick, "BOOST"}, {Act::kBothGrips, "HOLD THE ROOF GUN"}};
+    static const Lesson kTank[] = {{Act::kLeftStickMove, "DRIVE"}, {Act::kRightStickMove, "TURN THE TURRET"}, {Act::kRightTrigger, "FIRE"}, {Act::kLeftTrigger, "ZOOM"},
+        {Act::kRightStickClick, "THERMAL VIEW"}, {Act::kButtonA, "CHANGE GUN"}, {Act::kLeftStickClick, "BOOST"}, {Act::kBothGrips, "HOLD THE ROOF GUN"},
+        {Act::kSitBack, cardkeys::Sample(Act::kSitBack)}, {Act::kSitIn, cardkeys::Sample(Act::kSitIn)}};
     static constexpr Lesson kJet[] = {{Act::kButtonY, "CLOSE CANOPY"}, {Act::kTurnHead, "LOOK LEFT"}, {Act::kTurnHead, "LOOK RIGHT"}, {Act::kButtonY, "HELMET ON"},
         {Act::kLeftStickFlickLeft, "GUN"}, {Act::kLeftStickFlickRight, "MISSILE"}, {Act::kRightTrigger, "FIRE"}, {Act::kLeftTrigger, "FLARES"},
         {Act::kThumbUp, "TAKE OFF"}, {Act::kLeftStickFlickDown, "BOMBS"}, {Act::kRightStickMove, "AIM THE CAMERA"}, {Act::kLeftTrigger, "ZOOM"}};

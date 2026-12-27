@@ -1478,6 +1478,8 @@ bool FrameHead(float* q) {
     return std::isfinite(q[0] + q[1] + q[2] + q[3]);
 }
 
+uint32_t FramePose() { return g_frameLatched && g_frameView.active ? g_frameView.turn.poseId : 0; }
+
 bool FrameHeadPlace(float* place, bool& known) {
     known = false;
     if (!g_frameLatched || !g_frameView.active)

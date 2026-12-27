@@ -552,7 +552,7 @@ void Wiring() {
     const size_t scope = skin.find("    if (scopeview::Drawing()) {  // the view through a scope"), ours = skin.find("    if (jethud::Wants(count, start) && jethud::Draw(which, ctx, count, start, base, 1,");
     const bool draws = scope != std::string::npos && ours != std::string::npos && scope < ours && has(skin, "jethud::NoteView(p.resource, t_viewConstants.bytes);") &&
                        has(effects, "jethud::Draw(0, c, count, start, base, instances,") && has(effects, "jethud::Draw(1, c, count, start, base, instances,") &&
-                       has(effects, "effects::DrawMovedBy(which, ctx, d, g_moveMatrices.load(std::memory_order_relaxed), draw)") && has(shaders, "jethud::NoteShader(*out, code, size);");
+                       has(effects, "effects::DrawMovedBy(which, ctx, d, g_moveMatrices.load(std::memory_order_relaxed), draw)") && has(shaders, "jethud::NoteShader(ps, code, size);");
     const size_t moved = views.find("m[12 + i] += main[i] * offset;"), noted = views.find("jethud::NoteBuild(jetMoved ? &jet : nullptr, gameEye, rowsLeft ? nullptr : built.gameRows");
     const bool built = moved != std::string::npos && noted != std::string::npos && moved < noted;
     const bool boxes = has(overlay, "jethud::KeepOrange()") && has(overlay, "jethud::LayerReady()") && has(overlay, "jethud::TakeLayer(layer)") && has(overlay, "jethud::HudDepth(g_hudDepth");

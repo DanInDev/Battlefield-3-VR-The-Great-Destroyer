@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "cabinrun.h"
+#include "cabinways.h"
 #include "camera.h"
 #include "effects.h"
 #include "gunrumblerun.h"
@@ -407,6 +409,25 @@ static bool BuildFrame(const float* gameRows, int cameraKind, bool rowsLeft, jet
     LevelFrame(g_sight.shown, hand, frame);
     for (int i = 0; i < 3; ++i)
         frame.place[i] = gameRows[12 + i];
+    // He sits back in the tank (cabinrun.h): this picture is its monitor's, and there the gun stays in the middle, up and down too, as in the game's own sight.
+    if (cabinrun::Builds()) {
+        static float s_gun = 0.0f, s_hull = 0.0f;  // (as last known, for a build that tells neither)
+        if (haveWeapon || own)
+            s_gun = PitchOf(haveWeapon ? weapon + 6 : gameRows + 8);
+        cabinways::Rock rock;
+        if (jetseat::Frame h; HullNow(frame.place, hand, h)) {
+            s_hull = std::atan2(-jetseat::Dot3(h.back, frame.right), jetseat::Dot3(h.back, frame.back));
+            rock.known = true;
+            rock.up[0] = jetseat::Dot3(h.up, frame.right), rock.up[1] = jetseat::Dot3(h.up, frame.up), rock.up[2] = jetseat::Dot3(h.up, frame.back);
+            for (int i = 0; i < 3; ++i) {
+                rock.hull[i] = h.place[i], rock.eye[i] = frame.place[i];
+                rock.level[0][i] = frame.right[i], rock.level[1][i] = frame.up[i], rock.level[2][i] = frame.back[i];
+                rock.game[i] = gameRows[i], rock.game[3 + i] = gameRows[4 + i], rock.game[6 + i] = gameRows[8 + i], rock.weapon[i] = haveWeapon ? weapon[6 + i] : 0.0f;
+            }
+        }
+        const float ahead[3] = {-frame.back[0], -frame.back[1], -frame.back[2]};
+        cabinways::RiseFrame(cabinrun::Build(camera::FramePose(), s_gun, s_hull, frame.place, ahead, &rock), frame.up, frame.back);
+    }
     ZoomBuild(w, gameFov, haveWeapon ? weapon + 6 : own ? gameRows + 8 : Magnify() > 1.0f ? nullptr : frame.back);
     SaySecond(w, now, gameRows, hand, from, rowsLeft, gameYaw, own, weaponYaw, haveWeapon, (haveWeapon ? PitchOf(weapon + 6) : PitchOf(gameRows + 8)) / kDeg);
     return true;

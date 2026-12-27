@@ -364,16 +364,24 @@ if ($bytes) {
     foreach ($r in $refused) { Say "build\gamesettings.txt: $r" }
     $result = GsApply ($latin.GetString($bytes)) $wanted
     $changes = $result[1]
+    # And a key for what the mod presses and the game's controls have none for (crouch, prone...): a mission can stop without one.
+    # (Whatever that file holds, the start goes on: at worst the controls stay as they are.)
+    $withKeys = @($result[0], @())
+    try { $withKeys = GsKeysApply $result[0] } catch { Say ("Battlefield 3's controls couldn't be looked through ({0}): they stay as they are." -f $_.Exception.Message) }
+    $given = $withKeys[1]
     if ($result[2].Count) { Say ("Battlefield 3's settings file has no line for {0}: left to the game." -f (($result[2] | ForEach-Object { $_ -replace '^GstRender\.', '' }) -join ', ')) }
     if ($changes.Count -and $Check) { Say ("A real start sets {0} of Battlefield 3's graphics settings to the mod's: {1}." -f $changes.Count, ($changes -join '; ')) }
-    elseif ($changes.Count) {
+    if ($given.Count -and $Check) { Say ("Battlefield 3's controls have no key for some of what the mod presses: a real start sets {0} (letters as on an English keyboard)." -f ($given -join ', ')) }
+    if (($changes.Count -or $given.Count) -and -not $Check) {
         $backup = "$profileFile.before-bf3vr"
         try {
             if (-not (FileThere $backup)) { Copy-Item -LiteralPath $profileFile -Destination $backup -ErrorAction Stop }
-            [IO.File]::WriteAllBytes($profileFile, $latin.GetBytes($result[0]))
-            Say (("Battlefield 3's graphics set to the ones the mod was tuned with ({0} changed: {1}). Your old settings file is kept as {2}. " +
-                  "To keep a setting of your own, change it in build\gamesettings.txt.") -f $changes.Count, ($changes -join '; '), $backup)
+            [IO.File]::WriteAllBytes($profileFile, $latin.GetBytes($withKeys[0]))
+            if ($given.Count) { Say ("Battlefield 3's controls had no key for some of what the mod presses: set now: {0} (letters as on an English keyboard). To change one: the game's OPTIONS, CONTROLS." -f ($given -join ', ')) }
+            if ($changes.Count) { Say (("Battlefield 3's graphics set to the ones the mod was tuned with ({0} changed: {1}). Your old settings file is kept as {2}. " +
+                  "To keep a setting of your own, change it in build\gamesettings.txt.") -f $changes.Count, ($changes -join '; '), $backup) }
         } catch {
+            if ($given.Count) { Say ("Battlefield 3's controls have no key for {0}: set one yourself in the game's OPTIONS, CONTROLS, the mod can't do that without it." -f ($given -join ', ')) }
             $full = @($changes | Where-Object { $_ -like 'FullscreenEnabled *' }).Count
             Say (("Battlefield 3's settings file couldn't be changed ({0}): its graphics stay as they are." -f $_.Exception.Message) +
                  $(if ($full) { ' It''s set to full screen: in the game''s OPTIONS, VIDEO, set FULLSCREEN to OFF (the mod needs a window for the headset''s picture; if the headset still shows nothing, close the game and run this again).' } else { '' }))

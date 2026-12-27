@@ -26,6 +26,8 @@ The M1A2 the player drives in Thunder Run (and in Fear No Evil, whose tank is th
 | Y | use, leave | E |
 | B held | the pause menu | Escape |
 
+Out of the sight into the tank's own inside, both grips; there, with TANK CONTROLS on MOTION, its two sticks by the hands too: `docs/research/tank-cabin.md`.
+
 The game's map says IDB_Rtrigger for the soldier's fire, so it is the right trigger. Thunder Run's laser prompt is not one for the driving: it comes in the
 drone's seat, and wants E there (below).
 

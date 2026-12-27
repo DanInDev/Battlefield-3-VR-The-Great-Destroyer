@@ -24,6 +24,8 @@
 #include "hudplacerun.h"
 #include "nametags.h"
 #include "jethuddraw.h"
+#include "lensfitrun.h"
+#include "lensround.h"
 #include "log.h"
 #include "menustate.h"
 #include "podhalf.h"
@@ -115,13 +117,13 @@ float4 PutBack(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
 // copy of the layer, four times a pixel (the layer is laid out twice as wide as an eye's square: its lines are half as thick across as they are high).
 cbuffer Lay : register(b0) {
     float4 toLayer[6];  // each eye's three rows: a point of its picture (x, y, 1) to the layer's (x z, y z, z)
-    float4 place;       // an eye's pixels, the HUD's scale, its share to the right in the left eye
+    float4 place;       // an eye's pixels, the HUD's scale, its share to the right in the left eye, and its share down
 };
 float2 InLayer(float2 at, int eye) {  // the layer's point under a pixel, as the left eye's copy has it (uv of the window); off it: -1
     float3 p = float3((at.x - eye * place.x) / place.x * 2 - 1, 1 - at.y / place.x * 2, 1);
     float3 l = float3(dot(toLayer[eye * 3].xyz, p), dot(toLayer[eye * 3 + 1].xyz, p), dot(toLayer[eye * 3 + 2].xyz, p));
     float2 q = l.xy / max(l.z, 1e-4);
-    float2 there = float2((0.5 + 0.5 * q.x * place.y) * place.x + place.z, (0.5 - 0.5 * q.y * place.y) * place.x);
+    float2 there = float2((0.5 + 0.5 * q.x * place.y) * place.x + place.z, (0.5 - 0.5 * q.y * place.y) * place.x + place.w);
     bool on = l.z > 1e-4 && abs(q.x) <= 1 && abs(q.y) <= 1 && there.x >= 0.5 && there.x <= place.x - 0.5 && there.y >= 0.5 && there.y <= place.x - 0.5;
     return on ? there / float2(2 * place.x, place.x) : float2(-1, -1);
 }
@@ -303,9 +305,9 @@ void TakeBefore(ID3D11DeviceContext* ctx) {
     Drop(target);
 }
 
-// At Present: the HUD's orange put back to what was under it, and with a layer (the jet's back seat) laid again on its targets (hudScale, hudShift: the HUD's
-// place in the left eye).
-void TakeOffOrange(ID3D11DeviceContext* ctx, IDXGISwapChain* swap, const jethud::Layer* layer, float hudScale, int hudShift) {
+// At Present: the HUD's orange put back to what was under it, and with a layer (the jet's back seat) laid again on its targets (hudScale, hudShift, hudDown: the
+// HUD's place in the left eye).
+void TakeOffOrange(ID3D11DeviceContext* ctx, IDXGISwapChain* swap, const jethud::Layer* layer, float hudScale, int hudShift, int hudDown) {
     if (!g_keyTarget)
         return;
     ctx->CopyResource(g_key.after, g_keyTexture);
@@ -370,7 +372,7 @@ void TakeOffOrange(ID3D11DeviceContext* ctx, IDXGISwapChain* swap, const jethud:
         for (int e = 0; e < 2; ++e)
             for (int r = 0; r < 3; ++r)
                 std::memcpy(constants + 12 * e + 4 * r, layer->to[e] + 3 * r, 3 * sizeof(float));
-        constants[24] = eyePixels, constants[25] = hudScale, constants[26] = static_cast<float>(hudShift);
+        constants[24] = eyePixels, constants[25] = hudScale, constants[26] = static_cast<float>(hudShift), constants[27] = static_cast<float>(hudDown);
         ID3D11Buffer* was = nullptr;
         ctx->PSGetConstantBuffers(0, 1, &was);
         ctx->UpdateSubresource(g_key.layPlace, 0, nullptr, constants, 0, 0);
@@ -1036,9 +1038,9 @@ ID3D11RasterizerState* ScissorClone(ID3D11DeviceContext* ctx, ID3D11RasterizerSt
     return clone;
 }
 
-// The draw with its viewport k times as big about the eye's middle and moved dx across, its scissor rectangle alike, clipped to [clipLeft, clipRight) across.
+// The draw with its viewport k times as big about the eye's middle and moved dx across and dy down, its scissor rectangle alike, clipped to [clipLeft, clipRight) across.
 // False (nothing drawn) when no state with the scissor test on can be had: the caller draws as before.
-bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport, float eye, float k, float dx, LONG clipLeft,
+bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport, float eye, float k, float dx, float dy, LONG clipLeft,
                 LONG clipRight) {
     ID3D11RasterizerState* rs = nullptr;
     ctx->RSGetState(&rs);
@@ -1064,10 +1066,10 @@ bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, con
     if (scissorOn) {
         // The game's own rectangle placed with what it cuts (none set: nothing drawn, as the game's own draw).
         const eyefx::Rect game = savedCount ? eyefx::Rect{saved[0].left, saved[0].top, saved[0].right, saved[0].bottom} : eyefx::Rect{0, 0, 0, 0};
-        r = eyefx::Intersect(eyefx::PlaceRect(game, eye, k, dx), clip);
+        r = eyefx::Intersect(eyefx::PlaceRect(game, eye, k, dx, dy), clip);
     }
     const D3D11_RECT rect{r.left, r.top, r.right, r.bottom};
-    const eyefx::Viewport p = eyefx::Place({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, eye, k, dx);
+    const eyefx::Viewport p = eyefx::Place({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, eye, k, dx, dy);
     const D3D11_VIEWPORT placed{p.x, p.y, p.w, p.h, viewport.MinDepth, viewport.MaxDepth};
     ctx->RSSetViewports(1, &placed);
     if (clipping != rs)
@@ -1129,12 +1131,26 @@ bool DrawPanel(ID3D11DeviceContext* ctx, const std::function<void()>& draw, cons
     return true;
 }
 
-// The HUD's place for this frame's draws: each eye's share of the disparity (whole pixels) and the scale. Both 0 and 1: as before, nothing placed.
+// The HUD's place for this frame's draws: each eye's share of the disparity (whole pixels), how far down in both, and the scale. 0, 0 and 1: as before, nothing placed.
 struct HudPlace {
-    int shift = 0;
+    int shift = 0, down = 0;
     float k = 1.0f;
-    bool Any() const { return shift != 0 || k != 1.0f; }
+    bool Any() const { return shift != 0 || down != 0 || k != 1.0f; }
 };
+// Straight ahead in the eyes' off-centre pictures, from their middles, in pixels: how far inward in each, and how far down in both. False: none to go by, or out of reason.
+bool Ahead(float eyePixels, int& inward, int& down) {
+    float right[2] = {}, up[2] = {};
+    if (!views::OffCentre(0, right[0], up[0]) || !views::OffCentre(1, right[1], up[1]))
+        return false;
+    const int in = static_cast<int>(std::lround(0.5f * (right[1] - right[0]) * eyePixels)), half = static_cast<int>(eyePixels) / 2;
+    if (in <= -half || in >= half)
+        return false;
+    inward = in;
+    down = static_cast<int>(std::lround(0.5f * (up[0] + up[1]) * eyePixels));
+    if (std::abs(down) >= half)
+        down = 0;
+    return true;
+}
 HudPlace HudPlaceFor(float eyePixels) {
     HudPlace h;
     h.k = eyefx::HudScale(g_hudScale.load(std::memory_order_relaxed));
@@ -1155,18 +1171,37 @@ HudPlace HudPlaceFor(float eyePixels) {
     }
     // Each eye's picture drawn off-centre (views.cpp: a Pimax, or weapon.txt offcentre): straight ahead is that share of the picture inward of its middle, and
     // the HUD's middle goes there too, the left eye's moved right and the right eye's copy left, as the depth's share is (else each eye's HUD sits that far
-    // outward of straight ahead, the two never one). Across only (a move up or down isn't followed: no headset asks for one yet).
-    float right[2] = {}, up[2] = {};
-    if (views::OffCentre(0, right[0], up[0]) && views::OffCentre(1, right[1], up[1])) {
-        const int inward = static_cast<int>(std::lround(0.5f * (right[1] - right[0]) * eyePixels));
-        if (inward > -static_cast<int>(eyePixels) / 2 && inward < static_cast<int>(eyePixels) / 2) {
-            h.shift += inward;
-            static std::atomic<int> s_said{0};
-            if (s_said.exchange(inward, std::memory_order_relaxed) != inward)
-                Log("Overlay: the HUD's middle put where straight ahead is in each eye's off-centre picture: %d px inward (of %.0f)", inward, eyePixels);
-        }
+    // outward of straight ahead, the two never one). And up or down with it, alike in both (a lens that sees further down than up: lensfitrun.h).
+    if (int inward = 0, down = 0; Ahead(eyePixels, inward, down)) {
+        h.shift += inward;
+        h.down = down;
+        static std::atomic<int> s_said{0};
+        const int now = 1 + inward + 10000 * down;
+        if (s_said.exchange(now, std::memory_order_relaxed) != now)
+            Log("Overlay: the HUD's middle put where straight ahead is in each eye's off-centre picture: %d px inward and %d px up (of %.0f)", inward, -down, eyePixels);
     }
     return h;
+}
+// The place of what lies over an eye's whole picture (eyefx.h CoverScale): about straight ahead, and over every corner still. Nothing while the pictures are centred.
+HudPlace CoverPlaceFor(float eyePixels) {
+    HudPlace c;
+    if (!lensfitrun::WholeAhead() || !Ahead(eyePixels, c.shift, c.down) || (c.shift == 0 && c.down == 0))
+        return {};
+    c.k = eyefx::CoverScale(eyePixels, static_cast<float>(c.shift), static_cast<float>(c.down));
+    return c;
+}
+void SayCover(uint64_t sum, uint32_t count, const HudPlace& c, float eyePixels) {
+    static std::atomic<uint64_t> s_said[8] = {};
+    for (auto& said : s_said) {
+        uint64_t none = 0;
+        if (said.load(std::memory_order_relaxed) == sum)
+            return;
+        if (said.compare_exchange_strong(none, sum)) {
+            Log("Overlay: what lies over the whole picture (PS %016llx, %u vertices) laid about straight ahead in each eye: %d px inward, %d px up, %.3f as big (of %.0f px)",
+                static_cast<unsigned long long>(sum), count, c.shift, -c.down, c.k, eyePixels);
+            return;
+        }
+    }
 }
 
 // Draws into the window's right half what the draw puts at its left edge: that half into the half
@@ -1208,7 +1243,8 @@ bool IntoRightHalf(ID3D11DeviceContext* ctx, const std::function<void()>& draw, 
                 // Placed: the left half's copy (the half picture is the right eye's, at the window's left edge), cut where that half ends (eyefx.h).
                 const eyefx::EyeSplit split = place ? eyefx::SplitForEyes(eye, place->k, static_cast<float>(place->shift)) : eyefx::EyeSplit{};
                 if (!place || !viewport || !place->Any() ||
-                    !DrawPlaced(ctx, draw, *viewport, eye, place->k, split.copyDx - eye, 0, static_cast<LONG>(split.copyEnd - static_cast<long>(half))))
+                    !DrawPlaced(ctx, draw, *viewport, eye, place->k, split.copyDx - eye, static_cast<float>(place->down), 0,
+                                static_cast<LONG>(split.copyEnd - static_cast<long>(half))))
                     draw();
                 ctx->OMSetRenderTargets(1, &target, depth);
                 const D3D11_BOX back{0, 0, 0, half, desc.Height, 1};
@@ -1576,10 +1612,32 @@ void Reissue(ID3D11DeviceContext* ctx) {
         }
         placed.Apply(ctx);
         t_reissuing = true;
-        if (g_held[i].indexed)
-            ctx->DrawIndexed(g_held[i].count, g_held[i].start, g_held[i].base);
-        else
-            ctx->Draw(g_held[i].count, g_held[i].start);
+        const auto again = [&] {
+            if (g_held[i].indexed)
+                ctx->DrawIndexed(g_held[i].count, g_held[i].start, g_held[i].base);
+            else
+                ctx->Draw(g_held[i].count, g_held[i].start);
+        };
+        // (Over the right eye's picture about straight ahead, as the left eye's was laid: CoverPlaceFor. Its viewport stands an eye to the right already.)
+        const float eye = placed.viewports ? placed.viewport[0].Height : 0.0f;
+        const HudPlace cover = eye > 0.0f ? CoverPlaceFor(eye) : HudPlace{};
+        bool laid = false;
+        if (cover.Any()) {
+            const lensround::Bigger finer(cover.k);
+            const eyefx::EyeSplit split = eyefx::SplitForEyes(eye, cover.k, static_cast<float>(cover.shift));
+            D3D11_VIEWPORT left = placed.viewport[0];
+            left.TopLeftX -= eye;
+            if (placed.scissors) {
+                D3D11_RECT cut = placed.scissor[0];
+                cut.left -= static_cast<LONG>(eye), cut.right -= static_cast<LONG>(eye);
+                ctx->RSSetScissorRects(1, &cut);
+            }
+            laid = DrawPlaced(ctx, again, left, eye, cover.k, split.copyDx, static_cast<float>(cover.down), static_cast<LONG>(eye), split.copyEnd);
+            if (!laid)
+                placed.Apply(ctx);
+        }
+        if (!laid)
+            again();
         t_reissuing = false;
         CensusAdd(g_held[i].sum, kHeldKind, g_held[i].count);
     }
@@ -1627,12 +1685,29 @@ void FinishFrame(IDXGISwapChain* swap) {
         device->GetImmediateContext(&ctx);
     if (ctx) {
         const HudPlace place = lay ? HudPlaceFor(static_cast<float>(g_key.height)) : HudPlace{};
-        TakeOffOrange(ctx, swap, lay ? &layer : nullptr, place.k, place.shift);
+        TakeOffOrange(ctx, swap, lay ? &layer : nullptr, place.k, place.shift, place.down);
     } else {
         Drop(g_keyTarget), Drop(g_keyTexture);
     }
     Drop(ctx);
     Drop(device);
+}
+
+void BeforeResize() {
+    const bool key = g_keyTarget != nullptr;
+    Drop(g_keyTarget), Drop(g_keyTexture);  // (the HUD begun this frame keeps its orange once)
+    int held = 0;
+    {
+        std::lock_guard lock(g_shadersMutex);
+        held = g_heldCount;
+        ReleaseHeld();
+    }
+    static int s_said = 0;
+    if ((key || held) && s_said < 4) {
+        ++s_said;
+        Log("Overlay: the game's picture gets another size in the middle of a frame: what was kept of the old one let go (%s%s%d effects held for the right eye)", key ? "the HUD's" : "",
+            key ? ", " : "", held);
+    }
 }
 
 void SetKeepOrange(bool keep) {
@@ -1992,8 +2067,15 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
             // "fxhold": one the second view hasn't matched three frames running, drawn into the left eye as it is and held for the right (not one that reads
             // its view's picture: the right half would get the left eye's).
             if (g_hold.load(std::memory_order_relaxed) && ps && sum && !reads && StreakOf(sum) >= kHoldAfter &&
-                Hold(ctx, indexed, count, start, base, sum))
-                return false;
+                Hold(ctx, indexed, count, start, base, sum)) {
+                const HudPlace cover = CoverPlaceFor(viewport.Height);
+                if (!cover.Any())
+                    return false;
+                SayCover(sum, count, cover, viewport.Height);
+                const lensround::Bigger finer(cover.k);
+                const eyefx::EyeSplit split = eyefx::SplitForEyes(viewport.Height, cover.k, static_cast<float>(cover.shift));
+                return DrawPlaced(ctx, draw, viewport, viewport.Height, cover.k, split.leftDx, static_cast<float>(cover.down), 0, split.leftEnd);  // (false: as the game draws it)
+            }
             if (ps)
                 g_eyeEffects.push_back({ps, count, sum});
             return true;
@@ -2143,7 +2225,12 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
         }
         return true;
     }
-    const HudPlace place = hud ? HudPlaceFor(viewport.Height) : HudPlace{};
+    // What lies over an eye's whole picture, an effect of the views' own or the blood that comes with the HUD: about straight ahead, over every corner (CoverPlaceFor).
+    const bool cover = !reads && !viewPass && !dof && (eyeEffect || sum == eyefx::kBlood);
+    const HudPlace place = cover ? CoverPlaceFor(viewport.Height) : hud ? HudPlaceFor(viewport.Height) : HudPlace{};
+    if (cover && place.Any())
+        SayCover(sum, count, place, viewport.Height);
+    const lensround::Bigger finer(cover ? place.k : 1.0f);  // (the drops' pattern counted finer where they're laid bigger: lensround.h)
     const float eyePixels = viewport.Height;
     // "hudeye": one that comes with the window's viewport goes out with an eye's, as it does while a damage effect's pass has left that one set; its scissor
     // rectangles (none seen) go with it. A mask is a draw like any other: laid alike, it cuts what it cut. (What reads a scene's picture isn't the HUD's: above.)
@@ -2154,6 +2241,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const D3D11_VIEWPORT& at = laid.At();
     // Each eye's part of a placed draw, by the half of the window it came from (eyefx.h SplitForEyes; one laid in the eye's square has nothing past it).
     const eyefx::EyeSplit split = eyefx::SplitForEyes(eyePixels, place.k, static_cast<float>(place.shift));
+    const float down = static_cast<float>(place.down);
     // "hudfix": 1 the left eye's copy without the depth-stencil view, 2 no left copy, 3 no right copy.
     const int fix = g_hudFix.load(std::memory_order_relaxed);
     bool leftPlaced = false;
@@ -2161,26 +2249,26 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
         DrawWithoutDepth(ctx, draw);
     else if (fix != 2 && !viewPass) {
         // The left eye's: its half moved right by its share, kept out of the right eye's half.
-        leftPlaced = place.Any() && DrawPlaced(ctx, draw, at, eyePixels, place.k, split.leftDx, 0, split.leftEnd);
+        leftPlaced = place.Any() && DrawPlaced(ctx, draw, at, eyePixels, place.k, split.leftDx, down, 0, split.leftEnd);
         if (!leftPlaced)
             draw();
     }
     // What a draw over the whole window puts in its right half (the right eye's alone: the ammo's piece) is drawn there with the right eye's place, before
     // the copy as the left eye's draw drew it before; else the left eye's cut leaves it out (a Pimax's off-centre pictures lost the ammo, 2026-12-17).
     if (leftPlaced && fix != 3 && at.TopLeftX + at.Width > eyePixels + 0.5f) {
-        DrawPlaced(ctx, draw, at, eyePixels, place.k, split.rightDx, split.rightFrom, static_cast<LONG>(2.0f * eyePixels));
+        DrawPlaced(ctx, draw, at, eyePixels, place.k, split.rightDx, down, split.rightFrom, static_cast<LONG>(2.0f * eyePixels));
         static std::atomic<bool> s_said{false};
         if (!s_said.exchange(true))
             Log("Overlay: the HUD over the whole window placed for each eye: its right half drawn into the right eye alone (moved %+.0f px), each eye's part "
                 "cut where its half ends (the left eye's at %ld, the copy at %ld)", split.rightDx, static_cast<long>(split.leftEnd),
                 static_cast<long>(split.copyEnd));
     }
-    const bool intoHalf = fix != 3 && (eyeEffect || reads || ownPass) && IntoRightHalf(ctx, draw, hud ? &place : nullptr, &at);
+    const bool intoHalf = fix != 3 && (eyeEffect || reads || ownPass) && IntoRightHalf(ctx, draw, hud || cover ? &place : nullptr, &at);
     if (viewPass)
         LayBagRest(ctx, false);
     if (!intoHalf && fix != 3) {
         // The right eye's: the left half a whole eye to the right less its share, kept out of the left eye's half and cut where that half ends.
-        if (!place.Any() || !DrawPlaced(ctx, draw, at, eyePixels, place.k, split.copyDx, static_cast<LONG>(eyePixels), split.copyEnd))
+        if (!place.Any() || !DrawPlaced(ctx, draw, at, eyePixels, place.k, split.copyDx, down, static_cast<LONG>(eyePixels), split.copyEnd))
             DrawMovedRight(ctx, draw, at);
     }
     if (fix != 2)

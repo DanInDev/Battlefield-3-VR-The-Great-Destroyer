@@ -77,6 +77,7 @@ inline constexpr Spot kTable[2][kPanels] = {
 };
 constexpr float kMostAcross = 40.0f, kMostUp = 35.0f, kLeastSize = 0.3f, kMostSize = 2.0f, kLeastDepth = 0.5f, kMostDepth = 100.0f;
 constexpr float kMeasuredEye = 2400.0f;  // the eye's pixels the sizes are for: a flat piece is drawn by the pixel whatever the window's size (measured at 4320 and 4800)
+constexpr float kMeasuredTan = 1.324171f;  // ... over 105.89 degrees: the tangent of half of it. A picture made wider for its lens (lensfitrun.h) has more pixels at the same size
 constexpr float kFarMarker = 30.0f;      // a marker no tag was read for: far, where the game's layout puts it
 constexpr float kEdgeUp = 7.0f / 9.0f;   // how far up and down a marker off the view is held, of how far across (Words::edgeDeg)
 constexpr float kNearestTag = 0.5f;      // a tag nearer than this is seen as this far
@@ -547,6 +548,12 @@ struct Decision {
 };
 
 inline float FlatSize(float size, float eyePixels) { return size * eyePixels / kMeasuredEye; }
+// In a picture made wider for its lens (more pixels, as many to a degree) a piece is to be as big as before: this share of what the eye's pixels alone make it. A view narrower
+// than the measured one is another thing (a zoom, seen on the same screen): 1.
+inline float WiderBy(const Eyes& e) { return e.Ok() ? std::fmin(kMeasuredTan / std::tan(0.5f * e.fov), 1.0f) : 1.0f; }
+inline float FlatSize(float size, const Eyes& e) { return FlatSize(size, e.pixels) * WiderBy(e); }
+// A piece that goes with the layout (the corner panels, drawn turned: their share of the window) likewise.
+inline float LayoutSize(float size, const Eyes& e) { return size * WiderBy(e); }
 
 inline Placed OnPanel(const Spot& s, float size, float dx = 0.0f, float dy = 0.0f) {
     Placed p;
@@ -598,8 +605,8 @@ inline bool MiddleWords(const Seen& s, const Env& env, const Run& run) {
 inline Placed InTheMiddle(const Words& w, const Eyes& eyes, bool high = false) {
     Placed p;
     p.y0 = high ? kHighY : kMiddleY;
-    p.size = FlatSize(kMiddleSize, eyes.pixels);
-    p.aim.up[0] = p.aim.up[1] = p.y0 * std::tan(0.5f * eyes.fov);
+    p.size = FlatSize(kMiddleSize, eyes);
+    p.aim.up[0] = p.aim.up[1] = p.y0 * std::fmin(std::tan(0.5f * eyes.fov), kMeasuredTan);  // (no further off the middle in a picture made wider for its lens)
     p.aim.depth = SpotOf(w, kPrompt).depth;
     return p;
 }
@@ -725,7 +732,7 @@ inline Decision Decide(const Seen& s, const Env& env, Run& run) {
             Spot spot = SpotOf(w, kHit);
             d.what = What::kHit;
             d.panel = kHit;
-            d.at = OnPanel(spot, FlatSize(spot.size, env.eyes.pixels));
+            d.at = OnPanel(spot, FlatSize(spot.size, env.eyes));
             if (env.aimKnown && env.aim[2] > 0.1f)
                 for (int e = 0; e < 2; ++e)
                     d.at.aim.across[e] += env.aim[0] / env.aim[2], d.at.aim.up[e] += env.aim[1] / env.aim[2];
@@ -745,7 +752,7 @@ inline Decision Decide(const Seen& s, const Env& env, Run& run) {
     const auto onTag = [&](const Tag& t) {
         d.what = What::kTag;
         d.at.x0 = t.n0[0], d.at.y0 = t.n0[1];
-        d.at.size = FlatSize(w.markerSize, env.eyes.pixels);
+        d.at.size = FlatSize(w.markerSize, env.eyes);
         d.at.aim = AimAt(env.head, env.eyes.ipd, Newest(env, t).p, EdgeOf(w.edgeDeg, env.eyes), w.edgeDepth);
         d.at.whole = !d.at.aim.each;
         run.panel = -1;
@@ -786,7 +793,7 @@ inline Decision Decide(const Seen& s, const Env& env, Run& run) {
         if (w.markers > 0) {
             d.what = What::kMarker;
             d.at.x0 = c.x, d.at.y0 = c.y;
-            d.at.size = FlatSize(w.markerSize, env.eyes.pixels);
+            d.at.size = FlatSize(w.markerSize, env.eyes);
             const float t = std::tan(0.5f * env.eyes.fov);
             for (int e = 0; e < 2; ++e)
                 d.at.aim.across[e] = c.x * t, d.at.aim.up[e] = c.y * t;
@@ -825,7 +832,7 @@ inline Decision Decide(const Seen& s, const Env& env, Run& run) {
     if (panel == kRest || panel == kHints)
         spot = RestSpot(spot, run.panelX, run.panelY);
     const bool beside = panel == kAmmo || panel == kCompass;
-    d.at = OnPanel(spot, beside ? spot.size : FlatSize(spot.size, env.eyes.pixels), beside ? env.corner[panel].dx : 0.0f, beside ? env.corner[panel].dy : 0.0f);
+    d.at = OnPanel(spot, beside ? LayoutSize(spot.size, env.eyes) : FlatSize(spot.size, env.eyes), beside ? env.corner[panel].dx : 0.0f, beside ? env.corner[panel].dy : 0.0f);
     return d;
 }
 // In the jet, whose display is its own: of the game's words the objective's, left out as everywhere (Goals), and its message above the cross in its own shape. All else as it is.

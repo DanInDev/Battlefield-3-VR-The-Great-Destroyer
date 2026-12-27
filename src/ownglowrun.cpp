@@ -24,6 +24,48 @@ using ReadFn = void(__fastcall*)(uint8_t* drawer, void*, void* view, uint32_t ki
 AskFn g_ask = nullptr;
 ReadFn g_read = nullptr;
 
+// The two places inside the game's making of the flares where it counts from the picture's middle (flareshape.h kFromAheadAt, kBackAt): from straight ahead while a call of it is given one.
+// Every other register and flag as the game has them.
+alignas(8) float g_ahead[2] = {};  // the call's now, across and up; 0 and 0: the game's own numbers, bit for bit
+void* g_fromAhead = nullptr;       // on into the game from each
+void* g_back = nullptr;
+#if defined(_M_IX86)
+__declspec(naked) void FromAheadHook() {
+    __asm {
+        subss xmm4, dword ptr [g_ahead]
+        subss xmm5, dword ptr [g_ahead + 4]
+        jmp dword ptr [g_fromAhead]
+    }
+}
+__declspec(naked) void BackHook() {
+    __asm {
+        fld dword ptr [esp + 40h]
+        fadd dword ptr [g_ahead]
+        fstp dword ptr [esp + 40h]
+        fld dword ptr [esp + 44h]
+        fadd dword ptr [g_ahead + 4]
+        fstp dword ptr [esp + 44h]
+        jmp dword ptr [g_back]
+    }
+}
+#else
+void FromAheadHook() {}
+void BackHook() {}
+#endif
+struct FromAhead {  // for one call
+    explicit FromAhead(const float* at) : set(at != nullptr) {
+        if (at)
+            g_ahead[0] = at[0], g_ahead[1] = at[1];
+    }
+    ~FromAhead() {
+        if (set)
+            g_ahead[0] = g_ahead[1] = 0.0f;
+    }
+    FromAhead(const FromAhead&) = delete;
+    FromAhead& operator=(const FromAhead&) = delete;
+    bool set;
+};
+
 std::atomic<bool> g_on{kOnByDefault}, g_live{false};
 std::mutex g_mutex;
 Book g_book;                     // under g_mutex, as all below it
@@ -87,6 +129,7 @@ void __fastcall AskHook(uint8_t* drawer, void*, void* view) {
 
 void __fastcall ReadHook(uint8_t* drawer, void*, void* view, uint32_t kind, float third) {
     const flareshape::Round shaped(drawer, view, kind);  // (weapon.txt "flareshape": the flares as big and as round as in the flat game, for this one call; flareshape.h)
+    const FromAhead ahead(shaped.Ahead());               // (... and their ghosts through straight ahead)
     if (!g_on.load(std::memory_order_relaxed)) {
         g_read(drawer, nullptr, view, kind, third);
         return;
@@ -152,6 +195,15 @@ void OnFrame() {
         return;
     }
     g_live.store(true, std::memory_order_relaxed);
+    // (Both or neither: till SetAhead they add and take nothing.)
+    void* const from = reinterpret_cast<void*>(static_cast<uintptr_t>(code->read + flareshape::kFromAheadAt));
+    void* const back = reinterpret_cast<void*>(static_cast<uintptr_t>(code->read + flareshape::kBackAt));
+    if (MH_CreateHook(back, reinterpret_cast<void*>(&BackHook), &g_back) == MH_OK && MH_CreateHook(from, reinterpret_cast<void*>(&FromAheadHook), &g_fromAhead) == MH_OK &&
+        MH_EnableHook(back) == MH_OK && MH_EnableHook(from) == MH_OK)
+        flareshape::SetAhead(true);
+    else
+        Log("Flares: the places at %08X and %08X where the game counts from the picture's middle couldn't be hooked: a light's ghosts through the middle of each eye's picture, wherever that lies",
+            code->read + flareshape::kFromAheadAt, code->read + flareshape::kBackAt);
     if (g_on.load(std::memory_order_relaxed))
         Log("Lamps: each eye by its own answer to whether a lamp is seen (%08X asks, %08X reads; ownglow 1)", code->ask, code->read);
     else

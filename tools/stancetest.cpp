@@ -1305,7 +1305,7 @@ struct Seen {
     void Watch(Run& r) {
         if (start < 0)
             start = r.g.target;
-        if (!crossAt && (r.stickY < -0.8f || r.stickY > 0.8f) && std::fabs(r.stickX) < 0.35f * std::fabs(r.stickY))
+        if (!crossAt && (r.stickY < -0.8f || r.stickY > 0.8f) && stickzone::Upright(r.stickX, r.stickY))
             crossAt = r.now;
         if (crossAt && !firstAt && r.g.target != start)
             firstAt = r.now;
@@ -1436,7 +1436,7 @@ void GestureTiming() {
             r.stickX = -1.0f, r.stickY = 0.5f;
             r.Wait(2000);  // turning left, a little up
             r.stickX = 0.9f, r.stickY = -0.85f;
-            r.Wait(1000);  // a hard diagonal (its side over a third of it)
+            r.Wait(1000);  // a hard diagonal (its side over half of it)
             r.stickX = r.stickY = 0.0f;
             r.Wait(1500);
             keys += r.g.xPresses + r.g.zPresses;
@@ -1444,6 +1444,24 @@ void GestureTiming() {
                           P(r.g.target));
         }
         Report("17h", "nothing by accident: a thumb resting a third down, drift, turning with some down or up in it, a hard diagonal", keys == 0, "%s", what);
+    }
+    // 17h2: a pull not quite straight (a player on 0.2.0, 2026-12-26: "when I try to crouch or go prone, I often end up spinning around"): 24 degrees beside straight down crouches, held
+    // lies down, and turns nothing meanwhile; 30 degrees beside it takes no key.
+    for (Way w : {Way::kRead, Way::kNoRead}) {
+        const auto pull = [&](float degrees, unsigned long long ms, float& turned) {
+            Run r(w);
+            r.stickX = std::sin(degrees * 0.01745329f), r.stickY = -std::cos(degrees * 0.01745329f);
+            turned = std::fabs(stickzone::Turn(r.stickX, r.stickY));
+            r.Wait(ms);
+            r.stickX = r.stickY = 0.0f;
+            r.Wait(2000);
+            return r.g.target;
+        };
+        float crouch = 1.0f, prone = 1.0f, beside = 0.0f;
+        const int flick = pull(24.0f, 120, crouch), held = pull(-24.0f, 900, prone), no = pull(30.0f, 900, beside);
+        Report(w == Way::kRead ? "17h2" : "17h3", w == Way::kRead ? "pulled 24 degrees beside straight down: a flick crouches, held lies down, nothing turns; 30 degrees beside it: no key" : "... without the read: the same",
+               flick == stance::kCrouch && held == stance::kProne && no == stance::kStand && crouch == 0.0f && prone == 0.0f && beside < 0.1f, "flicked %s, held %s, 30 degrees %s; turned %.2f, %.2f, %.2f", P(flick), P(held), P(no),
+               crouch, prone, beside);
     }
     // 17i: down and straight back up from standing (0.1 s apart): crouched at once, then standing again; ends standing.
     for (Way w : {Way::kRead, Way::kNoRead}) {

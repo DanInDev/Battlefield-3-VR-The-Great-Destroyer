@@ -761,7 +761,7 @@ void Hooks() {
     Report("o2", "input.cpp: the drone's stick before the tank's, its use key before the mappings, the held fire after every rule of the fire, the held turn after the stick's read",
            order(in, {"void TankSticks(", "if (crewrun::DroneSticks(right.x, right.y))", "tankrun::Sticks(left.x, left.y, right.x, right.y, keys, want);"}) &&
                order(in, {"tankrun::Press(in, &TankKey);", "crewrun::Controls(", "down = FireButton(m, down,", "&& crewrun::FireHeld())", "if (seated && m.action != &g_fire"}) &&
-               order(in, {"g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : rightStick.x;", "if (crewrun::TurnHeld())\n        g_stickTurn = 0.0f;"}));
+               order(in, {"g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : stanceQuiet ? rightStick.x : stickzone::Turn(rightStick.x, rightStick.y);", "if (crewrun::TurnHeld())\n        g_stickTurn = 0.0f;"}));
     Report("o3", "podrun.cpp: the screen in the drone's seat too; mountseat.cpp: each frame after the tank's; skin.cpp: the words before the tank's, in force with them",
            has(pod, "mountseat::Jet() == jetseat::Kind::kPod || crewrun::Drone()") && has(pod, "fullcamrun::Frame(PodSeat(), crewrun::Drone(), perEye);") && has(pod, "pod = PodSeat() && !full;") && has(pod, "if (!views || !mainCamera || !PodSeat())") &&
                order(seat, {"tankrun::Frame(read, s.controllable, now, &JetTransform);", "crewrun::Frame(read, s.sid, s.controllable,"}) &&

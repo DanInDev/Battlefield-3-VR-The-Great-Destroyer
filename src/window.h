@@ -2,6 +2,8 @@
 
 struct HWND__;
 
+struct IDXGISwapChain;
+
 namespace window {
 
 // Called every frame. In windowed mode, keeps BF3's window at the square size from [window] size
@@ -20,9 +22,10 @@ void SetWide(bool wide);
 // The window fitted to the monitor or as big as the game draws (weapon.txt "windowfit 0/1").
 void SetFit(bool on);
 
-// The game's own fullscreen (its swap chain's state): the window is left as the game and DXGI make it, still told
-// the size the game draws at.
-void SetGameFullscreen(bool on);
+// The game's own fullscreen (its swap chain's state), said twice a second. The mod needs the game in a window: its switch
+// for full screen is kept off (window.cpp ScreenStep) and it goes back to one by itself; still in it a second and a half
+// later (Alt+Enter, which Windows does without the game), its swap chain is told to leave it, on the window's own thread.
+void SetGameFullscreen(bool on, IDXGISwapChain* swap);
 
 // The shape of the picture the window shows, width over height: the stream view's (streamview.cpp) while it's
 // on; 0 = the game's picture's own.

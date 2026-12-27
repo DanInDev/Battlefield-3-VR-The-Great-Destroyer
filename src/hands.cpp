@@ -14613,6 +14613,8 @@ bool HoldsGun() {
     return !g_on || !FreshFreeHands() || g_holdsGunNow.load(std::memory_order_relaxed);
 }
 
+void LeftLineUp(float (&out)[12]) { std::memcpy(out, g_leftOffset, sizeof(out)); }
+
 int GripHand() {
     return g_on && FreshFreeHands() ? g_gripHandNow.load(std::memory_order_relaxed) : 1;
 }

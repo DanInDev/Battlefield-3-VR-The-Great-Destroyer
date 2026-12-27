@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <intrin.h>
+#include <dxgi.h>
 #include <MinHook.h>
 
 #include <algorithm>
@@ -13,7 +14,11 @@
 #include <cstring>
 #include <mutex>
 
+#include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
+#include "launchreport.h"
+#include "lensfitrun.h"
 #include "log.h"
 
 #pragma intrinsic(_ReturnAddress)
@@ -60,6 +65,7 @@ std::atomic<ULONGLONG> g_fittedAt{0};
 // The game in its own fullscreen (its swap chain's state, from Present): a borderless window then is its own, not
 // the mod's (the review: once fitted, Fit took it for its own and resized it, and "windowfit 0" put a frame on it).
 std::atomic<bool> g_gameFullscreen{false};
+std::atomic<IDXGISwapChain*> g_leave{nullptr};  // told to leave full screen at the next Apply (SetGameFullscreen)
 
 // What the game asks of its window while fitted (GetClientRect, ScreenToClient, ClientToScreen): answered for the
 // size it's told, to its own code only. Windows, DXGI (which scales its picture into the window), the overlays and
@@ -201,6 +207,61 @@ void HookSize() {
     Log("Window: the game can be told its window's size (fitting the window to the monitor)");
 }
 
+// ---- The game's own full screen, kept off ----
+// In full screen the game draws at the monitor's size and shape, in a window that is its own. The two eyes side by side need a
+// picture twice as wide as high (overlay.cpp puts the second eye's into its half in no other), so the right eye stayed black,
+// in any mission: a player on 0.2.0, 2026-12-26, 66 s of a level long, until they went to another window; as they came back the
+// game asked for 1920x1080 and EA's overlay crashed on it. The launcher had switched FULLSCREEN off before that start.
+// The game's renderer looks once a frame whether it belongs in full screen (its display settings' switch, and its window in
+// front) and whether it is there, and goes in or out by itself: the swap chain on the window's own thread, the window's frame,
+// the picture's size. With the switch off it leaves as it does at OPTIONS, VIDEO, and the window is fitted as after any start.
+// The two builds' addresses are named here, not in gamebuild1210.h (that table is generated); the code is the same in both.
+constexpr size_t kDisplaySettings = 0x84, kInFullscreen = 0x18;  // in the renderer
+constexpr size_t kWantFullscreen = 0x42;                         // in its display settings
+constexpr uint8_t kScreenStepStart[] = {0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1, 0x8B, 0x86, 0xD8, 0x00, 0x00, 0x00,
+                                        0x8B, 0x08, 0x8B, 0x91, 0x9C, 0x00, 0x00, 0x00, 0x50, 0xFF, 0xD2};
+constexpr size_t kScreenStepReads = 0x30;  // from there on it reads the three
+constexpr uint8_t kScreenStepRead[] = {0x8B, 0x8E, 0x84, 0x00, 0x00, 0x00, 0x80, 0x79, 0x54, 0x00, 0x8A, 0xD0, 0x88, 0x54, 0x24, 0x13,
+                                       0x0F, 0x85, 0x44, 0x02, 0x00, 0x00, 0x8A, 0x46, 0x18, 0x84, 0xC0, 0x75, 0x0E, 0x38, 0x41, 0x42};
+using ScreenStepFn = int(__fastcall*)(void* renderer, void* edx, int now);
+ScreenStepFn g_screenStep = nullptr;
+bool g_screenLooked = false;
+std::atomic<int> g_switchedOff{0};
+
+int __fastcall ScreenStep(void* renderer, void* edx, int now) {
+    auto* const r = static_cast<uint8_t*>(renderer);
+    if (auto* const settings = *reinterpret_cast<uint8_t**>(r + kDisplaySettings); settings && settings[kWantFullscreen] == 1) {
+        settings[kWantFullscreen] = 0;
+        if (g_switchedOff.fetch_add(1, std::memory_order_relaxed) < 8) {
+            Log("Window: the game was set to full screen (%s): its switch turned off, it goes on in a window, which the mod needs",
+                r[kInFullscreen] ? "and in it" : "not in it yet");
+            launchreport::Line("the game was set to full screen: taken back to a window (in full screen the right eye stays black)");
+        }
+    }
+    return g_screenStep(renderer, edx, now);
+}
+
+void HookScreen() {
+    const uintptr_t at = gamebuild::Current() == gamebuild::kOriginal     ? 0x006B38F0u
+                         : gamebuild::Current() == gamebuild::kUpdate1210 ? 0x006B3E40u
+                                                                          : 0u;
+    uint8_t start[sizeof(kScreenStepStart)], read[sizeof(kScreenStepRead)];
+    if (!at || !camera::SafeRead(at, start, sizeof(start)) || !camera::SafeRead(at + kScreenStepReads, read, sizeof(read)) ||
+        std::memcmp(start, kScreenStepStart, sizeof(start)) != 0 || std::memcmp(read, kScreenStepRead, sizeof(read)) != 0) {
+        static int s_tries = 0;  // (its code may not be there yet as it starts; asked again at each picture)
+        if (++s_tries == 3000) {
+            g_screenLooked = true;
+            Log("Window: the game's look at full screen isn't where it was; it's taken out of full screen by its swap chain alone");
+        }
+        return;
+    }
+    g_screenLooked = true;
+    void* const target = reinterpret_cast<void*>(at);
+    const bool on = MH_CreateHook(target, reinterpret_cast<void*>(&ScreenStep), reinterpret_cast<void**>(&g_screenStep)) == MH_OK &&
+                    MH_EnableHook(target) == MH_OK;
+    Log("Window: the game's look at full screen %s", on ? "hooked (it stays in a window, whatever its options say)" : "couldn't be hooked");
+}
+
 bool ClientMouse(UINT msg) {
     return (msg >= WM_MOUSEMOVE && msg <= WM_MBUTTONDBLCLK) || (msg >= WM_XBUTTONDOWN && msg <= WM_XBUTTONDBLCLK) ||
            msg == WM_MOUSEHOVER;
@@ -286,11 +347,17 @@ void Unfit(HWND w, int width, int height) {
 }
 
 void Apply(HWND w) {
+    // Still in full screen though its switch is off: Windows' own (Alt+Enter), left as Windows leaves it, on this thread.
+    if (IDXGISwapChain* const swap = g_leave.exchange(nullptr); swap && w == g_window.load() && g_gameFullscreen.load()) {
+        const HRESULT hr = swap->SetFullscreenState(FALSE, nullptr);
+        Log("Window: still in full screen: its swap chain told to leave it (%08lX)", static_cast<unsigned long>(hr));
+        return;
+    }
     // In the game's own fullscreen, its window is left alone; the game is still told the size it draws at (the
     // headset's), as it was.
     if (w != g_window.load() || IsIconic(w) || g_gameFullscreen.load())
         return;
-    const int size = config::Get().windowSize;
+    const int size = lensfitrun::Size();  // ([window] size, or what the headset's lens needs at that sharpness)
     if (size <= 0)
         return;
     const int width = g_wide.load() ? 2 * size : size;
@@ -467,21 +534,26 @@ void LogFitStats(ULONGLONG now) {
 namespace window {
 
 void Maintain() {
+    if (!g_screenLooked)
+        HookScreen();
     KeepPointer();
     LoadFit();
     static ULONGLONG lastCheck = 0;
     static bool lastWide = false, lastFit = true;
     static float lastShape = 0.0f;
+    static int lastSize = 0;
     const bool wide = g_wide.load(), fit = g_fit.load();
+    int size = lensfitrun::Size();  // (another one once the headset has said what its lenses show)
     const float shape = g_shape.load();
     ULONGLONG now = GetTickCount64();
     LogFitStats(now);
-    if (now - lastCheck < 2000 && wide == lastWide && fit == lastFit && shape == lastShape)
+    if (now - lastCheck < 2000 && wide == lastWide && fit == lastFit && shape == lastShape && size == lastSize)
         return;
     lastCheck = now;
     lastWide = wide;
     lastFit = fit;
     lastShape = shape;
+    lastSize = size;
 
     HWND w = g_window.load(std::memory_order_relaxed);
     if (!w || !IsWindow(w)) {
@@ -505,7 +577,6 @@ void Maintain() {
     if (!g_sizeHooked)
         HookSize();
 
-    int size = config::Get().windowSize;
     if (size <= 0)
         return;
     int width = wide ? 2 * size : size;
@@ -545,9 +616,16 @@ void SetFit(bool on) {
         Log("Window: %s", on ? "to be fitted to the monitor" : "to be as big as the game draws");
 }
 
-void SetGameFullscreen(bool on) {
+void SetGameFullscreen(bool on, IDXGISwapChain* swap) {
     if (g_gameFullscreen.exchange(on) != on)
-        Log("Window: the game %s its own fullscreen%s", on ? "is in" : "left", on ? "; its window is left alone" : "");
+        Log("Window: the game %s its own fullscreen%s", on ? "is in" : "left", on ? "; its window is left alone till it's out" : "");
+    static int s_looks = 0;  // in it, this many looks in a row (half a second each)
+    s_looks = on ? s_looks + 1 : 0;
+    const HWND w = g_window.load(std::memory_order_relaxed);
+    if (s_looks >= 3 && s_looks % 4 == 3 && w && g_applyMessage.load()) {
+        g_leave = swap;
+        PostMessageW(w, g_applyMessage.load(), 0, 0);
+    }
 }
 
 void SetShape(float aspect) {

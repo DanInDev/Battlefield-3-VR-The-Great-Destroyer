@@ -13,13 +13,18 @@
 #include "gputime.h"
 #include "launchreport.h"
 #include "log.h"
+#include "overlay.h"
+#include "owntable.h"
 #include "pad.h"
 #include "perfinfo.h"
 #include "postpin.h"
+#include "resizesafe.h"
 #include "shaders.h"
 #include "skin.h"
 #include "window.h"
 #include "xr_runtime.h"
+
+#include <atomic>
 
 namespace {
 
@@ -33,6 +38,19 @@ constexpr int kResizeBuffersSlot = 13;
 PresentFn g_origPresent = nullptr;
 ResizeBuffersFn g_origResizeBuffers = nullptr;
 void* g_presentFunction = nullptr;  // DXGI's Present itself, as every swap chain's table holds it
+
+// The start's throwaway picture chain (FindSwapChainVtable) is let go of here, on the game's drawing thread, right before a picture goes on through the other programs' hooks. EA's overlay
+// (IGO32.dll) takes the end of any picture chain in the program for the end of the one it draws on, until the next picture shown; a change of the picture's size in between finds it holding the
+// old picture still, fails, and the game ends with its box "DirectX Error" (2026-12-26, at a start in full screen: the start's own thread had let go of it 0.4 s before, and the game had shown
+// no picture since).
+std::atomic<IDXGISwapChain*> g_probe{nullptr};
+
+void DropProbe() {
+    if (!g_probe.load(std::memory_order_relaxed))
+        return;
+    if (IDXGISwapChain* probe = g_probe.exchange(nullptr))
+        probe->Release();
+}
 
 // The mod's work on each frame, then on to next (the rest of the way to the game's own Present).
 HRESULT PresentWork(IDXGISwapChain* swap, UINT syncInterval, UINT flags, PresentFn next) {
@@ -53,6 +71,7 @@ HRESULT PresentWork(IDXGISwapChain* swap, UINT syncInterval, UINT flags, Present
     static int calls = 0;
     if (!frequency.QuadPart)
         QueryPerformanceFrequency(&frequency);
+    DropProbe();
     LARGE_INTEGER t0, t1;
     QueryPerformanceCounter(&t0);
     // The game waits for the monitor's refresh (sync interval 1); a frame a little over one refresh
@@ -73,28 +92,54 @@ HRESULT PresentWork(IDXGISwapChain* swap, UINT syncInterval, UINT flags, Present
 // OBS's game capture (graphics-hook32.dll) and overlays hook the same Present function after the mod, so their
 // code runs before ours: OBS took each frame before the mod's work on it (the orange markers in the user's
 // videos, 2026-10-31), and would record both eyes side by side where the window shows the stream view
-// (streamview.cpp). The game calls Present through its swap chain's table of functions, so that table's
-// Present is pointed at ours as well, at the swap chain's first Present: ours runs before any hook in the
-// function, and the call goes on through them (OBS records the finished frame) to the real Present. Coming
-// back round to the hook in the function, the call passes straight on.
+// (streamview.cpp). The game calls Present through its swap chain's table of functions, so the game's swap
+// chain is given a table of its own at its first Present, a copy with ours for Present: ours runs before any
+// hook in the function, and the call goes on through them (OBS records the finished frame) to the real
+// Present. Coming back round to the hook in the function, the call passes straight on.
+// A copy (owntable.h), and not the table every swap chain of the program shares, since 2026-12-26: Steam's
+// overlay reads that shared table whenever another swap chain is made in the program (another program's overlay
+// makes one for a moment, to find these functions). It took ours for the real Present, called it as such, and
+// the two called each other till the stack was full and the game was gone.
 struct TableHook {
-    void** table = nullptr;
+    void** shared = nullptr;   // every swap chain's of its kind
+    void** own = nullptr;      // the copy the game's looks into
     PresentFn next = nullptr;  // what the table held: the function itself, or another program's hook
 };
 TableHook g_tables[4];  // a swap chain of another kind would have a table of its own
 thread_local bool t_inTable = false;
+thread_local int t_rounds = 0;       // how often the picture on its way came back round to TablePresent
+std::atomic<bool> g_goesRound{false};  // it did without an end once
+
+// The real Present by its other door (IDXGISwapChain1::Present1, the same work), past the hooks that hand the picture round for ever: their overlays have drawn on it by now.
+HRESULT PastTheHooks(IDXGISwapChain* swap, UINT syncInterval, UINT flags) {
+    IDXGISwapChain1* one = nullptr;
+    if (FAILED(swap->QueryInterface(IID_PPV_ARGS(&one))) || !one)
+        return S_OK;  // (before Windows 8 without its platform update: the monitor's picture stays, the headset's goes on)
+    const DXGI_PRESENT_PARAMETERS whole{};
+    const HRESULT hr = one->Present1(syncInterval, flags, &whole);
+    one->Release();
+    return hr;
+}
 
 HRESULT STDMETHODCALLTYPE TablePresent(IDXGISwapChain* swap, UINT syncInterval, UINT flags) {
-    // Back round inside the chain (another program's table hook that put itself in front of ours again and calls
-    // this as its original): the work is done; on through the function's own hooks to the real Present.
-    if (t_inTable)
+    // Back round inside the chain (another program's hook that calls this as its original): the work is done; on
+    // through the function's own hooks to the real Present. Round again and again: one of them has taken ours
+    // for the real one, and it would never end.
+    if (t_inTable) {
+        if (g_goesRound.load(std::memory_order_relaxed) || ++t_rounds > 3) {
+            if (!g_goesRound.exchange(true))
+                Log("Present: another program's overlay hands the picture back to the mod for ever; shown past it from here on");
+            return PastTheHooks(swap, syncInterval, flags);
+        }
         return reinterpret_cast<PresentFn>(g_presentFunction)(swap, syncInterval, flags);
+    }
     void** table = *reinterpret_cast<void***>(swap);
     PresentFn next = reinterpret_cast<PresentFn>(g_presentFunction);  // through the function's hooks (OBS)
     for (const TableHook& t : g_tables)
-        if (t.table == table && t.next)
+        if (t.own && t.own == table && t.next)
             next = t.next;
     t_inTable = true;
+    t_rounds = 0;
     HRESULT hr = PresentWork(swap, syncInterval, flags, next);
     t_inTable = false;
     return hr;
@@ -104,25 +149,28 @@ void HookTable(IDXGISwapChain* swap) {
     void** table = *reinterpret_cast<void***>(swap);
     TableHook* slot = nullptr;
     for (TableHook& t : g_tables) {
-        if (t.table == table)
-            return;  // done (or tried) already
-        if (!t.table && !slot)
+        if (t.own && t.own == table)
+            return;  // done
+        if (t.shared == table) {
+            if (t.own)  // the game made its swap chain anew: the same copy
+                owntable::Give(swap, t.own);
+            return;
+        }
+        if (!t.shared && !slot)
             slot = &t;
     }
     if (!slot)
         return;
-    slot->table = table;
-    void* held = table[kPresentSlot];
-    // Executable too: 32-bit dxgi.dll keeps its tables in its code section, and the page may hold code.
-    DWORD protect = 0;
-    if (!VirtualProtect(&table[kPresentSlot], sizeof(void*), PAGE_EXECUTE_READWRITE, &protect)) {
-        Log("Present: the swap chain's table can't be written (%lu): OBS still records each frame before the "
+    slot->shared = table;
+    void* held = nullptr;
+    slot->own = owntable::Make(table, kPresentSlot, reinterpret_cast<void*>(&TablePresent), held);
+    if (!slot->own) {
+        Log("Present: the swap chain couldn't be given a table of its own (%lu): OBS still records each frame before the "
             "mod's work on it", GetLastError());
         return;
     }
     slot->next = reinterpret_cast<PresentFn>(held);
-    InterlockedExchangePointer(&table[kPresentSlot], reinterpret_cast<void*>(&TablePresent));
-    VirtualProtect(&table[kPresentSlot], sizeof(void*), protect, &protect);
+    owntable::Give(swap, slot->own);
     Log("Present: hooked in the swap chain's table too, ahead of other programs' hooks (OBS records the mod's "
         "finished frame)%s",
         held == g_presentFunction ? "" : "; the table held another program's hook, called after ours");
@@ -132,12 +180,29 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain* swap, UINT syncInterval,
     if (t_inTable)  // through TablePresent, which did the work: on to the real Present
         return g_origPresent(swap, syncInterval, flags);
     HookTable(swap);
-    return PresentWork(swap, syncInterval, flags, g_origPresent);
+    // (the work marked as begun here as well: whoever comes back round to TablePresent finds it done)
+    t_inTable = true;
+    t_rounds = 0;
+    const HRESULT hr = PresentWork(swap, syncInterval, flags, g_origPresent);
+    t_inTable = false;
+    return hr;
+}
+
+// A test Present, that shows nothing, through every program's hooks as each picture goes: their overlays know the game's swap chain again (resizesafe.h).
+bool Knock(IDXGISwapChain* swap) {
+    const bool inside = t_inTable;
+    t_inTable = true;
+    if (!inside)
+        t_rounds = 0;
+    const HRESULT hr = reinterpret_cast<PresentFn>(g_presentFunction)(swap, 0, DXGI_PRESENT_TEST);
+    t_inTable = inside;
+    return SUCCEEDED(hr);
 }
 
 HRESULT STDMETHODCALLTYPE HookedResizeBuffers(IDXGISwapChain* swap, UINT count, UINT width, UINT height,
                                               DXGI_FORMAT format, UINT flags) {
     vr::OnResize();
+    overlay::BeforeResize();
     // The window fitted to the monitor (window.cpp): the game's picture stays the size it's told its window is (the
     // headset's), whatever it asks for: none, to take the window's own, or a size it found some other way.
     DXGI_SWAP_CHAIN_DESC sd{};
@@ -154,7 +219,18 @@ HRESULT STDMETHODCALLTYPE HookedResizeBuffers(IDXGISwapChain* swap, UINT count, 
         width = static_cast<UINT>(toldWidth);
         height = static_cast<UINT>(toldHeight);
     }
-    return g_origResizeBuffers(swap, count, width, height, format, flags);
+    resizesafe::Did did;
+    const HRESULT hr = resizesafe::Do(
+        swap, [&] { return g_origResizeBuffers(swap, count, width, height, format, flags); }, [&] { return Knock(swap); }, did);
+    static int s_said = 0;
+    if (did != resizesafe::Did::kAtOnce && s_said < 8) {
+        ++s_said;
+        Log("Window: the game's picture couldn't be given its new size (%ux%u) at once, something still held the old one: %s", width, height,
+            did == resizesafe::Did::kAgain          ? "taken off the pipeline, and then it could"
+            : did == resizesafe::Did::kAfterKnock ? "another program's overlay; told of the game's swap chain again it let go, and then it could"
+                                                    : "nor with it taken off the pipeline and the overlays told again: CHECK");
+    }
+    return hr;
 }
 
 // ID3D11DeviceContext vtable slots.
@@ -279,7 +355,7 @@ bool FindSwapChainVtable(void**& vtable, ContextFunctions& contexts) {
             TakeWrites(deferred, 1, contexts.writes);
             deferred->Release();
         }
-        swap->Release();
+        g_probe = swap;  // (let go of by the game's drawing thread: DropProbe)
         context->Release();
         device->Release();
     } else {
@@ -338,6 +414,8 @@ bool Install() {
         Log("MH_EnableHook failed");
         return false;
     }
+    // The shaders the game had made by now, on a quick PC with the mod in after them (shaders.cpp).
+    shaders::LearnMadeBefore();
     // The walking stick's controller, there before the game looks for its controllers (pad.cpp).
     pad::Install();
     Log("Present/ResizeBuffers hooked%s%s%s", skinHooked ? ", Map/Unmap/DrawIndexed hooked" : "",

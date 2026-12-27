@@ -669,6 +669,8 @@ void SetHeadsetField(float outward, float down, bool needs) {
                   : "drawn so only with weapon.txt offcentre auto");
 }
 
+bool OffCentreGiven() { return g_offCentreFrom.load(std::memory_order_relaxed) == static_cast<int>(OffCentreFrom::kGiven); }
+
 float OffCentreMost() {
     if (!Active() || !g_windowMoved.load(std::memory_order_relaxed))
         return 0.0f;

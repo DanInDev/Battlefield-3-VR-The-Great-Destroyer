@@ -571,7 +571,7 @@ int wmain(int argc, wchar_t** argv) {
         const std::string body = present == std::string::npos ? std::string() : s.substr(present, s.find("void OnResize()", present) - present);
         const bool both = Count(body, "DrawNoHeadset(swap);") == 2;
         const bool shape = body.find("window::SetShape(streamDrawn || PerEyeNoSession() ? streamview::Aspect() : 0.0f);") != std::string::npos;
-        const bool sessionWay = s.find("streamview::Draw(g_device, back, posed ? &g_eyePose[kLeftEye].orientation : nullptr, GameFov(true));") != std::string::npos;
+        const bool sessionWay = s.find("streamview::Draw(g_device, back, posed ? &g_eyePose[kLeftEye].orientation : nullptr, EyeFov(kLeftEye, GameFov(true)));") != std::string::npos;
         const bool rule = s.find("return config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews && views::Active() && g_device && !(g_running && !g_failed);") !=
                           std::string::npos;
         const bool told = s.find("if (now - s_since >= 5000 && !s_asked)") != std::string::npos && s.find("launchreport::NoHeadsetYet(g_failed);") != std::string::npos;

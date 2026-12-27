@@ -1176,11 +1176,34 @@ void GameCode(const std::string& folder, const char* file, gamebuild::Build buil
 
 }  // namespace
 
+// ---- What lies over an eye's whole picture, laid about straight ahead (CoverScale) ----
+void Cover() {
+    double open = 0.0, least = 9.0, apart = 0.0;
+    int tried = 0;
+    for (float eye : {2400.0f, 2752.0f, 3584.0f})
+        for (int shift = -900; shift <= 900; shift += 45)
+            for (int down = -900; down <= 900; down += 45) {
+                const float k = eyefx::CoverScale(eye, static_cast<float>(shift), static_cast<float>(down));
+                const eyefx::EyeSplit split = eyefx::SplitForEyes(eye, k, static_cast<float>(shift));
+                const eyefx::Viewport l = eyefx::Place({0, 0, eye, eye}, eye, k, split.leftDx, static_cast<float>(down)), r = eyefx::Place({0, 0, eye, eye}, eye, k, split.copyDx, static_cast<float>(down));
+                ++tried;
+                open = std::max<double>({open, l.x, l.y, eye - (l.x + l.w), eye - (l.y + l.h), r.x - eye, r.y, 2 * eye - (r.x + r.w), eye - (r.y + r.h)});
+                least = std::min<double>({least, -static_cast<double>(l.x), static_cast<double>(l.x + l.w - eye), -static_cast<double>(l.y), static_cast<double>(l.y + l.h - eye)});
+                // The middle of what's laid is straight ahead in both: the left eye's right of its middle by the shift, the right eye's left of its own.
+                apart = std::max<double>({apart, std::fabs(l.x + l.w / 2 - (eye / 2 + shift)), std::fabs(r.x + r.w / 2 - (1.5 * eye - shift)), std::fabs(l.y + l.h / 2 - (eye / 2 + down)), std::fabs(r.y + r.h / 2 - (eye / 2 + down))});
+            }
+    Report("k1", "what lies over the whole picture, straight ahead anywhere in it: its middle there in both eyes, every corner of both covered", tried > 4000 && open <= 0.0 && apart < 0.01,
+           "%d places; %.3f px open at the most, %.4f px off; it reaches %.2f px past the nearest edge", tried, open, apart, least);
+    Report("k2", "centred: a hair over its own size; no picture: its own", std::fabs(eyefx::CoverScale(2400.0f, 0.0f, 0.0f) - 1.0f) < 0.001f && eyefx::CoverScale(0.0f, 50.0f, 0.0f) == 1.0f, "%.5f",
+           eyefx::CoverScale(2400.0f, 0.0f, 0.0f));
+}
+
 int main(int argc, char** argv) {
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
     const auto start = std::chrono::steady_clock::now();
     const std::string folder = argc > 1 ? argv[1] : "build";
     Hud();
+    Cover();
     Markers();
     Learning();
     SkyShaders();

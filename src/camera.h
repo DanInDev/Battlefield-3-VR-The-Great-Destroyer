@@ -160,6 +160,8 @@ bool FrameJetTurned();
 bool FrameHeadPlace(float* place, bool& known);
 // ... and the head's turn itself (x, y, z, w), as the build's cameras are turned by it.
 bool FrameHead(float* q);
+// ... and the number of the pose they're built with (ViewTurn::poseId); 0: no head's turn in this build.
+uint32_t FramePose();
 // Which head pose each picture was really drawn with. The view builder runs on its own thread, so whether a build gets
 // the pose published at the last Present or the one before it depends on where that thread is when the render thread
 // comes out of xrWaitFrame: a fixed number of frames back ([stereo] pose_lag) was right while the game took the whole

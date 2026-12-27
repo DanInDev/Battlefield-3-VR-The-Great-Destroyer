@@ -48,6 +48,8 @@ void SetOffCentre(float outward, float down, OffCentreFrom from = OffCentreFrom:
 // The headset's own field of both eyes as the runtime last located them (xr_runtime.cpp): the move offcentre.h FromField makes of it, and whether the headset is one that
 // needs it (by its name: a Pimax). Said in the log when it changes.
 void SetHeadsetField(float outward, float down, bool needs);
+// Whether weapon.txt gives the move in numbers of its own ("offcentre 0 0" too): nothing is fitted to the lenses then (lensfitrun.h).
+bool OffCentreGiven();
 // Twice the largest share either eye's window was moved by, either way, when the eyes were last built: the most a matrix's x or y row carries along its w row (offcentre.h);
 // 0 with the pictures centred. The FOV fix reads the gun's and arms' views by it (skin.cpp RescaleProjections).
 float OffCentreMost();

@@ -19,6 +19,9 @@ void InstallVertexHook(void* createVertexShader);
 void InstallTextureHook(void* createTexture2D);
 // And on its CreateInputLayout: while the M67's kit is learnt (m67kit.h) each layout's elements are kept on it. Not hooked: no kit can be learnt (said).
 void InstallLayoutHook(void* createInputLayout);
+// Once those hooks are on: the shaders the game had made before (the mod gets in some seconds after it starts, on a quick PC after them), learnt from the
+// game's own memory on a thread of its own (lateshaders.h).
+void LearnMadeBefore();
 // That sheet, a reference for the caller; null till it's made.
 ID3D11Texture2D* ScopeSheet();
 

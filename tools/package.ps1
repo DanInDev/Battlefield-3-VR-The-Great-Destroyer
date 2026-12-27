@@ -314,6 +314,9 @@ CONTROLS (they work while the game's window is in front on the PC)
   The tank                left stick drives, its click is the boost; right stick turns the turret,
                           right trigger fires, left trigger held zooms, A (right hand) changes
                           between cannon and machine gun
+  The tank's inside       new: squeeze both grips beside your face and push your arms out, and you
+                          sit back in it. Pull its upper screen to your face to go back. On its
+                          plate sits a toy dinosaur, yours to play with
   The jet                 your head aims; right trigger fires, left trigger throws flares; flick
                           the left stick left for the gun, right for the missiles; takeoff: a real
                           thumbs up, or the use button

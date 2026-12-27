@@ -10,6 +10,7 @@
 //   h  the hooks: made once in either build, said once (for the flares' shape alone too, flareshape.h); not where the code isn't as read (said once, after 10 s), nor in a build not known, nor with the word off;
 //      a table not as read: the game's own way from then on, said once
 //   i  the two functions in both builds' images (SKIP without them): their hashes, and who calls them
+//   k  the two places inside the reading (flareshape.h): what the hooks there do to the light's place and to nothing else, and with nothing to count from: nothing; their bytes in both images
 //   j  the sources: the word read with a file and without one, the frame, the DLL's list
 // Usage: ownglowtest (j from the project's folder). The exit code is the number of failed checks.
 
@@ -36,6 +37,10 @@ int g_pictures = 0;  // the eyes' pictures counted so far
 namespace overlay {
 int EyePicturesSoFar() { return g_pictures; }
 }  // namespace overlay
+namespace lensfitrun {
+bool g_whole = false;  // (the flares' ghosts are flareshapetest's)
+bool WholeAhead() { return g_whole; }
+}  // namespace lensfitrun
 std::vector<std::string> g_log;
 void Log(const char* format, ...) {
     char line[1024];
@@ -493,7 +498,24 @@ void Hooks() {
         Fresh(builds[i]);
         for (int k = 0; k < 5; ++k)
             ownglow::OnFrame();
-        const bool made = g_made.size() == 2 && g_enabled.size() == 2 && g_enabled[0] == c.read && g_enabled[1] == c.ask && g_log.size() == 1;
+        const uint32_t from = c.read + flareshape::kFromAheadAt, back = c.read + flareshape::kBackAt;
+        const bool made = g_made.size() == 4 && g_enabled.size() == 4 && g_enabled[0] == c.read && g_enabled[1] == c.ask && g_enabled[2] == back && g_enabled[3] == from && g_log.size() == 1;
+        // The two places: the instructions as read, and no jump of the function's own into the middle of them.
+        const uint8_t* const body = m.data() + c.read - 0x400000;
+        int into = 0;
+        for (uint32_t at = 0; at + 6 < c.readSize; ++at) {
+            int32_t far32 = 0;
+            uint32_t to[3] = {at + 2 + static_cast<int8_t>(body[at + 1]), 0, 0};
+            std::memcpy(&far32, body + at + 1, 4), to[1] = at + 5 + far32;
+            std::memcpy(&far32, body + at + 2, 4), to[2] = at + 6 + far32;
+            const bool kinds[3] = {(body[at] & 0xF0) == 0x70 || body[at] == 0xEB, body[at] == 0xE9, body[at] == 0x0F && (body[at + 1] & 0xF0) == 0x80};
+            for (int k = 0; k < 3; ++k)
+                for (uint32_t place : {flareshape::kFromAheadAt, flareshape::kBackAt})
+                    into += kinds[k] && to[k] > place && to[k] < place + 8;
+        }
+        std::snprintf(id, sizeof(id), "k%d", i + 3);
+        Report(id, "the two places inside the reading: the instructions as read, nothing jumps into them",
+               !std::memcmp(body + flareshape::kFromAheadAt, flareshape::kFromAheadCode, 8) && !std::memcmp(body + flareshape::kBackAt, flareshape::kBackCode, 8) && !into, "%d jumps into them", into);
         Fresh(builds[i]);
         g_changed = true;
         for (int k = 0; k < 30; ++k, g_ticks += 500)
@@ -519,7 +541,7 @@ void Hooks() {
         ownglow::g_on.store(false), flareshape::g_shape.store(1);
         for (int k = 0; k < 5; ++k)
             ownglow::OnFrame();
-        const bool made = g_made.size() == 2 && g_log.size() == 1 && g_log[0].find("ownglow 0") != std::string::npos && g_log[0].find("flareshape") != std::string::npos;
+        const bool made = g_made.size() == 4 && g_log.size() == 1 && g_log[0].find("ownglow 0") != std::string::npos && g_log[0].find("flareshape") != std::string::npos;
         flareshape::g_shape.store(0);
         Report("h4", "each eye's own answer off, the flares' size wanted (flareshape.h): the hooks made all the same, and said as what they are", made, "%d hooks, %d lines", static_cast<int>(g_made.size()),
                static_cast<int>(g_log.size()));
@@ -544,6 +566,115 @@ void Hooks() {
     Report("h3", "in a build not known: nothing; a table not as read: no fall, the game's own way from then on, said once", none && ownglow::g_broken && g_log.size() == 1 && lamp.drawn[0] > 0.99f,
            "%d lines", static_cast<int>(g_log.size()));
 }
+
+// ---- k ----
+#if defined(_M_IX86)
+// What stands at the two places in the game goes on here instead: the registers and the stack as they came, kept.
+struct Regs {
+    float x4[4], x5[4], x0[4], x1[4], x2[4], x3[4], x6[4], x7[4];
+    uint32_t eax, ebx, ecx, edx, esi, edi;
+};
+alignas(16) Regs g_in, g_out;
+alignas(16) float g_stack[2];
+uint32_t g_flags[2];
+__declspec(naked) void Kept() {
+    __asm {
+        movups xmmword ptr [g_out.x4], xmm4
+        movups xmmword ptr [g_out.x5], xmm5
+        movups xmmword ptr [g_out.x0], xmm0
+        movups xmmword ptr [g_out.x1], xmm1
+        movups xmmword ptr [g_out.x2], xmm2
+        movups xmmword ptr [g_out.x3], xmm3
+        movups xmmword ptr [g_out.x6], xmm6
+        movups xmmword ptr [g_out.x7], xmm7
+        mov dword ptr [g_out.eax], eax
+        mov dword ptr [g_out.ebx], ebx
+        mov dword ptr [g_out.ecx], ecx
+        mov dword ptr [g_out.edx], edx
+        mov dword ptr [g_out.esi], esi
+        mov dword ptr [g_out.edi], edi
+        pushfd
+        pop dword ptr [g_flags + 4]
+        fld dword ptr [esp + 40h]
+        fstp dword ptr [g_stack]
+        fld dword ptr [esp + 44h]
+        fstp dword ptr [g_stack + 4]
+        ret
+    }
+}
+void* g_hook = nullptr;
+__declspec(naked) void Through() {
+    __asm {
+        push ebx
+        push esi
+        push edi
+        push ebp
+        mov ebp, esp
+        sub esp, 100h
+        and esp, 0FFFFFFF0h
+        mov eax, dword ptr [g_stack]
+        mov dword ptr [esp + 3Ch], eax  // (40h once the call's own word is on the stack)
+        mov eax, dword ptr [g_stack + 4]
+        mov dword ptr [esp + 40h], eax
+        movups xmm0, xmmword ptr [g_in.x0]
+        movups xmm1, xmmword ptr [g_in.x1]
+        movups xmm2, xmmword ptr [g_in.x2]
+        movups xmm3, xmmword ptr [g_in.x3]
+        movups xmm4, xmmword ptr [g_in.x4]
+        movups xmm5, xmmword ptr [g_in.x5]
+        movups xmm6, xmmword ptr [g_in.x6]
+        movups xmm7, xmmword ptr [g_in.x7]
+        mov eax, dword ptr [g_in.eax]
+        mov ebx, dword ptr [g_in.ebx]
+        mov ecx, dword ptr [g_in.ecx]
+        mov edx, dword ptr [g_in.edx]
+        mov esi, dword ptr [g_in.esi]
+        mov edi, dword ptr [g_in.edi]
+        cmp eax, ebx
+        pushfd
+        pop dword ptr [g_flags]
+        call dword ptr [g_hook]
+        mov esp, ebp
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+        ret
+    }
+}
+void Places() {
+    ownglow::g_fromAhead = ownglow::g_back = reinterpret_cast<void*>(&Kept);
+    float* const all = reinterpret_cast<float*>(&g_in);
+    for (int i = 0; i < 32; ++i)
+        all[i] = 0.5f + 0.37f * i;
+    g_in.eax = 11, g_in.ebx = 12, g_in.ecx = 13, g_in.edx = 14, g_in.esi = 15, g_in.edi = 16;
+    const auto run = [](void* hook, float x, float y, float cx, float cy) {
+        g_stack[0] = x, g_stack[1] = y;
+        ownglow::g_ahead[0] = cx, ownglow::g_ahead[1] = cy;
+        g_hook = hook;
+        Through();
+        ownglow::g_ahead[0] = ownglow::g_ahead[1] = 0.0f;
+    };
+    const auto others = [](bool places) {  // every register but the light's place
+        const bool rest = !std::memcmp(g_in.x0, g_out.x0, sizeof(Regs) - 32) && ((g_flags[0] ^ g_flags[1]) & 0x8D5) == 0 && !std::memcmp(g_in.x4 + 1, g_out.x4 + 1, 12) && !std::memcmp(g_in.x5 + 1, g_out.x5 + 1, 12);
+        return rest && (!places || (g_in.x4[0] == g_out.x4[0] && g_in.x5[0] == g_out.x5[0]));
+    };
+    void* const from = reinterpret_cast<void*>(&ownglow::FromAheadHook);
+    void* const back = reinterpret_cast<void*>(&ownglow::BackHook);
+    run(from, 0.75f, -0.5f, 0.165f, 0.193f);
+    const bool taken = g_out.x4[0] == g_in.x4[0] - 0.165f && g_out.x5[0] == g_in.x5[0] - 0.193f && others(false) && g_stack[0] == 0.75f && g_stack[1] == -0.5f;
+    run(back, 0.75f, -0.5f, 0.165f, 0.193f);
+    const bool given = g_stack[0] == 0.75f + 0.165f && g_stack[1] == -0.5f + 0.193f && others(true);
+    Report("k1", "at the first place the light's place loses straight ahead's, at the second it gets it back; every other register and flag as it came", taken && given, "%d %d: %.4f %.4f, %.4f %.4f", taken, given,
+           g_out.x4[0], g_out.x5[0], g_stack[0], g_stack[1]);
+    run(from, 0.1234567f, -0.7654321f, 0.0f, 0.0f);
+    const bool same = others(true);
+    run(back, 0.1234567f, -0.7654321f, 0.0f, 0.0f);
+    Report("k2", "nothing to count from (a centred picture): the game's own numbers, bit for bit", same && others(true) && g_stack[0] == 0.1234567f && g_stack[1] == -0.7654321f, "%.7f %.7f", g_stack[0], g_stack[1]);
+}
+#else
+void Places() {}
+#endif
 
 // ---- j ----
 std::string Source(const char* path) {
@@ -585,6 +716,7 @@ int main() {
     OneViewAndThree();
     OffAndOthers();
     Hooks();
+    Places();
     Wiring();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;

@@ -1,6 +1,6 @@
 #pragma once
 
-// The OpenXR runtime and API layers checked before the OpenXR loader takes them (a player's report, 2026-12-03: Luca72 on a
+// The OpenXR runtime and API layers checked before the OpenXR loader takes them (a player's report, 2026-12-03: a
 // Quest 3 through Virtual Desktop got "xrCreateInstance failed: ? (-32)" every 5 s and nothing said why; the owner: "Make the
 // mod check itself"). This header holds the parts that need nothing of Windows, so tools/xrchecktest.cpp runs them offline:
 //   - a JSON reader, as lenient as the loader's own (jsoncpp's defaults: a byte-order mark, comments, anything after the root);

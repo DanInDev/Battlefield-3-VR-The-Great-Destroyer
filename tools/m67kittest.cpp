@@ -72,11 +72,14 @@ void Write(const char* fmt, ...) {
 }
 }  // namespace logx
 namespace postpin {
-void NoteShader(ID3D11PixelShader*, uint64_t) {}
+void NoteShader(ID3D11PixelShader*, uint64_t, const void*, size_t) {}
 }  // namespace postpin
 namespace jethud {
 void NoteShader(ID3D11PixelShader*, const void*, size_t) {}
 }  // namespace jethud
+namespace lensround {
+void NoteShader(ID3D11PixelShader*, uint64_t, const void*, size_t) {}
+}  // namespace lensround
 
 namespace {
 

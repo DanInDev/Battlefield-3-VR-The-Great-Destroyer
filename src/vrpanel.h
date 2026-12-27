@@ -11,7 +11,7 @@
 
 namespace vrpanel {
 
-enum Row : int { kTurn, kTurnSpeed, kVignette, kHeight, kVibration, kHud, kCamera, kRecenter, kReset, kRows };
+enum Row : int { kTurn, kTurnSpeed, kVignette, kHeight, kVibration, kHud, kCamera, kTank, kResolution, kRecenter, kReset, kRows };
 
 // Every setting's number: what it is without a choice (bf3vr.ini's, or the mod's own), or the choice.
 struct Values {
@@ -22,8 +22,10 @@ struct Values {
     float vibration = 1.0f;    // 0 to 1
     float hud = 0.0f;          // the game's own HUD in play
     float camera = 0.0f;       // the jet's targeting camera and the drone's: 0 all round the player, 1 on the flat screen
+    float tank = 0.0f;         // in the tank's inside: 0 the thumbsticks alone, 1 the sticks in his hands tilted by the hands too (tankcontrols.h)
+    float resolution = 0.0f;   // each eye's picture, from the game's next start: 0 75 %, 1 87 %, 2 100 % (resolution.h); -1 a size of bf3vr.ini's own
 };
-constexpr int kSettings = 7;  // rows kTurn to kCamera
+constexpr int kSettings = 9;  // rows kTurn to kResolution
 inline float& Of(Values& v, int row) {
     switch (row) {
     case kTurn: return v.turn;
@@ -32,6 +34,8 @@ inline float& Of(Values& v, int row) {
     case kHeight: return v.height;
     case kVibration: return v.vibration;
     case kCamera: return v.camera;
+    case kTank: return v.tank;
+    case kResolution: return v.resolution;
     default: return v.hud;
     }
 }
@@ -40,7 +44,7 @@ inline float Of(const Values& v, int row) { return Of(const_cast<Values&>(v), ro
 struct Range {
     float least, most, step;
 };
-constexpr Range kRange[kSettings] = {{0, 2, 1}, {60, 360, 10}, {0, 2, 1}, {-30, 30, 2}, {0, 1, 0.1f}, {0, 1, 1}, {0, 1, 1}};
+constexpr Range kRange[kSettings] = {{0, 2, 1}, {60, 360, 10}, {0, 2, 1}, {-30, 30, 2}, {0, 1, 0.1f}, {0, 1, 1}, {0, 1, 1}, {0, 1, 1}, {0, 2, 1}};
 inline bool Good(int row, float v) { return row >= 0 && row < kSettings && std::isfinite(v) && v >= kRange[row].least - 1e-4f && v <= kRange[row].most + 1e-4f; }
 inline float Kept(int row, float v) {
     const Range& r = kRange[row];
@@ -67,7 +71,7 @@ inline Values Now(const Choices& c, const Values& files) {
 }
 
 inline const char* Name(int row) {
-    static const char* const kNames[kRows] = {"TURN", "TURN SPEED", "VIGNETTE", "SEATED HEIGHT", "VIBRATION", "GAME HUD", "TARGET CAM", "RECENTER", "ALL AS IT WAS"};
+    static const char* const kNames[kRows] = {"TURN", "TURN SPEED", "VIGNETTE", "SEATED HEIGHT", "VIBRATION", "GAME HUD", "TARGET CAM", "TANK CONTROLS", "RESOLUTION", "RECENTER", "RETURN TO DEFAULT"};
     return row >= 0 && row < kRows ? kNames[row] : "";
 }
 inline int Options(int row, const char* const** words) {
@@ -75,8 +79,12 @@ inline int Options(int row, const char* const** words) {
     static const char* const kRings[] = {"OFF", "SOFT", "STRONG"};
     static const char* const kOnOff[] = {"OFF", "ON"};
     static const char* const kCameras[] = {"FULL", "SCREEN"};
+    static const char* const kTanks[] = {"THUMBSTICKS", "MOTION (EXPERIMENTAL)"};
+    static const char* const kSizes[] = {"75%", "87%", "100%"};
     switch (row) {
     case kCamera: *words = kCameras; return 2;
+    case kTank: *words = kTanks; return 2;
+    case kResolution: *words = kSizes; return 3;
     case kTurn: *words = kTurns; return 3;
     case kVignette: *words = kRings; return 3;
     case kHud: *words = kOnOff; return 2;
@@ -91,6 +99,8 @@ inline std::string Word(int row, float v) {
     const char* const* words = nullptr;
     if (row == kTurn && v > 1.5f)
         return "SNAP 45";
+    if (row == kResolution && v < -0.5f)
+        return "bf3vr.ini's own";
     if (const int n = Options(row, &words); n > 0)
         return words[std::clamp(static_cast<int>(std::lround(v)), 0, n - 1)];
     if (row == kTurnSpeed)
@@ -110,11 +120,17 @@ struct Box {
     float Middle() const { return 0.5f * (top + bottom); }
 };
 constexpr float kWidth = 800.0f, kHead = 124.0f, kRowTall = 91.0f, kFoot = 26.0f, kSide = 38.0f;
-constexpr float kHeightAll = kHead + static_cast<int>(kRows) * kRowTall + kFoot;
+// TANK CONTROLS' picks are too long to stand beside its name: they have a line of their own, under the name and its line of help. The row, and the three
+// lines' middles from its top; where the first pick's box ends and the second's begins.
+constexpr float kTankTall = 164.0f, kTankName = 31.5f, kTankHelp = 70.5f, kTankPicks = 116.0f, kTankSplit = 356.0f;
+constexpr float kHeightAll = kHead + (static_cast<int>(kRows) - 1) * kRowTall + kTankTall + kFoot;
 constexpr float kLetter = 48.0f, kPick = 44.0f;        // the letters' size (their capitals 0.70 of it), and the choices'
 constexpr float kSlideLeft = 446.0f, kSlideRight = 750.0f;  // the sliders and the arrows
 constexpr float kArrow = 84.0f;         // each arrow's box
-inline Box RowBox(int row) { return {8.0f, kHead + row * kRowTall, kWidth - 8.0f, kHead + (row + 1) * kRowTall}; }
+inline Box RowBox(int row) {
+    const float top = kHead + row * kRowTall + (row > kTank ? kTankTall - kRowTall : 0.0f);
+    return {8.0f, top, kWidth - 8.0f, top + (row == kTank ? kTankTall : kRowTall)};
+}
 // The choices of a row beside each other, the last at the right edge: each a box as wide as its word wants.
 inline Box OptionBox(int row, int which) {
     const char* const* words = nullptr;
@@ -122,6 +138,10 @@ inline Box OptionBox(int row, int which) {
     if (which < 0 || which >= n || row == kHud)  // (a switch: the whole row turns it over)
         return {};
     float right = kWidth - kSide + 15.0f;
+    if (row == kTank) {  // (its two share their line: the first under the row's name, the second out to the right edge)
+        const Box b = RowBox(row);
+        return {which ? kTankSplit : kSide - 15.0f, b.top + 0.5f * (kTankHelp + kTankPicks) - 8.0f, which ? right : kTankSplit, b.bottom - 5.0f};
+    }
     for (int i = n - 1; i >= 0; --i) {
         const float wide = static_cast<float>(std::char_traits<char>::length(words[i])) * 28.5f + 32.0f;
         if (i == which)
@@ -150,12 +170,13 @@ struct State {
     int lit = -1;       // the row under the laser, or the stick's
     int sliding = -1;   // the slider held
     int ahead = 0;      // RECENTER picked: the seconds left till it's done (AheadIn), on its button
+    bool restart = false;  // RESOLUTION: what's picked isn't what this start runs at: the words under its name say to start the game again
 };
 // RECENTER takes straight ahead from where the head looks, and to pick it he looks at the panel, 40 degrees to the side: so it's done this long after the
 // pick, its button counting down with "LOOK AHEAD" on it.
 constexpr double kAheadMs = 3000.0;
 inline int AheadIn(double ms, double dueAt) { return dueAt > ms ? static_cast<int>(std::ceil((dueAt - ms) / 1000.0)) : 0; }
-// Whether a row does anything now: the speed only turns a smooth turn, ALL AS IT WAS needs something changed.
+// Whether a row does anything now: the speed only turns a smooth turn, RETURN TO DEFAULT needs something changed.
 inline bool Live(int row, const Values& now, bool any) {
     return !(row == kTurnSpeed && now.turn > 0.5f) && !(row == kReset && !any);
 }

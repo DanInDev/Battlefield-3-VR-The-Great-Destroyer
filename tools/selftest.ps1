@@ -198,6 +198,9 @@ if (Test-Path $ini) {
         elseif ($inWindow -and $l -match '^\s*size\s*=\s*(\d+)') { $size = [int]$matches[1] }
     }
 }
+# (RESOLUTION picked in VR SETTINGS counts over the file's: the log says so as it starts.)
+$picked = $all | Select-String "Resolution: .*each eye's picture (\d+) pixels" | Select-Object -Last 1
+if ($picked) { $size = [int]$picked.Matches[0].Groups[1].Value }
 $swap = $all | Select-String 'Swapchains (\d+)x(\d+)' | Select-Object -Last 1
 if (-not $swap -or $size -le 0) { Result 'Headset resolution' 'SKIP' 'no swap chain line, or no [window] size in bf3vr.ini' }
 else {
@@ -580,6 +583,21 @@ Offline 'Aim row sweep (offline)' 'aimsweeptest'
 # new soldier and as bf3 comes back to the front (Operation Swordbreaker's roof replayed), the fire button's sends said, a film round's real rounds, X held
 # waiting for the game's reload, the controllers' tracking record and the reach test's lines.
 Offline 'Input rules (offline)' 'inputrulestest'
+# Each eye's picture made for its own lens, offline (tools/lensfittest.cpp: src/lensfit.h, src/lensfitrun.cpp and src/rimpatch.h as the mod runs them): every headset's
+# numbers, no lens past its picture's edge, nothing stretched, eyes turned outward, the dark rim's shader changed and drawn, the headset kept for the next start.
+Offline 'Pictures made for each lens (offline)' 'lensfittest'
+
+# The tank's cabin, offline (docs/research/tank-cabin.md): its steel, its rules, its gloves and arms, its picture, its file made from this PC's own copy of the game, the marks on its map.
+Offline 'Tank cabin: the steel (offline)' 'cabinspacetest'
+Offline 'Tank cabin: the rules (offline)' 'cabinrulestest'
+Offline 'Tank cabin: the hands (offline)' 'cabinhandstest'
+Offline 'Tank cabin: the picture (offline)' 'cabindrawtest'
+Offline 'Tank cabin: its file (offline)' 'cabinmaketest'
+Offline 'Tank cabin: the map (offline)' 'cabinmaptest'
+Offline 'Tank cabin: in the running game (offline)' 'cabinruntest'
+# The game's shaders made before the mod was in, offline (tools/lateshaderstest.cpp: src/lateshaders.h as shaders.cpp runs it): 900 real ones kept as the game
+# keeps them, found each with its own code; code lying about, wrong records, compute shaders and write-combined memory left alone; memory that comes and goes.
+Offline 'Shaders made before the mod was in (offline)' 'lateshaderstest'
 # The right stick's crouch and prone on the game's own pose, offline (tools/stancetest.cpp: src/stance.h as input.cpp runs it, src/poseread.h's reader on a
 # made-up memory image, the game's pose rules as read in bf3.exe 1.6.0.0): the owner's sequence of 2026-11-19 ("if I flick up, I crouch"), a death while
 # prone, the checkpoint's prone soldier and the rest, the old way shown going wrong, with the read and without; the reader's proofs against build\bf3_mem.exe.

@@ -25,6 +25,7 @@
 
 struct ID3D11Buffer;
 struct ID3D11DeviceContext;
+struct ID3D11PixelShader;
 struct ID3D11SamplerState;
 
 namespace lensround {
@@ -100,7 +101,46 @@ inline Why Size(Kind kind, Screen read, float viewWide, float viewHigh, float ac
     return std::fabs(now.wide / read.wide - 1.0f) < 0.02f && std::fabs(now.high / read.high - 1.0f) < 0.02f ? (now = read, Why::kAsFlat) : Why::kDone;
 }
 
+// ---- Pictures each made for its own lens (lensfit.h; a Pimax) ----
+// Straight ahead isn't in the middle of these, and at another place in each eye's. Both patterns lie far off, so they have to be in one direction for both eyes.
+// - The drops' squares are laid about straight ahead with all else that lies over the whole picture, so much bigger that they reach every corner (overlay.cpp CoverPlaceFor): their pattern is
+//   counted finer by as much, so a drop stays as wide.
+// - The dirt goes by the pixel's place from the corner: moved, by the same shaders with that one thing more in them (dirtpatch.h), so that the middle of its pattern is straight ahead, as it's
+//   in the middle of the flat game's picture.
+// at: the draw's viewport; right, up: how far the eye's window is moved, a share of its picture (views::OffCentre).
+struct At {
+    float left = 0, top = 0, wide = 0, high = 0;
+};
+inline void Moved(Screen read, Screen now, const At& at, float right, float up, float& u, float& v) {
+    const float middle = 0.5f * at.high / read.high;  // (a half: but the flares of the half-size picture see the pattern's first quarter, in the flat game too)
+    u = middle - (at.left + at.wide * (0.5f - right)) / now.wide;
+    v = middle - (at.top + at.high * (0.5f + up)) / now.high;
+}
+
+namespace detail {
+inline thread_local float t_bigger = 1.0f;                  // how many times as big as its picture what's drawn now is laid
+inline thread_local void (*t_again)(float) = nullptr;       // the drops' draw now under way on this thread: its pattern counted again
+}  // namespace detail
+// Round the draws of one that is laid k times as big (the overlay's: it alone knows which it lays so): a drop stays as wide.
+class Bigger {
+public:
+    explicit Bigger(float k) : was_(detail::t_bigger) {
+        detail::t_bigger = k;
+        if (detail::t_again && k != was_)
+            detail::t_again(k);
+    }
+    ~Bigger() { detail::t_bigger = was_; }
+    Bigger(const Bigger&) = delete;
+    Bigger& operator=(const Bigger&) = delete;
+
+private:
+    float was_;
+};
+
 // ---- The draw's side (src/lensroundrun.cpp) ----
+// A pixel shader the game made, its code beside it: the dirt's are kept, to be made again so that their pattern can be moved. (shaders.cpp)
+void NoteShader(ID3D11PixelShader* ps, uint64_t checksum, const void* code, size_t size);
+void Step();  // once a frame: one of them made, once the pictures are off-centre
 void ReadWord(char* text);  // weapon.txt "lensround", taken out of its text; null: no file
 class Guard {               // round one draw: nothing but a look at the shader for any other
 public:
@@ -112,6 +152,7 @@ public:
 private:
     ID3D11DeviceContext* ctx_ = nullptr;  // null: nothing changed
     ID3D11Buffer* view_ = nullptr;
+    ID3D11PixelShader* ps_ = nullptr;     // the game's own, where the moved one is bound for it
     ID3D11SamplerState* samplers_[2] = {};
     bool dirt_ = false;
 };

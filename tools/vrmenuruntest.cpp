@@ -116,6 +116,8 @@ struct Game {
     int pieces = 3;       // of the menu the game draws a frame
     bool maskFirst = false;
     float trigger[2] = {};
+    XrVector2f stick{};   // the right one
+    bool a = false;       // the button that picks
     menulaser::Vec hand[2] = {{-0.2f, 1.0f, -0.3f}, {0.2f, 1.0f, -0.3f}}, to{0.0f, 1.2f, -5.0f};
     menulaser::Vec eyes{0.0f, 1.2f, 0.0f};
     ID3D11Texture2D *window = nullptr, *depth = nullptr;
@@ -159,6 +161,7 @@ struct Game {
         menustate::g_upNow = menu, menustate::g_lookedAt = GetTickCount64();
         vrmenu::Hands h;
         h.ms = ms, h.dt = 1.0f / 72.0f;
+        h.right = stick, h.pick = a;
         for (int i = 0; i < 2; ++i) {
             h.trigger[i] = focus ? trigger[i] : 0.0f;
             h.there[i] = menu && focus;
@@ -323,6 +326,54 @@ void MaskFirst(Game& g) {
     g.Close();
 }
 
+// TANK CONTROLS from the panel to who drives the tank (tankcontrols.h), at once: by the laser's trigger, by the stick, by A; kept for the next start, and set
+// back by RETURN TO DEFAULT.
+void TankControls(Game& g) {
+    g.view = View::kEyes, g.menu = true;
+    g.Run(0.4);
+    g.Painted();
+    const auto word = [](int which) {
+        const vrpanel::Box o = vrpanel::OptionBox(vrpanel::kTank, which);
+        return vrmenu::g_panelSheet.Point(0.5f * (o.left + o.right) / vrpanel::kWidth, o.Middle() / vrpanel::kHeightAll);
+    };
+    const auto frames = [&](bool to) {  // how many till it's so
+        int n = 0;
+        while (tankcontrols::Motion() != to && n < 200)
+            g.Frame(), ++n;
+        return n;
+    };
+    CHECK(!tankcontrols::Motion(), "as the mod comes: the thumbsticks alone");
+    g_log.clear();
+    g.to = word(1), g.Run(0.4);
+    CHECK(vrmenu::g_panel.lit == vrpanel::kTank && !tankcontrols::Motion(), "the line on MOTION: its row is lit, nothing picked yet");
+    g.trigger[1] = 1.0f;
+    const int pulled = frames(true);
+    CHECK(pulled <= 2 && Said("TANK CONTROLS MOTION (EXPERIMENTAL) (was THUMBSTICKS") == 1, "the trigger on MOTION: it counts %d frames on, said in the log once", pulled);
+    g.trigger[1] = 0.0f, g.Run(0.2);
+    CHECK(vrkeep::Read(vrmenu::g_places.beside).choices.value.tank == 1.0f && vrkeep::Read(vrmenu::g_places.copy).choices.set[vrpanel::kTank], "... and kept in both files");
+    g.stick = {-1.0f, 0.0f};
+    const int back = frames(false);
+    g.stick = {}, g.Run(0.1);
+    CHECK(back <= 2 && vrkeep::Read(vrmenu::g_places.beside).choices.value.tank == 0.0f, "the stick to the left: THUMBSTICKS (%d frames)", back);
+    g.a = true;
+    const int picked = frames(true);
+    g.a = false, g.Run(0.1);
+    CHECK(picked <= 2 && tankcontrols::Motion(), "A: MOTION again (%d frames)", picked);
+    // The game started anew: from the files, before any menu is up.
+    g.Close();
+    tankcontrols::g_motion = false;
+    vrkeep::From from;
+    vrmenu::g_kept = vrkeep::Start(vrmenu::g_places, from), vrmenu::Use();
+    CHECK(tankcontrols::Motion() && from == vrkeep::From::kBeside, "the next start has it from the first frame on");
+    g.menu = true, g.Run(0.4), g.Painted();
+    g.to = g.Row(vrpanel::kReset, 400.0f), g.Run(0.4);
+    g.trigger[1] = 1.0f;
+    const int reset = frames(false);
+    g.trigger[1] = 0.0f, g.Run(0.2);
+    CHECK(reset <= 2 && !vrkeep::Read(vrmenu::g_places.beside).choices.Any(), "RETURN TO DEFAULT: the thumbsticks alone (%d frames)", reset);
+    g.Close();
+}
+
 void Words(Game& g) {
     g.view = View::kEyes, g.menu = true;
     g.Run(0.4);
@@ -332,14 +383,15 @@ void Words(Game& g) {
     vrmenu::Change({vrpanel::Do::kSet, vrpanel::kVibration, 0.0f});
     vrmenu::Change({vrpanel::Do::kSet, vrpanel::kVignette, 2.0f});
     vrmenu::Change({vrpanel::Do::kSet, vrpanel::kHud, 1.0f});
+    vrmenu::Change({vrpanel::Do::kSet, vrpanel::kTank, 1.0f});
     g.Close();
     const auto chosen = [] {
         return vrmenu::SnapDegrees() == 45.0f && vrmenu::TurnDegrees(266.0f) == 120.0f && std::fabs(vrmenu::Raised() - 0.10f) < 1e-4f && vrmenu::GameHud() == 1 && g_vibrates == 0.0f &&
-               vrmenu::Reads();
+               tankcontrols::Motion() && vrmenu::Reads();
     };
     const auto none = [] {
         return vrmenu::SnapDegrees() == 0.0f && vrmenu::TurnDegrees(266.0f) == 266.0f && vrmenu::Raised() == 0.0f && vrmenu::GameHud() == -1 &&
-               g_vibrates == config::Get().vibration && !vrmenu::Reads();
+               g_vibrates == config::Get().vibration && !tankcontrols::Motion() && !vrmenu::Reads();
     };
     CHECK(chosen(), "the choices count");
     for (const char* word : {"menulaser 0\n", "vrpanel 0\n"}) {
@@ -360,7 +412,7 @@ void Words(Game& g) {
     CHECK(g_vibrates == 0.0f, "a new session: the vibration as chosen (%.1f)", g_vibrates);
     vrmenu::Change({vrpanel::Do::kReset, vrpanel::kReset, 0.0f});
     g.Run(0.1);
-    CHECK(none(), "ALL AS IT WAS");
+    CHECK(none(), "RETURN TO DEFAULT");
 }
 
 void LeftHander(Game& g) {
@@ -417,6 +469,7 @@ int wmain() {
     GetTempPathW(MAX_PATH, temp);
     const std::wstring base = std::wstring(temp) + L"vrmenuruntest" + std::to_wstring(GetCurrentProcessId()) + L"\\";
     CreateDirectoryW(base.c_str(), nullptr);
+    CreateDirectoryW((base + L"local").c_str(), nullptr);  // (%LOCALAPPDATA%'s part: the copy goes under it)
     std::call_once(vrmenu::g_keptRead, [&] { vrmenu::g_places = vrkeep::PlacesFor(base, base + L"local"); });
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_card, nullptr, &g_ctx))) {
         std::printf("no software device\n");
@@ -430,11 +483,13 @@ int wmain() {
     Recentered(g);
     SessionGone(g);
     MaskFirst(g);
+    TankControls(g);
     Words(g);
     LeftHander(g);
     Cost(g);
-    DeleteFileW(vrmenu::g_places.beside.c_str());
-    RemoveDirectoryW(base.c_str());
+    DeleteFileW(vrmenu::g_places.beside.c_str()), DeleteFileW(vrmenu::g_places.copy.c_str());
+    for (const wchar_t* folder : {L"local\\BF3 VR", L"local", L""})
+        RemoveDirectoryW((base + folder).c_str());
     // (A picture of the panel may still be being painted, on a thread of its own: the end of this program would take the painter's tables from under it. In the
     // game there is no such end: Windows stops the other threads before the DLL's own things go.)
     while (vrmenu::g_painting && !vrmenu::g_painting->done.load(std::memory_order_acquire))

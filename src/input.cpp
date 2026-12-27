@@ -19,6 +19,7 @@
 #include "aim.h"
 #include "ammo.h"
 #include "buzzrun.h"
+#include "cabinrun.h"
 #include "camera.h"
 #include "cardplay_run.h"
 #include "charges.h"
@@ -91,6 +92,7 @@
 #include "stabprompt.h"
 #include "sprintlatch.h"
 #include "stance.h"
+#include "stickzone.h"
 #include "takeoffrun.h"
 #include "tankrun.h"
 #include "tracking.h"
@@ -2698,7 +2700,7 @@ unsigned QteStep() {
     if (ladder::HandsLive())
         in.cutscene = in.turn = in.turnArmed = false;  // (as QteScripted)
     in.read[0] = g_squeezeRead[0], in.read[1] = g_squeezeRead[1];
-    in.squeeze[0] = g_leftSqueeze, in.squeeze[1] = g_rightSqueeze;
+    in.squeeze[0] = cabinrun::Grip(0, g_leftSqueeze), in.squeeze[1] = cabinrun::Grip(1, g_rightSqueeze);  // (a grip on the tank's monitor or a stick of it presses no prompt)
     bool tracked[2] = {g_handTracked[0], g_handTracked[1]};  // (weapon.txt "qtegrips 1"'s owner: a hand lost a second set free)
     if (QteTesting(in.nowMs)) {  // (the test's squeeze as the left grip's)
         in.read[0] = true;
@@ -4281,6 +4283,8 @@ Walk WalkStick(XrSession session) {
         move = {0.0f, 0.0f};
     if (mountseat::Quiet(mountgun::kWalk))
         move = {0.0f, 0.0f};  // (in a gun's seat the left stick and W/A/S/D are the seat's throttle and yaw: nothing, and nothing walked under the head)
+    const stickzone::Push push = stickzone::Walk(move.x, move.y);  // (nearly straight ahead or back: exactly that)
+    move = {push.x, push.y};
     Walk w;
     pronelimit::g_stickX.store(move.x, std::memory_order_relaxed), pronelimit::g_stickY.store(move.y, std::memory_order_relaxed);  // (the walk measured: Walked)
     w.mo = inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow);
@@ -4304,17 +4308,44 @@ Walk WalkStick(XrSession session) {
     return w;
 }
 
+// The right stick as the tank has it: a trackpad that turns only while it's clicked.
+XrVector2f TurretStick(XrSession session) {
+    const XrVector2f right = Stick(session, g_turn);
+    if (!g_turnOnPad)
+        return right;
+    const xrprofiles::Pad pad = xrprofiles::PadTurn(right.x, right.y, g_rightClickNow, kJumpStickMost);
+    return {pad.x, pad.y};
+}
+
 // Thunder Run's tank: the left stick its gas, brake and steering, the right one its turret (tankrun::Sticks); into want (W, S, A, D) with keys.
 void TankSticks(XrSession session, bool keys, bool* want) {
-    const XrVector2f left = Stick(session, g_move);
-    XrVector2f right = Stick(session, g_turn);
-    if (g_turnOnPad) {
-        const xrprofiles::Pad pad = xrprofiles::PadTurn(right.x, right.y, g_rightClickNow, kJumpStickMost);
-        right = {pad.x, pad.y};
-    }
+    XrVector2f left = Stick(session, g_move), right = TurretStick(session);
     if (crewrun::DroneSticks(right.x, right.y))  // (Thunder Run's drone: the right stick its camera's, the left one nothing, its walk quiet)
         return;
+    if (cabinrun::Feeds())  // (he sits back in the tank: by the lean of the two sticks he holds there, cabinrules.h)
+        cabinrun::Sticks(left.x, left.y, right.x, right.y);
     tankrun::Sticks(left.x, left.y, right.x, right.y, keys, want);
+}
+
+// Both controllers for the tank's inside (cabinrun.h), as this Sync has just read them. What is pressed on one counts without its place too: beside the cheeks no headset's own
+// cameras see them.
+void CabinPads(XrSession session) {
+    if (!cabinrun::Reads())
+        return;
+    const XrVector2f stick[2] = {Stick(session, g_move), TurretStick(session)};
+    const float squeeze[2] = {g_leftSqueeze, g_rightSqueeze}, trigger[2] = {g_leftTrigger, g_rightTriggerNow};
+    const bool thumb[2] = {g_leftThumb, g_rightThumb};
+    cabinrun::Pad pads[2];
+    for (int i = 0; i < 2; ++i) {
+        const XrPosef& p = g_handPoses[i];
+        pads[i].tracked = g_handTracked[i];
+        if (g_handTracked[i])
+            pads[i].grip = {{p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w}, {p.position.x, p.position.y, p.position.z}};
+        pads[i].squeeze = squeeze[i], pads[i].trigger = trigger[i];
+        pads[i].x = stick[i].x, pads[i].y = stick[i].y;
+        pads[i].thumb = thumb[i];
+    }
+    cabinrun::Hands(pads);
 }
 
 // The stick walking with another window in front, said as it begins and ends.
@@ -5860,6 +5891,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         NoteReachSqueeze(1, seconds);
         NoteReachPath(0, seconds);
         NoteReachPath(1, seconds);
+        CabinPads(session);  // (the tank's inside: what the tank gets of all this, below, and which grips are its own)
     }
 
     if (!GameHasFocus()) {
@@ -5912,14 +5944,16 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         tankrun::Controls in;
         if (tank) {
             in.rightTrigger = g_rightTriggerNow, in.leftTrigger = g_leftTrigger;
+            if (cabinrun::Feeds())  // (nothing from a hand that holds the monitor or the toy)
+                cabinrun::Triggers(in.rightTrigger, in.leftTrigger);
             in.a = JetButtonNow(session, g_jump), in.x = JetButtonNow(session, g_reload), in.leftClick = JetButtonNow(session, g_sprint);
             in.rightClick = g_tankClick;
         }
         tankrun::Press(in, &TankKey);
         if (crewrun::Listens()) {  // (the drone's use key; what's held as a seat is left rests on foot till it's let go)
             const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
-            crewrun::Controls(static_cast<double>(GetTickCount64()) / 1000.0, g_rightTriggerNow, g_leftTrigger, g_leftSqueeze, g_rightSqueeze, left.x, left.y,
-                              right.x, right.y);
+            crewrun::Controls(static_cast<double>(GetTickCount64()) / 1000.0, g_rightTriggerNow, g_leftTrigger, cabinrun::Grip(0, g_leftSqueeze),
+                              cabinrun::Grip(1, g_rightSqueeze), left.x, left.y, right.x, right.y);
         }
     }
 
@@ -6236,7 +6270,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         tutorialrun::NoteSticks(Stick(session, g_move), rightStick);
     if (cardplay::Listens())
         NoteCardPads(session, Stick(session, g_move), rightStick);
-    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : rightStick.x;  // turned in UpdateTurn (never in the jet's seats: below)
+    // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
+    // under way given up, nothing pressed. In a vehicle's seat the player controls the same (mountseat::InVehicle, by seatfix: the Humvee's seat by default; the stance
+    // isn't read there, and X is a vehicle's countermeasures: the jet's, a tank's).
+    const bool stanceQuiet = mountseat::Quiet(mountgun::kStance) || mountseat::InVehicle();
+    // Turned in UpdateTurn (never in the jet's seats: below). Where the stick's down and up are the stance's, a push at them turns nothing (stickzone.h).
+    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : stanceQuiet ? rightStick.x : stickzone::Turn(rightStick.x, rightStick.y);
     jetlook::g_stick.store(rightStick.x, std::memory_order_relaxed);  // (the back seat's two looks before the takeoff by the stick too)
     if (tank)
         g_stickTurn = 0.0f;  // (the turret's: TankSticks)
@@ -6250,10 +6289,6 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             jetseat::LookStick(rightStick.x, rightStick.y, lookX, lookY);
         pad::SetLook(lookX, lookY);
     }
-    // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
-    // under way given up, nothing pressed. In a vehicle's seat the player controls the same (mountseat::InVehicle, by seatfix: the Humvee's seat by default; the stance
-    // isn't read there, and X is a vehicle's countermeasures: the jet's, a tank's).
-    const bool stanceQuiet = mountseat::Quiet(mountgun::kStance) || mountseat::InVehicle();
     UpdateStance(stanceQuiet ? XrVector2f{0.0f, 0.0f} : rightStick, g_qteCutscene.load(std::memory_order_relaxed) || stanceQuiet,
                  g_qteTurn.load(std::memory_order_relaxed));
 }

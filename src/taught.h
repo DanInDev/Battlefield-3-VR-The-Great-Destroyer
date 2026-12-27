@@ -29,6 +29,7 @@ enum class Sign : uint8_t {
     // the pictures of the player's own controller (cardplay.h): the tank's six controls, a mounted gun's two
     kCardTankDrive, kCardTankTurret, kCardTankFire, kCardTankZoom, kCardTankThermal, kCardTankGun, kCardGunHold, kCardGunFire, kCardTankBoost,
     kBolt,
+    kCardTankSitBack, kCardTankSitIn,  // ... and the tank's cabin: out of the full view and in again
     kCount
 };
 constexpr int kSigns = static_cast<int>(Sign::kCount);

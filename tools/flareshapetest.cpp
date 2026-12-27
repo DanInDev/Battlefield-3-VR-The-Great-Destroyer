@@ -9,6 +9,8 @@
 //   f  "lampglare": a lamp's big glow, never a small one, a ghost, or the sun's
 //   g  "whiteglare": 10 degrees beside the sun never more than the word, by the glow's size alone, for every sun of the campaign (their numbers from the game's files); a billboard that looks like
 //      one, a sun without such a glow; the draw's share in a scope's picture, the flat view and where nothing is hooked
+//   j  pictures each made for its own lens: every part of a light's flare in one direction for both eyes, its size and light by its distance from straight ahead; without it the ghosts apart;
+//      a centred picture, the scope's, the word off, the places not hooked: nothing to count from but the middle
 //   h  the scope's own picture, a lamp not drawn or of the other kind: as they are; a table not as read: said once, the game's own way from then on
 //   i  the words with a file and without one, in small and glued on; the sources: the word, the hook, the draw, the DLL's list
 // Usage: flareshapetest (i from the project's folder). The exit code is the number of failed checks.
@@ -29,6 +31,10 @@ ULONGLONG g_ticks = 5000;
 namespace scopeview {
 std::atomic<bool> g_drawing{false};
 }
+namespace lensfitrun {
+bool g_whole = true;
+bool WholeAhead() { return g_whole; }
+}  // namespace lensfitrun
 std::vector<std::string> g_log;
 void Log(const char* format, ...) {
     char line[1024];
@@ -142,7 +148,9 @@ float GameCurve(const uint8_t* c, double t) {
     const double v = t * t * t * Float(c) + t * t * Float(c + 4) + t * Float(c + 8) + Float(c + 12);
     return static_cast<float>(v < 0 ? 0 : v > 1 ? 1 : v);
 }
-std::vector<Square> Make(Lights& lights, const GameView& view, uint32_t kind = 0) {
+// from: straight ahead, where the two places inside it count from there (ownglowrun.cpp); null: the picture's middle, as the game has it.
+std::vector<Square> Make(Lights& lights, const GameView& view, uint32_t kind = 0, const float* from = nullptr) {
+    const float cx = from ? from[0] : 0.0f, cy = from ? from[1] : 0.0f;
     std::vector<Square> out;
     const float shape = Float(view.bytes + kShapeAt);
     for (uint8_t* b : lights.buckets)
@@ -154,13 +162,13 @@ std::vector<Square> Make(Lights& lights, const GameView& view, uint32_t kind = 0
                 p[i] = Float(l + kPlaceAt + 4 * i), away[i] = Float(view.bytes + kEyeAt + 4 * i) - p[i];
             for (int i = 0; i < 4; ++i)
                 clip[i] = p[0] * Float(view.bytes + kClipAt + 4 * i) + p[1] * Float(view.bytes + kClipAt + 16 + 4 * i) + p[2] * Float(view.bytes + kClipAt + 32 + 4 * i) + Float(view.bytes + kClipAt + 48 + 4 * i);
-            const float x = clip[0] / clip[3], y = clip[1] / clip[3], r = std::sqrt(x * x + y * y), far0 = std::sqrt(away[0] * away[0] + away[1] * away[1] + away[2] * away[2]);
+            const float x = clip[0] / clip[3] - cx, y = clip[1] / clip[3] - cy, r = std::sqrt(x * x + y * y), far0 = std::sqrt(away[0] * away[0] + away[1] * away[1] + away[2] * away[2]);
             const float face = std::acos((away[0] * Float(l + kFaceAt) + away[1] * Float(l + kFaceAt + 4) + away[2] * Float(l + kFaceAt + 8)) / far0) / 3.1415927f, hidden = 1.0f - Float(l + 0x74);
             for (uint8_t* e = *reinterpret_cast<uint8_t**>(l + kPartsAt); e != *reinterpret_cast<uint8_t**>(l + kPartsEndAt); e += kPartSize) {
                 const float size = GameCurve(e + kSizeByPlace, r) * GameCurve(e + kSizeByHidden, hidden) * GameCurve(e + kSizeByFace, face) * GameCurve(e + kSizeByFar, far0 / Float(e + kSizeFarAt));
                 const float light = GameCurve(e + kLightByPlace, r) * GameCurve(e + kLightByHidden, hidden) * GameCurve(e + kLightByFace, face) * GameCurve(e + kLightByFar, far0 / Float(e + kLightFarAt));
-                const float along = 1.0f - Float(e + kAlongAt);
-                out.push_back({x * along, y * along, static_cast<float>(1.7778 / shape * Float(e + kSizeAt) * size), static_cast<float>(1.7778 * Float(e + kSizeAt + 4) * size), light});
+                const float along = 2.0f * Float(e + kAlongAt);
+                out.push_back({x + cx - along * x, y + cy - along * y, static_cast<float>(1.7778 / shape * Float(e + kSizeAt) * size), static_cast<float>(1.7778 * Float(e + kSizeAt + 4) * size), light});
             }
         }
     return out;
@@ -168,7 +176,7 @@ std::vector<Square> Make(Lights& lights, const GameView& view, uint32_t kind = 0
 void Set(int shape, float white, float lamp) { g_shape.store(shape), g_white.store(white), g_lamp.store(lamp); }
 std::vector<Square> Hooked(Lights& lights, GameView& view, uint32_t kind = 0) {
     const Round round(lights.drawer, view.bytes, kind);
-    return Make(lights, view, kind);
+    return Make(lights, view, kind, round.Ahead());
 }
 std::vector<uint8_t> Bytes(const Lights& l) {
     std::vector<uint8_t> all;
@@ -497,8 +505,70 @@ void WordsRead() {
 
 }  // namespace
 
+// ---- j ----
+void OneDirection() {
+    std::mt19937 random(11);
+    std::uniform_real_distribution<float> u(-1, 1);
+    Set(1, kWhite, kLamp);
+    float worst[2] = {}, size = 0, light = 0;
+    int squares = 0;
+    const V3 eye{0, 2, 0};
+    for (int can = 0; can < 2; ++can) {
+        SetAhead(can != 0);
+        for (int i = 0; i < 300; ++i) {
+            const V3 ahead = Unit({u(random), u(random) * 0.5f, 1.2f + u(random)});
+            const float roll = u(random), scale = 0.658f, out = 0.33f * std::fabs(u(random)), up = 0.2f * u(random);
+            // (The left eye's straight ahead right of its picture's middle, the right eye's left of it, both as far up: the same light, far away.)
+            GameView eyes[2] = {Look(eye, ahead, roll, 2.0f, scale, scale, out, up), Look(eye, ahead, roll, 2.0f, scale, scale, -out, up)};
+            const V3 to = Unit({eyes[0].ahead.x + eyes[0].right.x * u(random) * 0.9f + eyes[0].up.x * u(random) * 0.9f, eyes[0].ahead.y + eyes[0].right.y * u(random) * 0.9f + eyes[0].up.y * u(random) * 0.9f,
+                                eyes[0].ahead.z + eyes[0].right.z * u(random) * 0.9f + eyes[0].up.z * u(random) * 0.9f});
+            Lights lights;
+            lights.Add({eye.x + to.x * 9000, eye.y + to.y * 9000, eye.z + to.z * 9000}, 500, SunParts(), 0, 0.7f);
+            const std::vector<Square> l = Hooked(lights, eyes[0]), r = Hooked(lights, eyes[1]);
+            for (size_t k = 0; k < l.size(); ++k) {
+                ++squares;
+                // Each part's direction, a tangent across and up from straight ahead.
+                const float lx = (l[k].x - out) / scale, rx = (r[k].x + out) / scale, ly = (l[k].y - up) / scale, ry = (r[k].y - up) / scale;
+                worst[can] = std::max({worst[can], std::fabs(lx - rx), std::fabs(ly - ry)});
+                if (can)
+                    size = std::max({size, std::fabs(l[k].wide - r[k].wide), std::fabs(l[k].high - r[k].high)}), light = std::max(light, std::fabs(l[k].light - r[k].light));
+            }
+        }
+    }
+    Report("j1", "a far light's glow, halo and ghosts in one direction for both eyes, as big and as bright in each", worst[1] < 0.0005f && size < 0.0005f && light < 0.0005f && squares > 2000,
+           "%d squares; %.5f of a tangent apart at the most (%.3f by the pictures' middles), sizes %.5f, light %.5f", squares, worst[1], worst[0], size, light);
+    // A light straight ahead: every part on it, in both eyes.
+    GameView left = Look(eye, {0, 0, 1}, 0, 2.0f, 0.658f, 0.658f, 0.165f, 0.193f);
+    Lights lights;
+    lights.Add({0, 2, 9000}, 500, SunParts(), 0, 0.7f);
+    const std::vector<Square> on = Hooked(lights, left);
+    float off = 0;
+    for (const Square& q : on)
+        off = std::max({off, std::fabs(q.x - 0.165f), std::fabs(q.y - 0.193f)});
+    // Nothing to count from but the middle: a centred picture, the scope's, the word off, no hooks.
+    GameView centred = Eye(eye, {0, 0, 1});
+    const auto from = [&](GameView& v) {
+        const Round round(lights.drawer, v.bytes, 0);
+        return round.Ahead() != nullptr;
+    };
+    const bool moved = from(left), middle = from(centred);
+    scopeview::g_drawing.store(true);
+    const bool scope = from(left);
+    scopeview::g_drawing.store(false), lensfitrun::g_whole = false;
+    const bool word = from(left);
+    lensfitrun::g_whole = true, SetAhead(false);
+    const bool hooks = from(left);
+    // Every word of its own off: the ghosts through straight ahead all the same.
+    SetAhead(true), Set(0, 1, 1);
+    const bool alone = from(left);
+    SetAhead(false), Set(1, 1, 1);
+    Report("j2", "a light straight ahead: every part on it; no other place than the middle for a centred picture, the scope's, with the word off or without the hooks; with it, whatever the flares' other words say",
+           off < 0.0005f && moved && alone && !middle && !scope && !word && !hooks, "%.5f off; %d %d, %d %d %d %d", off, moved, alone, middle, scope, word, hooks);
+}
+
 int main() {
     AsFlat();
+    OneDirection();
     PutBack();
     ByPlace();
     Lamps();

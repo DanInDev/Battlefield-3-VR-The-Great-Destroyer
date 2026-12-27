@@ -11,7 +11,7 @@ act is on this controller, and what it is called, follows from the controller in
 | `src/cardkeys.h` | the controller by its interaction profile; which part, which hand, how it is worked and its name for each act |
 | `src/cardshapes.h` | the controllers' outlines in millimetres |
 | `src/cardart.h` | the painting (five layers, painted once) and the animation (where each layer stands at a moment) |
-| `src/cardtext.h` | the words, on one line where they fit, else two |
+| `src/cardtext.h` | the words, on one line where they fit, else two; what he does in two lines of its own (three in all) where one would be too small: the tank's inside's two |
 | `src/cardplace.h` | where it stands |
 | `src/cardfade.h` | in 0.25 s, out 0.4 s, one over another |
 | `src/carddraw.cpp` | the painting's thread, the layers on the graphics card, one draw an eye |
@@ -36,6 +36,10 @@ before a line of the game's own is left out for a card. A left-handed player's c
 Cosmos and Focus 3, the simple profile and anything unknown get a plain controller with the one control alone in its middle: it says nothing wrong of where the others
 are. The names are the Quest's there.
 
+The two cards of the tank's inside (acts 26 and 27, `docs/research/tank-cabin.md`) have both controllers in one picture: he is seen from above, the screen between his
+two controllers, and that whole pair goes from his face or to it, both grips lit. How large a controller is there is its family's own (`cardart.h` Body::carry), so that
+none leaves the ring at the far end; the lit grips are never smaller than 11 by 27 units, wherever the real one lies hidden.
+
 The outlines are measured from the controllers' own models, looked at 28 degrees from straight above (the face square to the eye) and from the hand's inner side. The
 Windows Mixed Reality one is drawn after its maker's picture. Bands round the hand are drawn behind the controller, and the Index's is left out of the face's close-up:
 cut off by the ring it reads as a pair of arms.
@@ -49,6 +53,9 @@ cut off by the ring it reads as a pair of arms.
   picture's camera with the head's own turn taken back out (`cardplace::SeatOf`): the game's camera itself can't be used, in VR it is the gun's aim. If he looks more
   than 27 degrees away from where it would come up for 1.2 s, it comes round before him. If he looks down onto it (its middle within 9 degrees of the look for 0.3 s; 13 with the
   card over the look, as its words hang under it), it makes way to 15.5 degrees under the look, and comes back up once he looks up again.
+
+- Sitting back in the tank (`cabinrun::Out()`) it stands 0.44 m away, before the upper screen and not behind it, in the same place and as large to the eye. One that is
+  up as he goes out glides there.
 
 It is drawn at the Present over the game's picture, with no hand kept over it.
 
@@ -64,7 +71,8 @@ a card away for more than half a second is said once in the log ("held back: ...
 ## weapon.txt
 
 - `cards 0/1`: on without a line.
-- `cardtest N [F]`: card N of `cardshow.h`'s list for as long as the line stands (1 left stick ... 23 turn the head, 24 right stick down, 25 right stick held down); 100 all of them in turn, five seconds each. F as
+- `cardtest N [F]`: card N of `cardshow.h`'s list for as long as the line stands (1 left stick ... 23 turn the head, 24 right stick down, 25 right stick held down, 26 both grips pushed away
+  from the face, 27 both pulled to it); 100 all of them in turn, five seconds each. F as
   on another controller: 0 Steam Frame, 1 Quest, 2 Index, 3 Pico, 4 Vive wands, 5 Windows Mixed Reality, 6 the plain one.
 
 ## What one costs

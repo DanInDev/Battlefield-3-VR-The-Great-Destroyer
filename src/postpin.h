@@ -7,6 +7,9 @@
 // constants bound in its place for that one draw: the same darkening at the same angle, exactly. At the base the factor is 1 and nothing is done.
 // bf3vr.ini [stereo] pin_effects (on by default only when the picture is wider than 100 degrees); weapon.txt "postpin 0/1" overrides it while the line is there.
 //
+// In a picture made for its eye's own lens (lensfitrun.h) straight ahead isn't the picture's middle, and the picture goes on to where that darkening ends in black: both have
+// their middle moved there (rimshift.h), and the vignette reaches as far out as the picture does, as dark at its farthest corner as the game has it and no darker.
+//
 // The copy is the buffer's whole contents as the graphics card will read them at that draw, followed through every way the game can write a constant buffer:
 // Map (skin.cpp's hook calls NoteMap and NoteUpload), UpdateSubresource, CopyResource, CopySubresourceRegion and CopyStructureCount (hooked here), on the immediate context and on
 // deferred contexts, and carried from a deferred context to the immediate one by FinishCommandList and ExecuteCommandList (hooked here). A draw whose buffer's
@@ -28,8 +31,8 @@ namespace detail {
 extern std::atomic<bool> g_on;  // wanted, and one of the shaders made
 }
 
-// From the pixel shader creation hook (shaders.cpp): each new shader with its bytecode's checksum.
-void NoteShader(ID3D11PixelShader* ps, uint64_t checksum);
+// From the pixel shader creation hook (shaders.cpp): each new shader with its bytecode and that's checksum.
+void NoteShader(ID3D11PixelShader* ps, uint64_t checksum, const void* code, size_t size);
 // From Map (skin.cpp), every successful one, before anything else looks at it: a buffer being refilled on that context, so its copy there is no longer what the
 // card will read until NoteUpload says what was written. A refill the mod doesn't follow (the scope's own drawing, a fifth map at once) so leaves no copy.
 void NoteMap(ID3D11DeviceContext* ctx, ID3D11Resource* resource);
@@ -93,6 +96,7 @@ private:
     void End();
     ID3D11DeviceContext* m_ctx = nullptr;
     ID3D11Buffer* m_game = nullptr;
+    ID3D11PixelShader* m_shader = nullptr;  // the game's own, where the draw goes out with its middle moved (rimshift.h)
 };
 
 }  // namespace postpin

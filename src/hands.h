@@ -129,6 +129,9 @@ bool TwoHands();
 // A hand has the rifle (by its pistol grip or its handguard alone); false while it lies on the ground, flies into a hand or is put away at its
 // place (GunStowed). True whenever free hands are dormant.
 bool HoldsGun();
+// How the left glove sits on its controller, as it is drawn: its bind space into the left grip pose's axes, rows of 3x4 (the right glove's is the mirror
+// image). The built-in one, or build\grip.txt's. For the hands in the tank's inside (cabinrun.cpp).
+void LeftLineUp(float (&out)[12]);
 // The hand on the gun's pistol grip: 0 the left, 1 the right, -1 nobody (lying, gliding into a hand, held by its handguard alone).
 // Unlike FireHand, a hand that has just taken it is on it at once. 1 whenever free hands are dormant.
 int GripHand();

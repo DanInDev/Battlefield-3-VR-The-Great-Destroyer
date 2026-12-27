@@ -24,6 +24,8 @@
 #include "menustate.h"
 #include "quaddraw.h"
 #include "vignette.h"
+#include "resolution.h"
+#include "tankcontrols.h"
 #include "vrkeep.h"
 #include "vrpaint.h"
 #include "vrpanel.h"
@@ -73,9 +75,15 @@ vrpanel::Values Files() {
     v.turnSpeed = config::Get().turnDegrees;
     v.vibration = std::clamp(config::Get().vibration, 0.0f, 1.0f);
     v.camera = fullcamshare::g_file.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
+    v.resolution = static_cast<float>(resolution::StepOf(config::Get().windowSizeFile));
     return v;
 }
 vrpanel::Values Now() { return vrpanel::Now(g_kept.choices, Files()); }
+// RESOLUTION: each eye's picture as the game's next start makes it (this one's is config's windowSize).
+int NextSize() {
+    const int step = static_cast<int>(std::lround(Now().resolution));
+    return step >= 0 && step < resolution::kSteps ? resolution::kSize[step] : config::Get().windowSizeFile;
+}
 
 // The choices to where they are used.
 void Use() {
@@ -86,6 +94,7 @@ void Use() {
     g_gameHud = g_kept.choices.set[vrpanel::kHud] ? (v.hud > 0.5f ? 1 : 0) : -1;
     hudplace::g_picked.store(g_gameHud.load(std::memory_order_relaxed), std::memory_order_relaxed);  // (the corner panels, the names, the arcs; skin.cpp the hit marker)
     fullcamshare::g_picked.store(g_kept.choices.set[vrpanel::kCamera] ? (v.camera > 0.5f ? 0 : 1) : -1, std::memory_order_relaxed);  // (the jet's targeting pod, the drone)
+    tankcontrols::g_motion.store(v.tank > 0.5f, std::memory_order_relaxed);  // (the tank's inside: cabinrun.cpp asks once a frame)
     if (g_kept.choices.set[vrpanel::kVibration] || g_vibrationSet) {
         g_vibrationSet = g_kept.choices.set[vrpanel::kVibration];
         if (v.vibration != g_vibrationTold)
@@ -121,9 +130,7 @@ void ReadKept() {
     std::wstring folder = path;
     const size_t slash = folder.find_last_of(L"\\/");
     folder.resize(slash == std::wstring::npos ? 0 : slash + 1);
-    wchar_t local[MAX_PATH] = L"";
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    g_places = vrkeep::PlacesFor(folder, n && n < MAX_PATH ? local : L"");
+    g_places = vrkeep::PlacesFor(folder, vrkeep::Local());
     vrkeep::From from;
     g_kept = vrkeep::Start(g_places, from);
     std::string said;
@@ -138,7 +145,7 @@ void ReadKept() {
 
 // ---- The panel and the laser ----
 vrpanel::State g_panel;
-int g_pressed = -1;  // RECENTER or ALL AS IT WAS just done
+int g_pressed = -1;  // RECENTER or RETURN TO DEFAULT just done
 double g_pressedAt = 0.0;
 bool g_repaint = true;
 double g_recenterAt = 0.0;  // RECENTER picked: done then (0: none)
@@ -187,10 +194,12 @@ void Change(const vrpanel::Change& c) {
     const char* const where = FilesSaid(vrkeep::Save(g_places, g_kept));
     if (c.what == vrpanel::Do::kReset) {
         g_pressed = c.row, g_pressedAt = Ms();
-        Log("VR settings: ALL AS IT WAS: nothing chosen any more, all as bf3vr.ini and weapon.txt have it (%s)", where);
+        Log("VR settings: RETURN TO DEFAULT: nothing chosen any more, all as bf3vr.ini and weapon.txt have it (%s)", where);
     } else {
         Log("VR settings: %s %s (was %s; %s)", vrpanel::Name(c.row), vrpanel::Word(c.row, c.value).c_str(), vrpanel::Word(c.row, vrpanel::Of(was, c.row)).c_str(), where);
     }
+    if (was.resolution != Now().resolution)
+        Log("VR settings: RESOLUTION: each eye's picture %d pixels from the game's next start (%d in this one)", NextSize(), config::Get().windowSize);
 }
 void SliderLet() {
     const int row = g_panel.sliding;
@@ -450,6 +459,7 @@ bool Paint(ID3D11Device* device) {
     }
     if (!g_painting && !g_panelShown.broken && (g_repaint || !g_panelShown.texture)) {
         g_repaint = false;
+        g_panel.restart = NextSize() != config::Get().windowSize;
         try {
             g_painting = new Painting{Now(), g_kept.choices.Any(), g_panel, g_pressed};
             std::thread([p = g_painting] {

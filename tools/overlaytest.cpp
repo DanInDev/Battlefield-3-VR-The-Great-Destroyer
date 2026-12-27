@@ -63,6 +63,12 @@
 //   o35 the jet's target boxes (src/jethud.h LayerFor): the orange gone from where the game drew it and laid again in each eye where the game's camera saw
 //       it, by its angles there, over the picture under it, a see-through one too; what isn't orange left; the word off, or no layer: as o25
 //   o36-o39 weapon.txt "hudplace 1", the HUD's pieces placed one by one (src/hudplacerun.cpp): tools/overlayplace.h says them
+//   o48 each eye's picture made for its own lens, straight ahead in neither's middle: what lies over the whole picture about straight ahead in both eyes and over every corner, drawn by
+//       both views, by the first alone (fxhold), or with the HUD (the blood); the drops' pattern told how much bigger; the word off, the same as the game lays it
+//   o49 the game's picture given another size in the middle of a frame, on a real swap chain: with the HUD begun or an effect held for the right eye it fails unless they're let go first
+//       (BeforeResize), and the frames after go on; a picture still on the pipeline is taken off it and the change asked for again (resizesafe.h); held by another program's overlay that
+//       lets go only once it has seen a Present again: one that only tests is made, and then it's done; the swap chain with a table of its own (owntable.h): ours called for it alone, another
+//       one made later has the real Present, and it's shown, resized, asked and ended as before
 //   o10 the time
 // Usage: overlaytest            (the exit code is the number of failed checks)
 //        overlaytest --frames   also the hash of each of o15-o34's pictures with the word off, to hold two builds of src/overlay.cpp against each other
@@ -90,7 +96,10 @@
 #include "../src/gputime.h"
 #include "../src/hudmarks.h"
 #include "../src/hudplacerun.h"
+#include "../src/lensround.h"
 #include "../src/nametags.h"
+#include "../src/owntable.h"
+#include "../src/resizesafe.h"
 #include "../src/jethuddraw.h"
 #include "../src/menustate.h"
 #include "../src/overlay.h"
@@ -118,15 +127,21 @@ bool RightEyeAtLeft() { return test::g_rightAtLeft; }
 float EyeOffset(int eye) { return eye == 0 || eye == 1 ? test::g_offsets[eye] : 0.0f; }
 float RenderedFov() { return test::g_fov; }
 // Each eye's window as off-centre pictures move it (views.cpp): none here, the pictures centred (the HUD's middle then left where it was).
-bool OffCentre(int, float& right, float& up) {
-    right = up = 0.0f;
-    return false;
+// (... but for o48: outward and down, a share of the picture.)
+float g_movedOut = 0.0f, g_movedDown = 0.0f;
+bool OffCentre(int eye, float& right, float& up) {
+    right = eye ? g_movedOut : -g_movedOut, up = -g_movedDown;
+    return g_movedOut != 0.0f || g_movedDown != 0.0f;
 }
 bool LastCameras(BuiltCameras& out) {
     out = test::g_cameras;
     return test::g_haveCameras;
 }
 }  // namespace views
+namespace lensfitrun {
+bool g_whole = true;
+bool WholeAhead() { return g_whole; }
+}  // namespace lensfitrun
 namespace jethud {  // (the jet's back seat's: o35's alone)
 bool g_haveLayer = false;
 Layer g_testLayer;
@@ -333,6 +348,8 @@ bool Setup(Gpu& g) {
 
 enum class Vp { Window, Eye };
 
+// How much bigger the drops' pattern was told what's drawn is laid (lensround.h Bigger), at each draw that went to the card.
+std::vector<float> g_bigger;
 // Every scissor rectangle a draw went out with while its rasterizer state had the scissor test on (the HUD's placed draws), while asked.
 bool g_probe = false;
 std::vector<D3D11_RECT> g_scissorsSeen;
@@ -362,6 +379,7 @@ bool Quad(Gpu& g, ID3D11PixelShader* ps, Vp vp, float x0, float x1, float y0, fl
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx->OMSetRenderTargets(1, &g.rtv, nullptr);
     const auto draw = [&] {
+        g_bigger.push_back(lensround::detail::t_bigger);
         if (g_probe) {
             ID3D11RasterizerState* rs = nullptr;
             ctx->RSGetState(&rs);
@@ -1773,6 +1791,287 @@ void HudEyeRows(Gpu& g, const Shaders& s, HudGpu& h) {
 
 }  // namespace
 
+// ---- o48 ----
+// How many pixels of an eye's half aren't that colour.
+int NotThat(const Gpu& g, int eye, const Color& c) {
+    int n = 0;
+    for (int y = 0; y < static_cast<int>(kEye); ++y)
+        for (int x = 0; x < static_cast<int>(kEye); ++x)
+            n += !Is(g, eye * static_cast<int>(kEye) + x, y, c);
+    return n;
+}
+void CoverRows(Gpu& g, const Shaders& s) {
+    // Straight ahead 80 px inward of each picture's middle and 100 px up of it: so big that it still covers, 1 + 2 x 101 / 1000 = 1.202.
+    views::g_movedOut = 0.08f, views::g_movedDown = 0.1f;
+    const float k = 1.202f;
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    const auto edges = [&](const char* id, const char* what, const Color& c) {
+        // The tint's piece, 400..500 across and 450..550 down an eye's picture: about (580, 400) in the left eye, (420, 400) in the right, k times as big.
+        const int l0 = static_cast<int>(std::lround(580 - 100 * k)), l1 = 580, r0 = static_cast<int>(std::lround(420 - 100 * k)), r1 = 420, t = static_cast<int>(std::lround(400 - 50 * k)),
+                  b = static_cast<int>(std::lround(400 + 50 * k));
+        ReportAll(g, id, what,
+                  {{l0 + 3, 400, c, "left eye, its left edge"}, {l0 - 3, 400, kLeftPicture, "left of it"}, {l1 - 3, 400, c, "its right edge"}, {l1 + 3, 400, kLeftPicture, "right of it"},
+                   {540, t + 3, c, "its top"}, {540, t - 3, kLeftPicture, "above it"}, {540, b - 3, c, "its foot"}, {540, b + 3, kLeftPicture, "below it"},
+                   {1000 + r0 + 3, 400, c, "right eye, its left edge"}, {1000 + r0 - 3, 400, kRightPicture, "left of it"}, {1000 + r1 - 3, 400, c, "its right edge"},
+                   {1000 + r1 + 3, 400, kRightPicture, "right of it"}, {1360, t + 3, c, "its top"}, {1360, t - 3, kRightPicture, "above it"}, {1360, b - 3, c, "its foot"},
+                   {1360, b + 3, kRightPicture, "below it"}});
+    };
+    Frame tint;
+    tint.clear = tint.distance = tint.hud = tint.edges = false;
+    g_bigger.clear();
+    RunFrame(g, s, tint);
+    edges("o48a", "an effect both views draw over their pictures: about straight ahead in both eyes, not at the same place of each", kTint1);
+    {
+        const int told = static_cast<int>(std::count_if(g_bigger.begin(), g_bigger.end(), [&](float b) { return std::fabs(b - k) < 0.0005f; }));
+        Report("o48b", "the drops' pattern told how much bigger, for its two draws alone (one each eye), and nothing after", told == 2 && lensround::detail::t_bigger == 1.0f && g_bigger.size() == 4,
+               "%d of %zu draws told", told, g_bigger.size());
+    }
+    // Over the whole picture.
+    const auto whole = [&](bool first, bool second, bool window, const Color& c, int frames) {
+        for (int i = 0; i < frames; ++i) {
+            const float black[4] = {0, 0, 0, 1};
+            g.ctx->ClearRenderTargetView(g.rtv, black);
+            Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kLeftPicture, false, false, 6);
+            if (first)
+                Quad(g, s.tint, Vp::Eye, -1.0f, 1.0f, -1.0f, 1.0f, c, true, false, 24);
+            Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kRightPicture, false, false, 6);
+            if (second)
+                Quad(g, s.tint, window ? Vp::Window : Vp::Eye, -1.0f, window ? 0.0f : 1.0f, -1.0f, 1.0f, c, true, false, 24);
+            overlay::FinishFrame(nullptr);
+            overlay::NewFrame();
+        }
+        ReadBack(g);
+    };
+    whole(true, true, false, kTint1, 1);
+    const int both[2] = {NotThat(g, 0, kTint1), NotThat(g, 1, kTint1)};
+    whole(false, true, false, kTint1, 1);  // (drawn once both pictures are there, by no view: the HUD's time)
+    const int hud[2] = {NotThat(g, 0, kTint1), NotThat(g, 1, kTint1)};
+    overlay::SetHold(true);
+    whole(true, false, false, kTint0, 5);
+    const int held[2] = {NotThat(g, 0, kTint0), NotThat(g, 1, kTint0)};
+    Report("o48c", "over the whole picture: no pixel of either eye left out, drawn by both views, with the HUD (the blood), or by the first view alone (held for the right eye)",
+           !both[0] && !both[1] && !hud[0] && !hud[1] && !held[0] && !held[1], "%d %d, %d %d, %d %d px bare", both[0], both[1], hud[0], hud[1], held[0], held[1]);
+    // The first view's alone, a piece of it: the same place as with both.
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    overlay::SetHold(true);
+    for (int i = 0; i < 5; ++i) {
+        const float black[4] = {0, 0, 0, 1};
+        g.ctx->ClearRenderTargetView(g.rtv, black);
+        Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kLeftPicture, false, false, 6);
+        Quad(g, s.alone, Vp::Eye, Nx(400), Nx(500), Ny(550), Ny(450), kAlone0, true, false, 24);
+        Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kRightPicture, false, false, 6);
+        overlay::FinishFrame(nullptr);
+        overlay::NewFrame();
+    }
+    ReadBack(g);
+    edges("o48d", "one the first view alone draws, held for the right eye: likewise", kAlone0);
+    // The HUD's own pieces go by their own rule, and what reads a picture stays with what it reads.
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    overlay::SetReaders(true);
+    Frame others;
+    others.clear = others.distance = others.tint = others.edges = false, others.reader = true;
+    RunFrame(g, s, others);
+    ReportAll(g, "o48e", "the HUD about straight ahead at its own size; an effect that reads its view's picture where it was",
+              {{333, 400, kHud, "left HUD's left"}, {327, 400, kLeftPicture, "left of it"}, {427, 400, kHud, "its right"}, {433, 400, kLeftPicture, "right of it"}, {1173, 400, kHud, "right HUD's left"},
+               {1167, 400, kRightPicture, "left of it"}, {103, 300, kReader0, "left reader"}, {97, 300, kLeftPicture, "left of it"}, {1103, 300, kReader1, "right reader"}, {1097, 300, kRightPicture, "left of it"}});
+    // Said once for each effect; the word off.
+    int said = 0;
+    for (const std::string& l : test::g_log)
+        said += l.find("laid about straight ahead in each eye: 80 px inward, 100 px up, 1.202 as big") != std::string::npos;
+    lensfitrun::g_whole = false;
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    RunFrame(g, s, tint);
+    lensfitrun::g_whole = true;
+    ReportAll(g, "o48f", "\"lensfit 1 1 0\": where the game has it in each picture",
+              {{403, 500, kTint1, "left"}, {397, 500, kLeftPicture, "left of it"}, {497, 452, kTint1, "its corner"}, {1403, 500, kTint1, "right"}, {1397, 500, kRightPicture, "left of it"}});
+    Report("o48g", "each effect said once", said >= 1 && said <= 2, "%d lines", said);
+    views::g_movedOut = views::g_movedDown = 0.0f;
+    Defaults();
+}
+
+// ---- o49 ----
+void ResizeRows(Gpu& g, const Shaders& s) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = DefWindowProcA, wc.hInstance = GetModuleHandleA(nullptr), wc.lpszClassName = "overlaytest_o49";
+    RegisterClassA(&wc);
+    const HWND hidden = CreateWindowA(wc.lpszClassName, "", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr, wc.hInstance, nullptr);  // (never shown)
+    IDXGIDevice* dxgi = nullptr;
+    IDXGIAdapter* adapter = nullptr;
+    IDXGIFactory* factory = nullptr;
+    IDXGISwapChain* swap = nullptr;
+    DXGI_SWAP_CHAIN_DESC d{};
+    d.BufferDesc.Width = kWidth, d.BufferDesc.Height = kEye, d.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    d.SampleDesc.Count = 1, d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, d.BufferCount = 2, d.OutputWindow = hidden, d.Windowed = TRUE;
+    if (!hidden || FAILED(g.device->QueryInterface(IID_PPV_ARGS(&dxgi))) || FAILED(dxgi->GetAdapter(&adapter)) || FAILED(adapter->GetParent(IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateSwapChain(g.device, &d, &swap)) || !swap) {
+        Skip("o49", "no swap chain on the software card here");
+        return;
+    }
+    ID3D11Texture2D* const window = g.window;
+    ID3D11RenderTargetView* const rtv = g.rtv;
+    const auto take = [&] {  // the game's own two, as it makes them after a change
+        g.window = nullptr, g.rtv = nullptr;
+        return SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&g.window))) && SUCCEEDED(g.device->CreateRenderTargetView(g.window, nullptr, &g.rtv));
+    };
+    const auto let = [&] {  // ... and lets go of before one
+        g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+        g.rtv->Release(), g.window->Release();
+        g.rtv = nullptr, g.window = nullptr;
+    };
+    const auto change = [&](UINT wide, UINT high) { return swap->ResizeBuffers(2, wide, high, DXGI_FORMAT_R8G8B8A8_UNORM, 0); };
+    // A frame up to the HUD's first piece, or up to an effect of the first view's.
+    const auto begun = [&](bool effect) {
+        Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kLeftPicture, false, false, 6);
+        if (effect) {
+            Quad(g, s.alone, Vp::Eye, Nx(800), Nx(900), Ny(400), Ny(300), kAlone0, true, false, 24);
+            return;
+        }
+        Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kRightPicture, false, false, 6);
+        Quad(g, s.hud, Vp::Eye, Nx(250), Nx(350), Ny(600), Ny(400), kHud, true, false, 6);
+    };
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    bool ok = take();
+    HRESULT was[2] = {}, now[2] = {}, back[2] = {};
+    bool after[2] = {};
+    for (int effect = 0; ok && effect < 2; ++effect) {
+        overlay::SetHold(effect != 0);
+        Frame alone;
+        alone.alone = effect != 0;
+        for (int i = 0; i < 4; ++i)
+            RunFrame(g, s, alone);  // (an effect is held from the fourth frame on)
+        begun(effect != 0);
+        let();
+        was[effect] = change(1800, 900);
+        overlay::BeforeResize();
+        now[effect] = change(1800, 900);
+        overlay::NewFrame();
+        back[effect] = change(kWidth, kEye);
+        ok = take();
+        for (int i = 0; ok && i < 5; ++i)
+            RunFrame(g, s, alone);
+        after[effect] = ok && Is(g, 300, 500, kHud) && Is(g, 1300, 500, kHud) && Is(g, 100, 500, kLeftPicture) && Is(g, 1100, 500, kRightPicture) &&
+                        (!effect || (Is(g, 850, 350, kAlone0) && Is(g, 1850, 350, kAlone0)));
+    }
+    Report("o49a", "a change of size in the middle of the HUD, and with an effect held for the right eye: refused as it was, done once they're let go; the frames after as before",
+           was[0] == DXGI_ERROR_INVALID_CALL && was[1] == DXGI_ERROR_INVALID_CALL && SUCCEEDED(now[0]) && SUCCEEDED(now[1]) && SUCCEEDED(back[0]) && SUCCEEDED(back[1]) && after[0] && after[1],
+           "before %08lX %08lX, now %08lX %08lX, back %08lX %08lX, after %d %d", was[0], was[1], now[0], now[1], back[0], back[1], after[0], after[1]);
+    if (ok) {
+        // The picture still on the pipeline.
+        g.ctx->OMSetRenderTargets(1, &g.rtv, nullptr);
+        g.rtv->Release(), g.window->Release();
+        resizesafe::Did did, plain;
+        int asked = 0;
+        const HRESULT hr = resizesafe::Do(swap, [&] { ++asked; return change(1800, 900); }, did);
+        const HRESULT again = resizesafe::Do(swap, [&] { return change(kWidth, kEye); }, plain);
+        // ... and held by somebody for good: refused, asked for twice and no more.
+        ID3D11Texture2D* kept = nullptr;
+        swap->GetBuffer(0, IID_PPV_ARGS(&kept));
+        resizesafe::Did last;
+        int tries = 0;
+        const HRESULT refused = resizesafe::Do(swap, [&] { ++tries; return change(1800, 900); }, last);
+        if (kept)
+            kept->Release();
+        Report("o49b", "still on the pipeline: taken off it and done; held for good: refused, asked for twice",
+               SUCCEEDED(hr) && SUCCEEDED(again) && plain == resizesafe::Did::kAtOnce && (asked == 1 ? did == resizesafe::Did::kAtOnce : asked == 2 && did == resizesafe::Did::kAgain) &&
+                   refused == DXGI_ERROR_INVALID_CALL && tries == 2 && last == resizesafe::Did::kRefused,
+               "%08lX in %d, %08lX; %08lX in %d", hr, asked, again, refused, tries);
+        // Held by an overlay that has forgotten the game's picture chain: it lets go at a change once it has seen a Present again.
+        ID3D11Texture2D* its = nullptr;
+        swap->GetBuffer(0, IID_PPV_ARGS(&its));
+        bool knows = false;
+        int asks = 0, shown = 0;
+        const auto overlaid = [&](UINT w, UINT h) {
+            ++asks;
+            if (knows && its)
+                its->Release(), its = nullptr;
+            return change(w, h);
+        };
+        resizesafe::Did third, never;
+        const HRESULT let3 = resizesafe::Do(swap, [&] { return overlaid(1800, 900); }, [&] { ++shown; return knows = SUCCEEDED(swap->Present(0, DXGI_PRESENT_TEST)); }, third);
+        const int asks3 = asks, shown3 = shown;
+        const HRESULT home = change(kWidth, kEye);
+        // ... and one that never does: refused, one Present made, asked for three times and no more.
+        swap->GetBuffer(0, IID_PPV_ARGS(&kept));
+        asks = shown = 0;
+        const HRESULT stays = resizesafe::Do(swap, [&] { ++asks; return change(1800, 900); }, [&] { ++shown; return SUCCEEDED(swap->Present(0, DXGI_PRESENT_TEST)); }, never);
+        if (kept)
+            kept->Release();
+        Report("o49c", "held by an overlay till it sees a Present: one is made, and then it's done; held whatever is done: refused, asked for three times",
+               SUCCEEDED(let3) && third == resizesafe::Did::kAfterKnock && asks3 == 3 && shown3 == 1 && SUCCEEDED(home) && stays == DXGI_ERROR_INVALID_CALL && asks == 3 && shown == 1 &&
+                   never == resizesafe::Did::kRefused,
+               "%08lX in %d with %d made, %08lX; %08lX in %d with %d made", let3, asks3, shown3, home, stays, asks, shown);
+        // A table of its own.
+        static int s_ours = 0;
+        static void* s_held = nullptr;
+        struct Ours {
+            static HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* c, UINT sync, UINT flags) {
+                ++s_ours;
+                return reinterpret_cast<HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT)>(s_held)(c, sync, flags);
+            }
+        };
+        const auto table = [](IUnknown* o) { return *reinterpret_cast<void***>(o); };
+        void** const shared = table(swap);
+        void* const real = shared[8];
+        void** const own = owntable::Make(shared, 8, reinterpret_cast<void*>(&Ours::Present), s_held);
+        int wrong = !own, count = 0, first = 0;  // (count: which one is said, not only how many)
+        const auto want = [&](bool good) {
+            ++count;
+            if (!good && !first)
+                first = count;
+            wrong += !good;
+        };
+        if (own) {
+            owntable::Give(swap, own);
+            want(s_held == real && own != shared && table(swap) == own && shared[8] == real);
+            want(SUCCEEDED(swap->Present(0, 0)) && SUCCEEDED(swap->Present(0, DXGI_PRESENT_TEST)) && s_ours == 2);
+            const HWND second = CreateWindowA(wc.lpszClassName, "", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr, wc.hInstance, nullptr);
+            DXGI_SWAP_CHAIN_DESC e = d;
+            e.OutputWindow = second;
+            IDXGISwapChain* other = nullptr;
+            want(SUCCEEDED(factory->CreateSwapChain(g.device, &e, &other)) && other && table(other) == shared && shared[8] == real);
+            want(other && SUCCEEDED(other->Present(0, 0)) && s_ours == 2);
+            want(other && other->Release() == 0);
+            DestroyWindow(second);
+            want(SUCCEEDED(swap->Present(0, 0)) && s_ours == 3);
+            DXGI_SWAP_CHAIN_DESC now2{};
+            want(SUCCEEDED(change(1800, 900)) && SUCCEEDED(swap->GetDesc(&now2)) && now2.BufferDesc.Width == 1800 && now2.BufferDesc.Height == 900);
+            ID3D11Texture2D* back2 = nullptr;
+            want(SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&back2))) && back2);
+            if (back2)
+                back2->Release();
+            IDXGISwapChain1* one = nullptr;
+            const DXGI_PRESENT_PARAMETERS whole{};
+            want(SUCCEEDED(swap->QueryInterface(IID_PPV_ARGS(&one))) && one && table(one) == own && SUCCEEDED(one->Present1(0, 0, &whole)) && s_ours == 3);
+            if (one)
+                one->Release();
+            IDXGIFactory* parent = nullptr;
+            ID3D11Device* device = nullptr;
+            want(SUCCEEDED(swap->GetParent(IID_PPV_ARGS(&parent))) && SUCCEEDED(swap->GetDevice(IID_PPV_ARGS(&device))) && device == g.device);
+            if (parent)
+                parent->Release();
+            if (device)
+                device->Release();
+            want(SUCCEEDED(change(kWidth, kEye)) && SUCCEEDED(swap->Present(0, 0)) && s_ours == 4);
+        }
+        const bool ends = swap->Release() == 0;
+        swap = nullptr;
+        want(ends);
+        Report("o49d", "the swap chain with a table of its own: ours called for it alone, another one made later has the real Present, and it's shown, resized, asked and ended as before", wrong == 0 && count == 12,
+               "%d of %d wrong, the first the %d.; ours called %d times", wrong, count, first, s_ours);
+    }
+    g.window = window, g.rtv = rtv;
+    if (swap)
+        swap->Release();
+    factory->Release(), adapter->Release(), dxgi->Release();
+    DestroyWindow(hidden);
+    Defaults();
+}
+
 int main(int argc, char** argv) {
     const double start = owntime::Micros();
     for (int i = 1; i < argc; ++i)
@@ -1998,6 +2297,8 @@ int main(int argc, char** argv) {
             said |= l.find("held for the right eye (fxhold)") != std::string::npos;
         Report("o8c", "the held effect said by the census", said, "%s", said ? "said" : "not said");
     }
+    CoverRows(g, s);
+    ResizeRows(g, s);
     // o9: nothing taken with one view, or in the scope's picture.
     Defaults();
     test::g_rightAtLeft = false;

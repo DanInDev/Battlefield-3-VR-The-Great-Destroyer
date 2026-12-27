@@ -82,14 +82,64 @@ struct Choices {
     std::vector<std::string> refuse, unbound;
     bool silent = false;
     float least = 0.0f;  // seconds
+    std::string system = "a pretend Steam Frame";
+    float field[2][4] = {{kFov[0][0], kFov[0][1], kFov[0][2], kFov[0][3]}, {kFov[1][0], kFov[1][1], kFov[1][2], kFov[1][3]}};
+    float apart = kEyesApart, turned = 0.0f;  // metres, degrees outward
+    uint32_t wide = kEyeSize, tall = kEyeSize;
+    float hertz = 0.0f;  // (0: the block's)
+    std::vector<std::string> offers;
+    bool offersAll = true, asFrame = false, see = false, seeOwn = false;
+    float seePer = pretendxr::kSeePerTangent;
 } g_choices;
+
+std::wstring Beside(const wchar_t* name) {
+    HMODULE me = nullptr;
+    wchar_t path[MAX_PATH] = L"";
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&g_choices), &me);
+    GetModuleFileNameW(me, path, MAX_PATH);
+    std::wstring at = path;
+    return at.substr(0, at.find_last_of(L'\\') + 1) + name;
+}
+// The words of pretendxr.txt, "NAME=value;NAME=value" as lines: read anew for each instance.
+std::string g_file;
+void ReadFileWords() {
+    g_file.clear();
+    if (FILE* f = _wfopen(Beside(L"pretendxr.txt").c_str(), L"rb")) {
+        char part[4096];
+        for (size_t n; (n = std::fread(part, 1, sizeof(part), f)) > 0;)
+            g_file.append(part, n);
+        std::fclose(f);
+    }
+    g_file = "\n" + g_file + "\n";
+}
 std::string Word(const wchar_t* name) {
     wchar_t text[2048] = L"";
     const DWORD n = GetEnvironmentVariableW(name, text, 2048);
     std::string out;
     for (DWORD i = 0; i < n && n < 2048; ++i)
         out += static_cast<char>(text[i]);
-    return out;
+    if (!out.empty())
+        return out;
+    std::string line = "\n";
+    for (const wchar_t* p = name; *p; ++p)
+        line += static_cast<char>(*p);
+    line += '=';
+    const size_t at = g_file.find(line);
+    if (at == std::string::npos)
+        return out;
+    const size_t from = at + line.size();
+    return g_file.substr(from, g_file.find_first_of("\r\n", from) - from);
+}
+std::vector<float> Numbers(const wchar_t* name) {
+    std::vector<float> out;
+    const std::string text = Word(name);
+    const char* p = text.c_str();
+    for (char* end = nullptr;; p = end) {
+        const float v = std::strtof(p, &end);
+        if (end == p)
+            return out;
+        out.push_back(v);
+    }
 }
 std::vector<std::string> Paths(const wchar_t* name) {
     std::vector<std::string> out;
@@ -118,6 +168,68 @@ void ReadChoices() {
     g_choices.unbound = Paths(pretendxr::kUnboundWord);
     g_choices.silent = Word(pretendxr::kSilentWord) == "1";
     g_choices.least = static_cast<float>(std::atof(Word(pretendxr::kLeastWord).c_str())) / 1000.0f;
+    if (const std::string s = Word(pretendxr::kSystemWord); !s.empty())
+        g_choices.system = s;
+    if (const std::vector<float> f = Numbers(pretendxr::kFieldWord); f.size() == 8)
+        for (int i = 0; i < 8; ++i)
+            g_choices.field[i / 4][i % 4] = f[static_cast<size_t>(i)];
+    if (const std::vector<float> a = Numbers(pretendxr::kApartWord); a.size() == 1)
+        g_choices.apart = a[0] / 1000.0f;
+    if (const std::vector<float> t = Numbers(pretendxr::kTurnedWord); t.size() == 1)
+        g_choices.turned = t[0];
+    if (const std::vector<float> s = Numbers(pretendxr::kSizeWord); s.size() == 2)
+        g_choices.wide = static_cast<uint32_t>(s[0]), g_choices.tall = static_cast<uint32_t>(s[1]);
+    if (const std::vector<float> h = Numbers(pretendxr::kHertzWord); h.size() == 1)
+        g_choices.hertz = h[0];
+    g_choices.offers = Paths(pretendxr::kOffersWord);
+    g_choices.offersAll = g_choices.offers.empty();
+    g_choices.asFrame = Word(pretendxr::kAsFrameWord) == "1";
+    const std::string see = Word(pretendxr::kSeeWord);
+    g_choices.seeOwn = see == "own";
+    g_choices.see = g_choices.seeOwn || see == "1";
+    if (const std::vector<float> per = Numbers(pretendxr::kSeePerWord); per.size() == 1 && per[0] >= 100.0f && per[0] <= 1000.0f)
+        g_choices.seePer = per[0];
+}
+// kTrapWord's thread.
+DWORD WINAPI Trap(void*) {
+    HWND window = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr, nullptr, nullptr);
+    DXGI_SWAP_CHAIN_DESC sd{};
+    sd.BufferCount = 1;
+    sd.BufferDesc.Width = sd.BufferDesc.Height = 64;
+    sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.OutputWindow = window;
+    sd.SampleDesc.Count = 1;
+    sd.Windowed = TRUE;
+    ID3D11Device* device = nullptr;
+    ID3D11DeviceContext* ctx = nullptr;
+    IDXGISwapChain* swap = nullptr;
+    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &sd, &swap, &device, nullptr, &ctx)))
+        return 1;
+    IDXGIDevice* dxgi = nullptr;
+    IDXGIAdapter* adapter = nullptr;
+    IDXGIFactory* factory = nullptr;
+    device->QueryInterface(IID_PPV_ARGS(&dxgi));
+    if (dxgi)
+        dxgi->GetAdapter(&adapter);
+    if (adapter)
+        adapter->GetParent(IID_PPV_ARGS(&factory));
+    while (factory) {
+        if (swap)
+            swap->Release(), swap = nullptr;
+        ctx->Flush();
+        Sleep(2);
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE))
+            DispatchMessageW(&m);
+        factory->CreateSwapChain(device, &sd, &swap);
+    }
+    return 0;
+}
+// How an eye stands to the head: beside its middle, its screen turned outward.
+XrPosef EyeOnHead(int e) {
+    const float half = (e ? -0.5f : 0.5f) * g_choices.turned * 3.14159265f / 180.0f;  // (the left eye's to the left: about +y)
+    return {{0, std::sin(half), 0, std::cos(half)}, {(e ? 0.5f : -0.5f) * g_choices.apart, 0, 0}};
 }
 
 Block* g_block = nullptr;  // the shared memory (null: none could be made; the headset then lies asleep)
@@ -219,7 +331,7 @@ struct Space {
 };
 struct Swapchain {
     ID3D11Texture2D* images[3] = {};
-    uint32_t next = 0;
+    uint32_t next = 0, acquired = 0, last = 0;  // (last: the image let go of last, what a frame's layer shows)
 };
 
 std::vector<std::string> g_paths;  // an XrPath is its place here, plus one
@@ -269,12 +381,59 @@ void Follow() {
 }
 
 // ---- an input's value: x (and y of a stick) ----
+// kAsFrameWord: what the Steam Frame's player presses (X the magazine, Y use, A, B, the D-pad's up the launcher and down the rifle, both sticks), on this
+// controller, as the README's table has its buttons. False: this input is read as it stands.
+bool AsFrames(const Block& b, const Binding& n, float& x, float& y) {
+    const std::string &p = g_choices.profile, &e = n.end;
+    if (!g_choices.asFrame || p == kProfile)
+        return false;
+    const uint32_t any = b.buttons[0] | b.buttons[1];
+    const bool left = n.hand == 0;
+    const auto is = [&](uint32_t which) {
+        x = (any & which) ? 1.0f : 0.0f;
+        return true;
+    };
+    if (p == "/interaction_profiles/valve/index_controller") {
+        if (left && (e == "a/click" || e == "b/click"))
+            return is(e[0] == 'a' ? pretendxr::kX : pretendxr::kY);
+        if (e == "trackpad/force")
+            return is(left ? pretendxr::kDpadUp : pretendxr::kDpadDown);
+        return false;
+    }
+    if (p == "/interaction_profiles/microsoft/motion_controller") {
+        if (e == "trackpad/click")
+            return is(left ? pretendxr::kX : pretendxr::kA);
+        if (e == "menu/click")
+            return is(left ? pretendxr::kY : pretendxr::kDpadUp | pretendxr::kDpadDown);
+        return false;
+    }
+    if (p == "/interaction_profiles/htc/vive_controller") {
+        const float sx = b.stick[n.hand][0], sy = b.stick[n.hand][1], far2 = sx * sx + sy * sy;
+        const bool click = (b.buttons[n.hand] & pretendxr::kStickClick) != 0;
+        if (e == "menu/click")
+            return is(left ? pretendxr::kX : pretendxr::kY);
+        if (e == "trackpad")
+            return x = sx, y = sy, true;
+        if (e == "trackpad/click")  // (the right one is clicked at its edges to turn, crouch and stand: a stick pushed there)
+            return x = click || (!left && far2 > 0.25f) ? 1.0f : 0.0f, true;
+        if (e == "trackpad/touch")
+            return x = click || far2 > 0.0004f || (b.buttons[n.hand] & pretendxr::kStickTouch) ? 1.0f : 0.0f, true;
+        return false;
+    }
+    if (left && (e == "x/click" || e == "y/click"))  // (A and B on the right, X and Y on the left)
+        return is(e[0] == 'x' ? pretendxr::kX : pretendxr::kY);
+    if (left && e == "menu/click")
+        return is(pretendxr::kMenu | pretendxr::kDpadUp | pretendxr::kDpadDown);
+    return false;
+}
 bool Value(const Block& b, const Binding& n, float& x, float& y) {
     if (n.hand < 0 || !b.tracked[n.hand])
         return false;
     const int h = n.hand;
     const uint32_t d = b.buttons[h];
     x = y = 0.0f;
+    if (AsFrames(b, n, x, y))
+        return true;
     const std::string& e = n.end;
     const auto bit = [&](uint32_t which) { x = (d & which) ? 1.0f : 0.0f; };
     if (e == "squeeze/value" || e == "squeeze/force" || e == "squeeze")
@@ -344,31 +503,44 @@ XrResult XRAPI_CALL EnumerateApiLayerProperties(uint32_t, uint32_t* count, XrApi
 const char* const kExtensions[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME, kProfileExtension, "XR_EXT_hp_mixed_reality_controller",
                                    "XR_HTC_vive_cosmos_controller_interaction", "XR_HTC_vive_focus3_controller_interaction",
                                    "XR_BD_controller_interaction"};
+bool Offered(const char* extension) {
+    return g_choices.offersAll || !std::strcmp(extension, XR_KHR_D3D11_ENABLE_EXTENSION_NAME) || Among(g_choices.offers, extension);
+}
 XrResult XRAPI_CALL EnumerateInstanceExtensionProperties(const char* layer, uint32_t capacity, uint32_t* count, XrExtensionProperties* out) {
     if (layer)
         return XR_ERROR_API_LAYER_NOT_PRESENT;
-    const uint32_t n = static_cast<uint32_t>(std::size(kExtensions));
+    std::lock_guard<std::recursive_mutex> hold(g_lock);
+    ReadFileWords();
+    ReadChoices();
+    std::vector<const char*> offered;
+    for (const char* e : kExtensions)
+        if (Offered(e))
+            offered.push_back(e);
+    const uint32_t n = static_cast<uint32_t>(offered.size());
     *count = n;
     if (!capacity)
         return XR_SUCCESS;
     if (capacity < n)
         return XR_ERROR_SIZE_INSUFFICIENT;
     for (uint32_t i = 0; i < n; ++i) {
-        strcpy_s(out[i].extensionName, kExtensions[i]);
+        strcpy_s(out[i].extensionName, offered[i]);
         out[i].extensionVersion = 1;
     }
     return XR_SUCCESS;
 }
 XrResult XRAPI_CALL CreateInstance(const XrInstanceCreateInfo* info, XrInstance* out) {
     std::lock_guard<std::recursive_mutex> hold(g_lock);
+    ReadFileWords();
+    ReadChoices();
+    static HANDLE s_trap = Word(pretendxr::kTrapWord) == "1" ? CreateThread(nullptr, 0, &Trap, nullptr, 0, nullptr) : nullptr;
+    (void)s_trap;
     for (uint32_t i = 0; i < info->enabledExtensionCount; ++i) {
         bool have = false;
         for (const char* e : kExtensions)
-            have = have || !std::strcmp(e, info->enabledExtensionNames[i]);
+            have = have || (!std::strcmp(e, info->enabledExtensionNames[i]) && Offered(e));
         if (!have)
             return XR_ERROR_EXTENSION_NOT_PRESENT;
     }
-    ReadChoices();
     OpenBlock();
     *out = 1;
     return XR_SUCCESS;
@@ -420,7 +592,7 @@ XrResult XRAPI_CALL GetSystem(XrInstance, const XrSystemGetInfo* info, XrSystemI
 XrResult XRAPI_CALL GetSystemProperties(XrInstance, XrSystemId, XrSystemProperties* p) {
     p->systemId = 1;
     p->vendorId = 0;
-    strcpy_s(p->systemName, "a pretend Steam Frame");
+    strcpy_s(p->systemName, g_choices.system.substr(0, XR_MAX_SYSTEM_NAME_SIZE - 1).c_str());
     p->graphicsProperties = {16384, 16384, 16};
     p->trackingProperties = {XR_TRUE, XR_TRUE};
     return XR_SUCCESS;
@@ -449,7 +621,8 @@ XrResult XRAPI_CALL EnumerateViewConfigurationViews(XrInstance, XrSystemId, XrVi
     if (capacity < 2)
         return XR_ERROR_SIZE_INSUFFICIENT;
     for (int i = 0; i < 2; ++i) {
-        out[i].recommendedImageRectWidth = out[i].recommendedImageRectHeight = kEyeSize;
+        out[i].recommendedImageRectWidth = g_choices.wide;
+        out[i].recommendedImageRectHeight = g_choices.tall;
         out[i].maxImageRectWidth = out[i].maxImageRectHeight = 8192;
         out[i].recommendedSwapchainSampleCount = 1;
         out[i].maxSwapchainSampleCount = 8;
@@ -635,10 +808,10 @@ XrResult XRAPI_CALL LocateViews(XrSession, const XrViewLocateInfo* info, XrViewS
                             XR_VIEW_STATE_POSITION_TRACKED_BIT;
     const XrPosef head = Mul(Inverse(from), From(g_now.head));
     for (int e = 0; e < 2; ++e) {
-        const XrPosef eye{{0, 0, 0, 1}, {(e ? 0.5f : -0.5f) * kEyesApart, 0, 0}};
-        views[e].pose = Mul(head, eye);
+        views[e].pose = Mul(head, EyeOnHead(e));
         constexpr float kRad = 3.14159265f / 180.0f;
-        views[e].fov = {kFov[e][0] * kRad, kFov[e][1] * kRad, kFov[e][2] * kRad, kFov[e][3] * kRad};
+        const float* f = g_choices.field[e];
+        views[e].fov = {f[0] * kRad, f[1] * kRad, f[2] * kRad, f[3] * kRad};
     }
     return XR_SUCCESS;
 }
@@ -680,6 +853,8 @@ XrResult XRAPI_CALL CreateSwapchain(XrSession, const XrSwapchainCreateInfo* info
     d.SampleDesc.Count = info->sampleCount;
     d.Usage = D3D11_USAGE_DEFAULT;
     d.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    if (g_choices.see && info->arraySize == 1 && info->mipCount == 1 && info->sampleCount == 1)
+        d.MiscFlags = D3D11_RESOURCE_MISC_SHARED;  // (looked at with a device of the runtime's own: never the game's context)
     if (d.Format == DXGI_FORMAT_UNKNOWN || !g_device)
         return XR_ERROR_SWAPCHAIN_FORMAT_UNSUPPORTED;
     auto* s = new Swapchain{};
@@ -716,12 +891,174 @@ XrResult XRAPI_CALL EnumerateSwapchainImages(XrSwapchain chain, uint32_t capacit
 XrResult XRAPI_CALL AcquireSwapchainImage(XrSwapchain chain, const XrSwapchainImageAcquireInfo*, uint32_t* index) {
     std::lock_guard<std::recursive_mutex> hold(g_lock);
     auto* s = Object<Swapchain>(chain);
-    *index = s->next;
+    *index = s->acquired = s->next;
     s->next = (s->next + 1) % 3;
     return XR_SUCCESS;
 }
 XrResult XRAPI_CALL WaitSwapchainImage(XrSwapchain, const XrSwapchainImageWaitInfo*) { return XR_SUCCESS; }
-XrResult XRAPI_CALL ReleaseSwapchainImage(XrSwapchain, const XrSwapchainImageReleaseInfo*) { return XR_SUCCESS; }
+XrResult XRAPI_CALL ReleaseSwapchainImage(XrSwapchain chain, const XrSwapchainImageReleaseInfo*) {
+    std::lock_guard<std::recursive_mutex> hold(g_lock);
+    Object<Swapchain>(chain)->last = Object<Swapchain>(chain)->acquired;
+    return XR_SUCCESS;
+}
+
+// ---- what each eye would see (kSeeWord) ----
+struct Pixels {
+    std::vector<uint8_t> bytes;
+    uint32_t width = 0, height = 0, pitch = 0;
+    bool blueFirst = false;
+};
+bool PixelsOf(ID3D11Texture2D* image, Pixels& out) {
+    static ID3D11Device* s_own = nullptr;
+    static ID3D11DeviceContext* s_context = nullptr;
+    if (!s_own) {
+        IDXGIDevice* dxgi = nullptr;
+        IDXGIAdapter* adapter = nullptr;
+        if (SUCCEEDED(g_device->QueryInterface(IID_PPV_ARGS(&dxgi))) && SUCCEEDED(dxgi->GetAdapter(&adapter)))
+            D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &s_own, nullptr, &s_context);
+        if (adapter)
+            adapter->Release();
+        if (dxgi)
+            dxgi->Release();
+    }
+    IDXGIResource* shared = nullptr;
+    HANDLE handle = nullptr;
+    if (!s_own || FAILED(image->QueryInterface(IID_PPV_ARGS(&shared))))
+        return false;
+    shared->GetSharedHandle(&handle);
+    shared->Release();
+    ID3D11Texture2D *there = nullptr, *copy = nullptr;
+    if (!handle || FAILED(s_own->OpenSharedResource(handle, IID_PPV_ARGS(&there))))
+        return false;
+    D3D11_TEXTURE2D_DESC d;
+    there->GetDesc(&d);
+    d.Usage = D3D11_USAGE_STAGING;
+    d.BindFlags = d.MiscFlags = 0;
+    d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    D3D11_MAPPED_SUBRESOURCE m;
+    bool got = false;
+    if (SUCCEEDED(s_own->CreateTexture2D(&d, nullptr, &copy))) {
+        s_context->CopyResource(copy, there);
+        if (SUCCEEDED(s_context->Map(copy, 0, D3D11_MAP_READ, 0, &m))) {
+            out.width = d.Width, out.height = d.Height, out.pitch = m.RowPitch;
+            out.blueFirst = d.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+            out.bytes.assign(static_cast<const uint8_t*>(m.pData), static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(m.RowPitch) * d.Height);
+            s_context->Unmap(copy, 0);
+            got = d.Format != DXGI_FORMAT_R16G16B16A16_TYPELESS;
+        }
+        copy->Release();
+    }
+    there->Release();
+    return got;
+}
+void WriteBmp(const wchar_t* name, const std::vector<uint8_t>& bgr, int width, int height) {
+    const int row = (width * 3 + 3) / 4 * 4;
+    BITMAPFILEHEADER f{};
+    BITMAPINFOHEADER i{};
+    f.bfType = 0x4D42;
+    f.bfOffBits = sizeof(f) + sizeof(i);
+    f.bfSize = f.bfOffBits + static_cast<DWORD>(row * height);
+    i.biSize = sizeof(i), i.biWidth = width, i.biHeight = -height, i.biPlanes = 1, i.biBitCount = 24;
+    if (FILE* out = _wfopen(Beside(name).c_str(), L"wb")) {
+        std::fwrite(&f, sizeof(f), 1, out);
+        std::fwrite(&i, sizeof(i), 1, out);
+        const uint8_t pad[4] = {};
+        for (int y = 0; y < height; ++y) {
+            std::fwrite(&bgr[static_cast<size_t>(y) * width * 3], 1, static_cast<size_t>(width) * 3, out);
+            std::fwrite(pad, 1, static_cast<size_t>(row - width * 3), out);
+        }
+        std::fclose(out);
+    }
+}
+void See(const XrFrameEndInfo* info) {
+    constexpr float kRad = 3.14159265f / 180.0f;
+    const float per = g_choices.seePer;
+    const int kWide = static_cast<int>(2 * pretendxr::kSeeAcross * per), kTall = static_cast<int>(2 * pretendxr::kSeeDown * per);
+    FILE* text = _wfopen(Beside(L"see.txt").c_str(), L"w");
+    if (text)
+        std::fprintf(text, "%s through %s, %s; layers %u\n", g_choices.system.c_str(), g_choices.runtime.c_str(), g_choices.profile.c_str(), info->layerCount);
+    const XrCompositionLayerProjection* projection = nullptr;
+    for (uint32_t l = 0; l < info->layerCount; ++l) {
+        if (text)
+            std::fprintf(text, "layer %u: type %d\n", l, static_cast<int>(info->layers[l]->type));
+        if (info->layers[l]->type == XR_TYPE_COMPOSITION_LAYER_PROJECTION && !projection)
+            projection = reinterpret_cast<const XrCompositionLayerProjection*>(info->layers[l]);
+    }
+    XrPosef space;
+    if (projection && projection->viewCount == 2 && PlaceOf(*Object<Space>(projection->space), space)) {
+        const XrQuaternionf head = From(g_now.head).orientation;
+        for (int e = 0; e < 2; ++e) {
+            const XrCompositionLayerProjectionView& v = projection->views[e];
+            const XrPosef eye = EyeOnHead(e);
+            const float* own = g_choices.field[e];
+            XrFovf told = v.fov;
+            XrQuaternionf turned = Mul(space.orientation, v.pose.orientation);
+            const XrVector3f ahead = Turn(turned, {0, 0, -1}), headAhead = Turn(head, {0, 0, -1});
+            if (text)
+                std::fprintf(text, "eye %d: told field %.2f/%.2f/%.2f/%.2f, picture %d,%d %dx%d; at %.4f %.4f %.4f, ahead %.4f %.4f %.4f (the head's %.4f %.4f %.4f); own field "
+                                   "%.2f/%.2f/%.2f/%.2f, turned %.1f out\n",
+                             e, told.angleLeft / kRad, told.angleRight / kRad, told.angleUp / kRad, told.angleDown / kRad, v.subImage.imageRect.offset.x,
+                             v.subImage.imageRect.offset.y, v.subImage.imageRect.extent.width, v.subImage.imageRect.extent.height, v.pose.position.x, v.pose.position.y,
+                             v.pose.position.z, ahead.x, ahead.y, ahead.z, headAhead.x, headAhead.y, headAhead.z, own[0], own[1], own[2], own[3], g_choices.turned);
+            if (g_choices.seeOwn) {
+                told = {own[0] * kRad, own[1] * kRad, own[2] * kRad, own[3] * kRad};
+                turned = Mul(head, eye.orientation);
+            }
+            Pixels p;
+            auto* chain = Object<Swapchain>(v.subImage.swapchain);
+            if (!PixelsOf(chain->images[chain->last], p)) {
+                if (text)
+                    std::fprintf(text, "eye %d: its picture couldn't be read\n", e);
+                continue;
+            }
+            const XrQuaternionf toLayer = Mul(XrQuaternionf{-turned.x, -turned.y, -turned.z, turned.w}, head);
+            const XrQuaternionf toEye{-eye.orientation.x, -eye.orientation.y, -eye.orientation.z, eye.orientation.w};
+            const float l = std::tan(told.angleLeft), r = std::tan(told.angleRight), u = std::tan(told.angleUp), d = std::tan(told.angleDown);
+            const float ol = std::tan(own[0] * kRad), oright = std::tan(own[1] * kRad), ou = std::tan(own[2] * kRad), od = std::tan(own[3] * kRad);
+            const XrRect2Di rect = v.subImage.imageRect;
+            std::vector<uint8_t> seen(static_cast<size_t>(kWide) * kTall * 3, 0);
+            int inside = 0, empty = 0;
+            for (int y = 0; y < kTall; ++y)
+                for (int x = 0; x < kWide; ++x) {
+                    const XrVector3f way{(static_cast<float>(x) + 0.5f - kWide / 2) / per, (kTall / 2 - static_cast<float>(y) - 0.5f) / per, -1.0f};
+                    uint8_t* out = &seen[(static_cast<size_t>(y) * kWide + x) * 3];
+                    const XrVector3f a = Turn(toEye, way);
+                    const float ax = a.z < -1e-4f ? a.x / -a.z : 1e9f, ay = a.z < -1e-4f ? a.y / -a.z : 1e9f;
+                    if (!(ax >= ol && ax <= oright && ay <= ou && ay >= od)) {
+                        out[0] = out[1] = out[2] = 72;
+                        continue;
+                    }
+                    ++inside;
+                    const XrVector3f b = Turn(toLayer, way);
+                    const float bx = b.z < -1e-4f ? b.x / -b.z : 1e9f, by = b.z < -1e-4f ? b.y / -b.z : 1e9f;
+                    const int px = rect.offset.x + static_cast<int>((bx - l) / (r - l) * static_cast<float>(rect.extent.width));
+                    const int py = rect.offset.y + static_cast<int>((u - by) / (u - d) * static_cast<float>(rect.extent.height));
+                    if (!(bx >= l && bx < r && by <= u && by > d) || px < 0 || py < 0 || px >= static_cast<int>(p.width) || py >= static_cast<int>(p.height)) {
+                        ++empty;
+                        continue;
+                    }
+                    const uint8_t* from = &p.bytes[static_cast<size_t>(py) * p.pitch + static_cast<size_t>(px) * 4];
+                    out[0] = from[p.blueFirst ? 0 : 2], out[1] = from[1], out[2] = from[p.blueFirst ? 2 : 0];
+                }
+            WriteBmp(e ? L"see_right.bmp" : L"see_left.bmp", seen, kWide, kTall);
+            if (text)
+                std::fprintf(text, "eye %d: %.1f%% of its own field has no picture\n", e, inside ? 100.0 * empty / inside : 0.0);
+        }
+    }
+    if (text)
+        std::fclose(text);
+}
+bool SeeAsked() {
+    static HANDLE s_event = nullptr;
+    if (!g_choices.see)
+        return false;
+    if (!s_event) {
+        wchar_t own[128];
+        const DWORD length = GetEnvironmentVariableW(pretendxr::kNameWord, own, 128);
+        s_event = CreateEventW(nullptr, FALSE, FALSE, ((length && length < 128 ? std::wstring(own) : std::wstring(pretendxr::kName)) + L"_see").c_str());
+    }
+    return s_event && WaitForSingleObject(s_event, 0) == WAIT_OBJECT_0;
+}
 
 // ---- frames ----
 XrResult XRAPI_CALL WaitFrame(XrSession, const XrFrameWaitInfo*, XrFrameState* f) {
@@ -731,7 +1068,7 @@ XrResult XRAPI_CALL WaitFrame(XrSession, const XrFrameWaitInfo*, XrFrameState* f
     {
         std::lock_guard<std::recursive_mutex> hold(g_lock);
         ReadBlock();
-        hz = g_now.hz >= 20.0f && g_now.hz <= 1000.0f ? g_now.hz : 72.0f;
+        hz = g_choices.hertz >= 20.0f ? g_choices.hertz : g_now.hz >= 20.0f && g_now.hz <= 1000.0f ? g_now.hz : 72.0f;
         beats = g_now.beats != 0;
         seen = g_state == XR_SESSION_STATE_VISIBLE || g_state == XR_SESSION_STATE_FOCUSED;
     }
@@ -751,7 +1088,11 @@ XrResult XRAPI_CALL WaitFrame(XrSession, const XrFrameWaitInfo*, XrFrameState* f
     return XR_SUCCESS;
 }
 XrResult XRAPI_CALL BeginFrame(XrSession, const XrFrameBeginInfo*) { return XR_SUCCESS; }
-XrResult XRAPI_CALL EndFrame(XrSession, const XrFrameEndInfo*) {
+XrResult XRAPI_CALL EndFrame(XrSession, const XrFrameEndInfo* info) {
+    if (SeeAsked()) {
+        std::lock_guard<std::recursive_mutex> hold(g_lock);
+        See(info);
+    }
     if (g_block)
         InterlockedIncrement(reinterpret_cast<volatile LONG*>(&g_block->frames));
     return XR_SUCCESS;

@@ -78,7 +78,7 @@ All of this was seen working in the running game. What nobody has seen there yet
 
 - **Kaffarov and The Great Destroyer**, played through in VR.
 - **Twelve guns you can't hold in your own hands yet:** MP-443, PP-2000, M27 IAR, M39 EMR, SVD, PDW-R, USAS-12, DAO-12, M60E4, Type 88, M82A3 and SV-98. The game's own arms hold them: they may reload by themselves, and the mod gives them no recoil. Operation Guillotine's M98B is one more, until you [switch its word on](#to-try-off-until-you-switch-it-on).
-- **Some black at the far edges** of the view when you turn your head fast.
+- **A thin black strip** at the side you turn to can show for a moment when you turn your head very fast. (On the very widest headsets, such as a Pimax 8KX, a thin strip may stay at the far sides.)
 - Smaller things stand under [Known issues](#known-issues).
 
 ## Download and play
@@ -93,7 +93,7 @@ All of this was seen working in the running game. What nobody has seen there yet
 
 ### Install (once)
 
-1. **Download** the zip (`BF3-VR-0.2.0-prealpha.zip`, or whatever the newest one is called) from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases).
+1. **Download** the zip (`BF3-VR-0.2.1-prealpha.zip`, or whatever the newest one is called) from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases).
 2. **Unblock it:** right-click the zip, **Properties**, tick **Unblock** at the bottom, **OK**. Windows marks downloaded files and might stop the mod's one by one. (No Unblock box: nothing to do.)
 3. **Unzip it:** right-click the zip, **Extract All...**, and pick a folder of your own, for example `C:\Games`. Not Documents and not the desktop: Windows may keep the mod from writing its logs and sounds there. Extract All makes a folder with another of the same name inside it: `Start BF3 VR.bat` is in the inner one. Keep the folder together, and don't start anything from inside the zip itself.
 4. **If your antivirus complains:** the mod's `build\injector.exe` puts the mod (`build\bf3vr.dll`) into the running game. That's how many game mods work, but harmful programs do it too, and these files are new and unsigned. Since November 2026 Windows Security takes `injector.exe` away the moment it's unzipped and calls it "Trojan:Script/Wacatac.C!ml". The "!ml" means a guess by its machine learning, and it's a false alarm: everything in the zip is built from the code on this page. Tell Windows Security to leave the mod's folder alone: **Windows Security, Virus & threat protection, Manage settings, Exclusions, Add or remove exclusions, Add an exclusion, Folder**, and pick the folder you unzipped the mod into (the launcher opens those settings for you). Then unzip the package into it again.
@@ -132,7 +132,7 @@ Set the headset to **72 Hz**, the rate the mod is made and tested at (in Steam L
 
 **The buttons work only while the game's window is in front on your PC.** Clicked anything else? Click the game's window once. (Only walking goes on behind another window.)
 
-**Changed the game's key bindings?** The mod presses the keys you've set (OPTIONS, CONTROLS). It can't press a mouse button, a gamepad's button, or a key that it or Windows uses: F1-F12, Home, End, Insert, Delete, Page Up/Down, Pause, Escape, Caps Lock, Num Lock, Scroll Lock, Print Screen, the Windows keys and the menu key. Give such an action a key of its own. Quick-time events keep the game's own keys (E, F, Space, Z and the mouse buttons), as the game does. `build\bf3vr.log` says in its `Keys:` line which of your keys it uses. In the jet, the tank and at the gunship's camera it presses the vehicles' own default keys (E, X, C, 1, 2, 3): leave those as the game has them.
+**Changed the game's key bindings?** The mod presses the keys you've set (OPTIONS, CONTROLS). It can't press a mouse button, a gamepad's button, or a key that it or Windows uses: F1-F12, Home, End, Insert, Delete, Page Up/Down, Pause, Escape, Caps Lock, Num Lock, Scroll Lock, Print Screen, the Windows keys and the menu key. Give such an action a key of its own. Quick-time events keep the game's own keys (E, F, Space, Z and the mouse buttons), as the game does. `build\bf3vr.log` says in its `Keys:` line which of your keys it uses. In the jet, the tank and at the gunship's camera it presses the vehicles' own default keys (E, X, C, 1, 2, 3): leave those as the game has them. An action the game has no key for at all (crouch and prone, for one player) gets one as you start through the launcher (since 0.2.1): the game's usual key, or a spare letter if yours is on that. The launcher's window names it, and your own keys stay as they are.
 
 ### The same on every controller
 
@@ -148,8 +148,8 @@ Set the headset to **72 Hz**, the rate the mod is made and tested at (in Steam L
 | Grip at the left side of your chest | A grenade: see [By hand](#by-hand) |
 | Grip at the right side of your chest | A claymore (Night Shift) |
 | Either grip, when a sign shows [GRIP] | Answers the game: see [Prompts, doors and stabs](#prompts-doors-and-stabs) |
-| Left stick | Walks the way your head faces. One click sprints until you ease the stick back, pull a trigger, crouch or lie down |
-| Right stick | Turns. Flick down: crouch. Hold down: lie down. Flick up: stand up |
+| Left stick | Walks the way your head faces; nearly straight ahead or back is exactly straight. One click sprints until you ease the stick back, pull a trigger, crouch or lie down |
+| Right stick | Turns. Flick down: crouch. Hold down: lie down. Flick up: stand up (down and up never turn you) |
 | Right stick's click | Jumps. Crouched or lying, it stands you up. Held 1 s: recenters the view (standing, the soldier hops once as you press it) |
 
 There's no aim button: bring the gun up to your eye and look through its sights.
@@ -207,6 +207,21 @@ There's no button for smoke, because the tank has none to fire. The missions mak
 
 Small pictures of your own controller teach you the main ones as you first drive. They come one at a time, and each goes once you've done it.
 
+**Sit back in the tank (new).** You begin in the gun's sight, with the world outside all around you. You can also sit back in your seat, in the tank's own inside:
+
+- **Out of the sight:** hold the controllers beside your face, one at each side of the headset, squeeze both grips and push your arms out. You slide back into the seat.
+- **Into it again:** take the upper screen by the handles at its sides, squeeze both grips and pull it to your face.
+
+The upper screen shows the view outside, live, with the game's own display on it. The lower one is a map: your tank in the middle, your squad in blue, enemies in orange. Your hands lie on the two control sticks, which lean as you move the thumbsticks. All the controls above work there too.
+
+The **toy dinosaur** on its little plate, left of the upper screen, is yours to play with: reach for it and squeeze. If it falls where you can't reach it, it's back on its plate a few seconds later.
+
+The inside moves with the tank: it leans uphill and downhill, and bumps, shots and hits shake it. As long as the game says WARN, because the tank is damaged, its light is red, and after each hit it beats for three seconds. Too dark or too bright in there? `tankcabinlight 0.08` in `build\weapon.txt` sets the light, from 0.05 to 2. `tankcabinshake 1` sets how hard it shakes, from 0 to 3.
+
+**TANK CONTROLS** in [VR SETTINGS](#the-menus) has two picks: THUMBSTICKS, and MOTION (EXPERIMENTAL). With MOTION you can drive with your hands as well. In the seat, squeeze a grip and tilt that hand, as if it held the stick: the left one drives, the right one turns the turret. Open the hand, and the stick stands straight again. The thumbsticks go on working.
+
+All of this is new, and not yet tried on every headset. `tankcabin 0` in `build\weapon.txt` leaves the inside out: the gun's sight alone, as before.
+
 **Thunder Run's gunship camera** is all around you. The right stick turns it, each pull of the left trigger brings the picture closer or puts it back, and the right trigger, or a squeeze of either grip, calls in the strike.
 
 ### In the jet
@@ -249,7 +264,7 @@ Small pictures of your own controller teach the jet too, step by step.
 - **Another mission:** EXIT TO MENU, then REPLAY MISSIONS, the mission and its difficulty.
 - **Not the Steam button:** that opens SteamVR's own menu.
 
-**VR SETTINGS:** TURN (smooth, or in steps of 30 or 45 degrees), TURN SPEED, VIGNETTE, SEATED HEIGHT (up to 30 cm), VIBRATION, GAME HUD, TARGET CAM (all around you or on a screen), RECENTER (it counts down three seconds: look straight ahead), and ALL AS IT WAS. What you pick is meant to be kept, for a newer release too, and wins over `build\bf3vr.ini`.
+**VR SETTINGS:** TURN (smooth, or in steps of 30 or 45 degrees), TURN SPEED, VIGNETTE, SEATED HEIGHT (up to 30 cm), VIBRATION, GAME HUD, TARGET CAM (all around you or on a screen), TANK CONTROLS (the thumbsticks alone, or your hands' motion too: see [In the tank](#in-the-tank)), RESOLUTION (how sharp each eye's picture is: 75%, 87% or 100%, from the next time you start the game), RECENTER (it counts down three seconds: look straight ahead), and RETURN TO DEFAULT. What you pick is meant to be kept, for a newer release too, and wins over `build\bf3vr.ini`.
 
 ### Prompts, doors and stabs
 
@@ -349,6 +364,7 @@ With nothing to switch: TURN SPEED, VIGNETTE, SEATED HEIGHT, VIBRATION, GAME HUD
 |---|---|---|
 | **Knife swings** that hurt the moment the blade lands, and throw a man back | `knifeswing 1` | Yes. Not yet: its newest repair (it also killed men on the ground whom the blade never touched) |
 | **The SCAR-H's lever** pulled by one hooked finger | `scarhhook 1` | Yes |
+| **The tank by motion:** its two sticks tilted by your own hands | TANK CONTROLS in VR SETTINGS: MOTION | Yes, for a minute |
 | **A magazine held by its base,** standing on your palm | `magbase 1` | On the M4A1 only. It needs more work |
 | **More guns by hand:** Operation Guillotine's M98B (its bolt and magazine stay the game's); the train's M9 as a full gun; the M320 on its own | `m98b 1`; `trainpistol 1`; `m320alone 1` and `launchers 1` | No |
 | **Night Shift's loose things:** push the chairs, throw the video camera (the toy dinosaur is yours already) | `loosegrab 1` | No |
@@ -370,11 +386,14 @@ The changelog has the smaller ones, under **Off until you switch it on**.
 | Holsters off (the weapon buttons still switch guns) | `holsters 0` in `build\holsters.txt` |
 | No grenades by hand | make a file `build\grenades.txt` with `grenades 0` |
 | Sprint only while you hold the left stick's click in | `sprintlatch 0` |
+| The sticks taken as they are: no straight way ahead or back, and a slanted flick for crouching turns you too | `stickzone 0` |
+| Each eye's picture as it was before 0.2.1: made around straight ahead, black at the lens's outer edge | `lensfit 0` |
 | No fire modes on B; B for the knife instead | `fireselect 0`; `slotkeys 1` |
 | One gun back in the game's own hands | `mp7 0`, `asval 0`, `f2000 0`, `g36c 0`, `sg553 0`, `p90 0`, `m40a5 0` |
 | The M40A5's bolt and reload by the game itself | `bolt40 0` |
 | Ladders by the stick alone, up or down by where you look | `ladderhands 0` |
 | The tank, the jet, the gun on the tank's roof, the Humvee's and the truck's guns as in 0.1.24 | `tankseat 0`; `jetseat 0`; `roofgun 0`; `turretall 0` |
+| The tank without its inside: the gun's sight alone, as before | `tankcabin 0` |
 | Quick-time events by the buttons and keys alone; the stab prompts by the trigger alone; doors by the use button alone | `qte 0`; `knifeprompt 0`; `use 0` in `build\pickups.txt` |
 | Menus without the laser, and without VR SETTINGS; only VR SETTINGS gone; menus left to mouse and keyboard. (With the first two, what you picked in VR SETTINGS rests until you take the word out.) | `menulaser 0`; `vrpanel 0`; `menubuttons 0` |
 | Holding B opens no menu; it opens the menu in a fight too | `pausebutton 0`; `pauseguard 0` |
@@ -414,7 +433,8 @@ The window's words are new: tried in a test, not yet in a real start.
 - `build\launch.log` also says in plain words what's wrong with the OpenXR runtime, and with the OpenXR add-ons of other programs ("API layers") that load into every VR game. An add-on that can't load into this 32-bit game is turned off for this game alone, and named there.
 - Other programs that hook the game's picture can fight the mod: ReShade, 3DMigoto, DXVK, ENB, Special K, SweetFX, an ASI loader, x360ce. The launcher warns about any it finds in the game's folder, and `build\launch.log` names it. Rename its DLL while you play in VR (add `.off` to the end of its name), and rename it back afterwards.
 - Programs that draw over games (MSI Afterburner's RivaTuner, the Discord or NVIDIA overlays) do the same: if the headset stays dark or the game crashes as it starts, close them and try again.
-- Keep the game windowed: in full screen the mod can't size its picture for the headset.
+- The mod keeps the game in a window by itself, whatever FULLSCREEN says in the game's options (since 0.2.1). In 0.2.0 and before, a game in full screen left the **right eye black**: set OPTIONS, VIDEO, FULLSCREEN to OFF there, or get the newest release.
+- The EA app's in-game overlay has crashed one player's game as its picture changed size. If the game closes by itself, turn that overlay off in the EA app's settings and try again.
 
 **The headset connects, but there's no VR view and no gun in your hands, and `build\launch.log` says "bf3.exe build not known".** Battlefield 3 has been updated to a version this copy of the mod doesn't know, as on December 10, 2026. The mod then leaves the game alone, so that it can't crash because of it. Get the newest release from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases). If there's none for your game's version yet, please [report it](#reporting-a-problem).
 
@@ -434,7 +454,7 @@ The window's words are new: tried in a test, not yet in a real start.
 
 **The view is off to one side, too high or too low.** Sit or stand the way you play, look straight ahead, and hold the right stick's click for 1 s (or press F9). The headset's own recenter does it too (`follow_recenter=0` under `[controllers]` in `build\bf3vr.ini` turns that off).
 
-**Double vision, or the world too big or too small** (some headsets, wide ones most of all). With the headset on and the game's window in front, hold **Page Up** or **Page Down** for half a second, one step at a time, until the world looks life-size and both eyes meet. Each hold changes the zoom of the headset's picture by 5 degrees, and the mod remembers it in `build\bf3vr.player.ini`. To go back to the mod's own view, delete that file with the game closed.
+**Double vision, or the world too big or too small** (some headsets, wide ones most of all). With the headset on and the game's window in front, hold **Page Up** or **Page Down** for half a second, one step at a time, until the world looks life-size and both eyes meet. Each hold changes the zoom of the headset's picture by 5 degrees, and the mod remembers it in `build\bf3vr.player.ini`. A view of your own stays as wide as you made it, and may be black at its edges. To go back to the mod's own view, made for your headset's lenses, delete that file with the game closed.
 
 **The soldier crouches or walks by itself when you only lean** (easy to do seated). With the game closed, open `build\bf3vr.ini` in Notepad and add these lines at its end:
 
@@ -446,9 +466,12 @@ walk=0
 
 **Low frame rate or stutter.**
 - Set the headset to 72 Hz (the Index: 80 Hz).
-- With the game closed, lower `size` under `[window]` in `build\bf3vr.ini`. It's each eye's picture in pixels: 2400 by default, 106 degrees wide. At 2160 the view is 100 degrees wide, at 2000 about 95, at 1600 about 83: just as sharp, a little narrower, and much lighter for the graphics card. (A bigger `size` alone is a wider view, not a sharper one: for a sharper picture multiply `size` and `pixels_per_tangent` under `[stereo]` alike, 3200 with 1208.3. The resolution set in SteamVR or the headset doesn't change the game's picture.)
+- With the game closed, lower `size` under `[window]` in `build\bf3vr.ini`. It's each eye's picture in pixels: 2400 by default, 106 degrees wide (a headset that shows more gets more, up to 2752). At 2160 the view is 100 degrees wide, at 2000 about 95, at 1600 about 83: just as sharp, a little narrower (your headset may show black at its edges), and much lighter for the graphics card. It counts as long as RESOLUTION was never picked in VR SETTINGS: RETURN TO DEFAULT there takes a pick back, and the panel's other picks with it. (A bigger `size` alone is a wider view, not a sharper one: for a sharper picture see the next line. The resolution set in SteamVR or the headset doesn't change the game's picture.)
+- RESOLUTION back to 75%, if you raised it in VR SETTINGS. If the game no longer gets to its menu, delete `bf3vr.panel.ini` in the mod's `build` folder and in `%LOCALAPPDATA%\BF3 VR`.
 - Lower the game's own graphics settings in `build\gamesettings.txt`, and close programs you don't need.
 - Only with a magnified scope at your eye: `scopegov 1` (see [Useful words](#useful-words)).
+
+**A sharper picture.** RESOLUTION in VR SETTINGS: 75% is 2400 pixels for each eye, and how the mod comes; 87% is 2800, 100% is 3200. Close the game and start it again after you pick one. 100% is nearly twice as many pixels, so it needs a strong graphics card. A headset with a wide view gets more of them (a Steam Frame 2752 at 75% and 3584 at 100%): with one, an RTX 3080 held 72 pictures a second in Comrades' parking garage at 75%, and 55 at 100%. (Another size: multiply `size` under `[window]` and `pixels_per_tangent` under `[stereo]` in `build\bf3vr.ini` alike, with RESOLUTION never picked, or RETURN TO DEFAULT.)
 
 **Operation Guillotine stands still after the canal** (0.1.24 or older). It could take up to ten minutes. The level waits there for a gunner whose place is still taken by the last one's body, and the mod kept bodies for ten minutes. They go after the game's own 15 seconds now, which should cure it. On an older version: close the game, change `corpse_seconds=600` to `corpse_seconds=0` in `build\bf3vr.ini`, start again and load the last checkpoint.
 
@@ -598,6 +621,11 @@ OpenXR loader's own choice).
   mod widens the render, cull and first-person views each frame, and rescales the gun and arms'
   projection where it is uploaded to the graphics card, so they keep their real size. The
   headset image is shown at the same angle, so the world stays life-size.
+- **Each eye's picture made for its own lens** (on by default since 0.2.1; `lensfit 0` in `build\weapon.txt`: off): a lens sees farther
+  outward and down than inward and up, so a picture around straight ahead leaves a part of it black. The headset says how far each of
+  its lenses sees; each eye's window is moved outward and down to the middle of that, and made as wide as it takes, at the same
+  sharpness. The game draws the real world there. With RESOLUTION at 75% that is 2400 pixels an eye on a Quest 3 and 2752 on a Steam
+  Frame. See `docs/research/lens-fit.md`.
 - **Free hands** (Insert on/off, on by default): the gun is drawn in the hand that holds it, pointing
   where its controller points, held where the game's own hand holds it, with its scope and stock;
   the free glove follows its own controller, its fingers following yours: the trigger
@@ -744,6 +772,11 @@ OpenXR loader's own choice).
   mounted guns in both hands (`src/mountgun.h`, `src/turrethold.h`), the jet's back seat with Hawkins'
   whole body (`src/jetseat.h`, `src/jetwhole.h`), and the gunship's and the jet's targeting cameras all
   around you (`src/podrun.cpp`). `docs/research/tank.md`, `docs/research/mounted_gun.md`.
+- **The tank's inside**: the game goes on drawing the view outside, and the mod puts that picture on the
+  inside's upper screen and draws the rest itself, with its own light (`src/cabinrules.h`,
+  `src/cabindraw.h`, `src/cabinrun.cpp`). The steel, the sticks, the gloves and the toy are cut out of the
+  game's own files on the player's PC, so none of them is in this repository or the release.
+  `docs/research/tank-cabin.md`.
 - **A solid world**: the gun and the hands ask the game's own physics where the surfaces are
   (`src/solid.h`, `src/solidrun.cpp`), and an empty hand lies on them by the thing's drawn shape
   (`src/handglide.h`). What a level draws and its physics doesn't know, a crate or a barrel, has a shape
@@ -1007,7 +1040,7 @@ Windows' default output is the headset) to call the tester back when a test is r
   graphics card, and the census and scans that find what comes with a shot.
 - `src/holster.h`: the shoulders, the chest and the ribs; `src/pouch.cpp`: the belly.
 - `src/solidrun.cpp`: what stops the gun and the hands; `src/tankrun.cpp`, `src/mountseat.cpp`,
-  `src/jetwholerun.cpp`: the vehicles.
+  `src/jetwholerun.cpp`: the vehicles; `src/cabinrun.cpp`: the tank's inside.
 - `src/qtewatch.cpp`, `src/gripicon.h`: the quick-time events answered by a grip, and their [GRIP] sign.
 - `src/scopeview.cpp`: a magnified scope's own picture.
 - `src/headmove.h`, `src/headmove.cpp`: the head's place in the room: lean, walk and crouch.

@@ -76,6 +76,8 @@
 #include "brassrun.h"
 #include "bulletspeed.h"
 #include "buzzrun.h"
+#include "cabinown.h"
+#include "cabinrun.h"
 #include "gunrumblerun.h"
 #include "shotplace.h"
 #include "barestate.h"
@@ -136,6 +138,7 @@
 #include "knifereact.h"
 #include "stabkillrun.h"
 #include "stabprompt.h"
+#include "stickzone.h"
 #include "kobrafov.h"
 #include "leftlike.h"
 #include "lensaxes.h"
@@ -200,6 +203,7 @@
 #include "scopewords.h"
 #include "laserrows.h"
 #include "launchreport.h"
+#include "lensfitrun.h"
 #include "log.h"
 #include "markers.h"
 #include "menuwords.h"
@@ -2209,6 +2213,7 @@ void ReadWeaponSelection() {
         roofrun::ReadWords(nullptr);  // (the Abrams' roof gun: on by default, "roofgun 0" as before it)
         mountseat::SetJetSeat(true);  // (Going Hunting's jet seats handled: on by default, "jetseat 0" as before)
         tankrun::ReadBegin(), tankrun::ReadEnd();  // (Thunder Run's tank likewise: tankseat.h's words)
+        cabinrun::ReadBegin(), cabinrun::ReadEnd();  // (... and its inside to sit back in: on by default, "tankcabin 0" none)
         crewrun::WordsRead();  // (the tank missions' other seats: on by default, "droneseat 0", "quietseat 0" as before)
         mountseat::SetJetHead(true);  // (the back seat's look by the head: on by default, "jethead 0" the right stick)
         jethud::SetWords(jethud::Words{});  // (its helmet display drawn from the game camera's place for each eye: on by default, "jethud 0" as the game's)
@@ -2302,6 +2307,7 @@ void ReadWeaponSelection() {
         ground::ReadPropsWord(nullptr);  // (the crates without physics, as with no line: solidprops::kOnByDefault)
         palmflatrun::ReadWords("");  // (a hand laid flat on a wall as with no line: palmflat::kOnByDefault)
         eyetonerun::ReadWords("");  // (each eye's exposure and grain as with no line: eyetone::kOnByDefault)
+        lensfitrun::ReadWords("");  // (the pictures fitted to the lenses as with no line: lensfit::kOnByDefault)
         smokewatch::ReadWords("");
         leftout::ReadWords("", WatchSentAll);
         stockrun::ReadWords(nullptr);  // (the stock at the shoulder as with no line: stockhold.h's kOnByDefault)
@@ -2796,6 +2802,10 @@ void ReadWeaponSelection() {
     ownglow::ReadWord(text);  // ("ownglow 0/1": each eye its own answer to whether a lamp is seen, ownglow.h; its line taken out of the text)
     pickupshine::ReadWord(text);  // ("pickupshine 0/1", on with no line: the shine on a gun to pick up in both eyes at once; its line taken out of the text)
     finalerun::ReadWords(text);  // "jumpgrips", "mashcarry", "climbkey", "climbhands", "ridepistol", "flasheyes" (finale.h)
+    if (stickzone::ReadWord(text))  // "stickzone 0": the sticks without their straight ways, as before (stickzone.h; on with no line)
+        Log("Sticks: %s", stickzone::On() ? "the left one within 10 degrees of straight ahead or back walks exactly straight; the right one pushed down or up turns nothing (weapon.txt "
+                                            "stickzone 1, the default)"
+                                          : "as they come (weapon.txt stickzone 0)");
     g_partPin = !std::strstr(text, "partpin 0");
     hudplace::Words hudWords;  // "hudplace" and its words (hudplace.h), their defaults unless a line says otherwise
     jethud::Words jetHud;  // "jethud", "jethuddepth", "jethudscale", "jethudlog", "jethudboxes": the jet's helmet display, their defaults unless a line says otherwise
@@ -2833,6 +2843,7 @@ void ReadWeaponSelection() {
     aim::ReadBackWord(text);  // ("aimback", its line taken out before the chain sees it: aimback.h)
     gearrules::Words gearWords;  // "drysound", "gearsound", "leversound", "gearlog": each its default without its line
     tankrun::ReadBegin();
+    cabinrun::ReadBegin();
     gundetail::BeginWords();
     leverrun::BeginWords();
     smallwords::BeginWords();
@@ -2860,6 +2871,7 @@ void ReadWeaponSelection() {
     looselook::ReadWords(text);  // ("looseown", "loosedepth", "loosewalls", "loosetest", "loosesurvey": things on the ground, looselook.h)
     thermalview::ReadWords(text);  // (the thermal words: thermallook.h)
     eyetonerun::ReadWords(text);  // ("eyefx", "eyeexposure", "eyegrain": both eyes' exposure and film grain made alike, eyetone.h)
+    lensfitrun::ReadWords(text);  // ("lensfit": each eye's picture made for its own lens, lensfit.h)
     smokewatch::ReadWords(text);  // ("smokelog": what each eye is given of the half-size smoke, smokewatch.h)
     leftout::ReadWords(text, WatchSentAll);  // ("leftout": which of the game's draws the mod leaves out, and in which eye, leftout.h)
     for (char* line = text; line && *line;) {
@@ -2894,7 +2906,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (crewrun::Word(line) || tankrun::ReadWord(line)) {  // (Thunder Run's tank: tankseat.h; first, "steer" is inside its tanksteer)
+        if (crewrun::Word(line) || tankrun::ReadWord(line) || cabinrun::ReadWord(line)) {  // (Thunder Run's tank: tankseat.h; first, "steer" is inside its tanksteer)
             line = next;
             continue;
         }
@@ -2918,7 +2930,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (eyetonerun::Taken(line) || smokewatch::Taken(line) || leftout::Taken(line)) {
+        if (eyetonerun::Taken(line) || smokewatch::Taken(line) || leftout::Taken(line) || lensfitrun::Taken(line)) {
             line = next;
             continue;
         }
@@ -5482,6 +5494,7 @@ void ReadWeaponSelection() {
     podrun::WordsRead();
     mountseat::SetJetSeat(jetSeat != 0);  // (said as it changes)
     tankrun::ReadEnd();                   // (said as it changes)
+    cabinrun::ReadEnd();                  // (likewise)
     crewrun::WordsRead();
     mountseat::SetJetHead(jetHead != 0);  // (said as it changes)
     jethud::SetWords(jetHud);  // (said as they change)
@@ -20444,6 +20457,8 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
 }
 
 void STDMETHODCALLTYPE DrawIndexed0(ID3D11DeviceContext* c, UINT count, UINT start, INT base) {
+    if (cabinrun::OwnDraw())  // (the tank's inside, the mod's own drawing: none of what follows is for it. Here and in the immediate context's other hooks)
+        return g_origDrawIndexed[0](c, count, start, base);
     leftout::Watch watch(c, 'i', count, start);
     if (smokewatch::On())
         smokewatch::Asked(c, count), smokewatch::Plain(c, count);
@@ -20458,6 +20473,8 @@ void STDMETHODCALLTYPE DrawIndexed1(ID3D11DeviceContext* c, UINT count, UINT sta
 
 HRESULT STDMETHODCALLTYPE Map0(ID3D11DeviceContext* c, ID3D11Resource* r, UINT s, D3D11_MAP t, UINT f,
                                D3D11_MAPPED_SUBRESOURCE* m) {
+    if (cabinrun::OwnDraw())
+        return g_origMap[0](c, r, s, t, f, m);
     return Map(0, c, r, s, t, f, m);
 }
 HRESULT STDMETHODCALLTYPE Map1(ID3D11DeviceContext* c, ID3D11Resource* r, UINT s, D3D11_MAP t, UINT f,
@@ -20465,6 +20482,8 @@ HRESULT STDMETHODCALLTYPE Map1(ID3D11DeviceContext* c, ID3D11Resource* r, UINT s
     return Map(1, c, r, s, t, f, m);
 }
 void STDMETHODCALLTYPE Unmap0(ID3D11DeviceContext* c, ID3D11Resource* r, UINT s) {
+    if (cabinrun::OwnDraw())
+        return g_origUnmap[0](c, r, s);
     Unmap(0, c, r, s);
 }
 void STDMETHODCALLTYPE Unmap1(ID3D11DeviceContext* c, ID3D11Resource* r, UINT s) {

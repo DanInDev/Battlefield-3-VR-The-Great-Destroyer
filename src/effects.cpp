@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "ammo.h"
+#include "cabinown.h"
 #include "camera.h"
 #include "casings.h"
 #include "depth3d.h"
@@ -2035,6 +2036,8 @@ void ProbeDraw(ID3D11DeviceContext* ctx, DrawType type, UINT count, UINT instanc
 }
 
 void STDMETHODCALLTYPE Draw0(ID3D11DeviceContext* c, UINT count, UINT start) {
+    if (cabinrun::OwnDraw())  // (the tank's inside, the mod's own drawing: none of what follows is for it)
+        return g_origDraw[0](c, count, start);
     leftout::Watch watch(c, 'd', count, start);
     if (smokewatch::On())
         smokewatch::Plain(c, count);
@@ -2094,6 +2097,8 @@ void STDMETHODCALLTYPE Draw1(ID3D11DeviceContext* c, UINT count, UINT start) {
     g_origDraw[1](c, count, start);
 }
 void STDMETHODCALLTYPE DrawInstanced0(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, UINT first) {
+    if (cabinrun::OwnDraw())
+        return g_origDrawInstanced[0](c, count, instances, start, first);
     leftout::Watch watch(c, 'D', count, start);
     if (smokewatch::On())
         smokewatch::Asked(c, count * instances);
@@ -2123,6 +2128,8 @@ void STDMETHODCALLTYPE DrawInstanced1(ID3D11DeviceContext* c, UINT count, UINT i
 }
 void STDMETHODCALLTYPE DrawIndexedInstanced0(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, INT base,
                                              UINT first) {
+    if (cabinrun::OwnDraw())
+        return g_origDrawIndexedInstanced[0](c, count, instances, start, base, first);
     leftout::Watch watch(c, 'I', count, start);
     if (smokewatch::On())
         smokewatch::Asked(c, count * instances);

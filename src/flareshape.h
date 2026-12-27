@@ -20,6 +20,11 @@
 //   that adds less there stays as it is. The sky's own sun is another thing: src/skysun.h.
 // - a lamp's glow wider than 12 degrees from its middle: "lampglare" of its light from 24 degrees on, all of it at 12, between them between.
 //
+// Pictures each made for its own lens (lensfit.h; a Pimax): straight ahead isn't in their middle, and at another place in each eye's. The game lays a light's ghosts and halos along the line
+// from the light through the picture's middle, and tells how big and strong a part is by how far its light is from there: so each eye would have its ghosts in another direction. Two places
+// inside the function count from straight ahead instead (kFromAhead, kBackAt: src/ownglowrun.cpp hooks them): with c straight ahead and s the light, a part "along" the way is then at
+// s - 2 along (s - c). In a centred picture c is nothing and every number the game's own.
+//
 // Header only and pure but for the memory it's given: src/flareshaperun.cpp has the words, the lock and the lines, src/ownglowrun.cpp the hook, tools/flareshapetest.cpp all of it against
 // the game's own sums played by the test.
 #include <cmath>
@@ -64,6 +69,7 @@ struct View {
     float shape = 1;                     // wide by high, as it says
     float across = 1, up = 1;            // the picture's half for a tangent of one
     float offAcross = 0, offUp = 0;      // straight ahead in it
+    bool ahead = false;                  // the game counts from there for this call, not from the picture's middle
     float eye[3] = {};
     const uint8_t* clip = nullptr;
 };
@@ -106,7 +112,8 @@ inline bool Off(const View& v, const uint8_t* lamp, float& own, float& flat) {
     if (!(clip[3] > 1e-4f))
         return false;
     const float x = clip[0] / clip[3], y = clip[1] / clip[3], f = FlatHalf(v);
-    own = std::sqrt(x * x + y * y);
+    const float fromX = v.ahead ? x - v.offAcross : x, fromY = v.ahead ? y - v.offUp : y;
+    own = std::sqrt(fromX * fromX + fromY * fromY);
     const float a = (x - v.offAcross) / (v.across * f * kFlatShape), b = (y - v.offUp) / (v.up * f);
     flat = std::sqrt(a * a + b * b);
     if (!(own >= 0.0f) || !(flat >= 0.0f))
@@ -165,7 +172,14 @@ struct Words {
     int shape = kShape;
     float lamp = kLamp;
     float sun = 1.0f;  // ("whiteglare")
+    bool ahead = false;  // the ghosts through straight ahead, where the picture is off-centre
 };
+// The two places inside the game's function (from its start, the same in both builds), eight bytes of whole instructions at each that nothing jumps into. At the first the light's place in the
+// picture is in xmm4 and xmm5, and its distance from the middle is about to be counted; before the second twice that place is kept for the parts (their way along), and the place itself, at
+// [esp+40h] and [esp+44h], is only the parts' start from there on.
+inline constexpr uint32_t kFromAheadAt = 0x2F9, kBackAt = 0x452;
+inline constexpr uint8_t kFromAheadCode[8] = {0xF3, 0x0F, 0x5A, 0xCD, 0x66, 0x0F, 0x28, 0xD9};  // cvtss2sd xmm1,xmm5 | movapd xmm3,xmm1
+inline constexpr uint8_t kBackCode[8] = {0x66, 0x0F, 0x28, 0xD5, 0xF2, 0x0F, 0x59, 0xD0};       // movapd xmm2,xmm5 | mulsd xmm2,xmm0
 constexpr int kNumbers = 10;  // of a part: its two sizes, then the size's curve by place, then the light's
 constexpr size_t kNumberAt[kNumbers] = {kSizeAt, kSizeAt + 4, kSizeByPlace, kSizeByPlace + 4, kSizeByPlace + 8, kSizeByPlace + 12, kLightByPlace, kLightByPlace + 4, kLightByPlace + 8, kLightByPlace + 12};
 struct Was {
@@ -182,6 +196,7 @@ struct Done {
     uint32_t lamps = 0, dimmed = 0;
     float width = 1, height = 1;      // what the sizes were multiplied by
     bool flat = false;                // the flat game's own view: nothing touched
+    float ahead[2] = {};              // straight ahead in the picture (its half: 1), for the game to count from; nothing: its middle
 };
 
 // One lamp's parts. Its place in the picture is asked for once.
@@ -246,10 +261,12 @@ inline void ShapeLamp(const View& v, const Words& words, uint8_t* lamp, Done& do
 // Every lamp this call will draw (kind: the lamps of the half-size picture, or the others). False: the table isn't as read.
 inline bool Before(uint8_t* drawer, const uint8_t* view, uint32_t kind, const Words& words, Done& done) {
     done.parts.clear();
-    done.sun = {}, done.lamps = done.dimmed = 0, done.flat = false;
+    done.sun = {}, done.lamps = done.dimmed = 0, done.flat = false, done.ahead[0] = done.ahead[1] = 0.0f;
     View v;
     if (!ReadView(view, v))
         return true;
+    if (words.ahead && (std::fabs(v.offAcross) > 0.004f || std::fabs(v.offUp) > 0.004f) && std::fabs(v.offAcross) < 1.0f && std::fabs(v.offUp) < 1.0f)
+        v.ahead = true, done.ahead[0] = v.offAcross, done.ahead[1] = v.offUp;
     Shrink(v, done.width, done.height);
     if (done.width == 1.0f && done.height == 1.0f) {
         done.flat = true;  // (the flat game's own view: as it is, to the bit)
@@ -273,12 +290,14 @@ inline void After(Done& done) {
 void ReadWords(char* text);  // weapon.txt "flareshape", "whiteglare", "lampglare", taken out of its text; null: no file
 bool Wanted();               // whether the hook is wanted for these
 float White();               // the share of the sun's white glow's light to draw now: 1, but where its size can't be seen to (no hook)
+void SetAhead(bool can);     // whether the two places inside the function are hooked
 class Round {                // round one call of the game's
 public:
     Round(uint8_t* drawer, void* view, uint32_t kind);
     ~Round();
     Round(const Round&) = delete;
     Round& operator=(const Round&) = delete;
+    const float* Ahead() const;  // where the game is to count from in this call, across and up; null: from the picture's middle
 
 private:
     bool mine_ = false;

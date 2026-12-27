@@ -285,7 +285,7 @@ bool PlaceName(const Seen& s, float eyePixels, bool menu, Pair& out) {
     From(g_env.head, g_name.p, v);
     Placed at;
     at.x0 = g_name.n0[0], at.y0 = g_name.n0[1];
-    at.size = FlatSize(g_words.nameSize, eyePixels);
+    at.size = FlatSize(g_words.nameSize, g_env.eyes);
     at.aim = g_name.edge ? AimAt(g_env.head, g_env.eyes.ipd, g_name.p, EdgeOf(g_words.edgeDeg, g_env.eyes), g_words.edgeDepth)  // (one the game itself holds at its picture's edge: at the view's, as a marker)
                          : AimAt(g_env.head, g_env.eyes.ipd, g_name.p, 1000.0f, 0.0f);                      // (never held there: past it, it's out of the picture)
     at.whole = !at.aim.each;

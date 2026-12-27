@@ -1,7 +1,7 @@
 #pragma once
 // What the VR SETTINGS panel keeps, for good: bf3vr.panel.ini beside bf3vr.ini, and the same file in %LOCALAPPDATA%\BF3 VR, so that a new release unzipped into a
 // new folder starts with it. Each write carries a number one higher than the last; of the two files the higher counts, and the other is written from it. A
-// file cut short or not this one's counts as not there; a line it can't read is left out alone. "ALL AS IT WAS" writes the file with no choice in it, so an
+// file cut short or not this one's counts as not there; a line it can't read is left out alone. "RETURN TO DEFAULT" writes the file with no choice in it, so an
 // older copy never brings one back. No game calls: tools/vrmenutest.cpp.
 
 #include <windows.h>
@@ -17,7 +17,8 @@
 namespace vrkeep {
 
 constexpr const wchar_t* kFile = L"bf3vr.panel.ini";
-constexpr const char* kKeys[vrpanel::kSettings] = {"turn", "turn_degrees", "vignette", "seated_height_cm", "vibration", "game_hud", "target_cam_screen"};
+constexpr const char* kKeys[vrpanel::kSettings] = {"turn", "turn_degrees", "vignette", "seated_height_cm", "vibration", "game_hud", "target_cam_screen", "tank_motion",
+                                                   "resolution"};
 
 struct Kept {
     bool read = false;
@@ -28,7 +29,7 @@ struct Kept {
 inline std::string Text(const Kept& k) {
     std::string t =
         "; What was chosen on the VR SETTINGS panel beside the game's pause menu. It wins over bf3vr.ini and weapon.txt.\r\n"
-        "; \"ALL AS IT WAS\" on the panel takes it all out again; so does deleting this file and its copy in %LOCALAPPDATA%\\BF3 VR.\r\n"
+        "; \"RETURN TO DEFAULT\" on the panel takes it all out again; so does deleting this file and its copy in %LOCALAPPDATA%\\BF3 VR.\r\n"
         "[panel]\r\n";
     char line[80];
     std::snprintf(line, sizeof(line), "saved=%u\r\n", k.number);
@@ -118,6 +119,16 @@ inline Places PlacesFor(const std::wstring& folder, const std::wstring& local) {
         p.copy = own + L"\\" + kFile;
     }
     return p;
+}
+inline std::wstring Local() {  // %LOCALAPPDATA% ("" not known)
+    wchar_t local[MAX_PATH] = L"";
+    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+    return n && n < MAX_PATH ? local : L"";
+}
+// The newer of the two as they stand, nothing written: config.cpp's, for RESOLUTION, which counts before there is a panel.
+inline Kept Newest(const Places& p) {
+    const Kept beside = Read(p.beside), copy = Read(p.copy);
+    return !copy.read || (beside.read && beside.number >= copy.number) ? beside : copy;
 }
 enum class From : uint8_t { kNone, kBeside, kCopy };
 // At the start: the newer of the two, the other made alike. A file the player deleted alone comes back from its copy, as a new folder's does.

@@ -22,6 +22,27 @@ constexpr const wchar_t* kRefuseWord = L"BF3VR_PRETEND_REFUSE";    // paths it d
 constexpr const wchar_t* kUnboundWord = L"BF3VR_PRETEND_UNBOUND";  // paths a binding the player saved leaves out: taken, and bound to nothing
 constexpr const wchar_t* kSilentWord = L"BF3VR_PRETEND_SILENT";    // "1": no source named for an output, SteamVR's way
 constexpr const wchar_t* kLeastWord = L"BF3VR_PRETEND_LEAST";      // ms: a motor that gives nothing for a shorter pulse (Pulses' felt)
+// The headset as another one (2026-12-26: the mod had only ever run here as the Steam Frame's; the players' are Quests, an Index, Pimaxes). Each of the words here
+// can also stand in pretendxr.txt beside the DLL, a "NAME=value" a line (the game gets its environment from its launcher): the environment's go first.
+constexpr const wchar_t* kSystemWord = L"BF3VR_PRETEND_SYSTEM";    // what the headset calls itself
+constexpr const wchar_t* kFieldWord = L"BF3VR_PRETEND_FOV";        // the eyes' fields, degrees: the left's left, right, up, down, then the right's (eight numbers)
+constexpr const wchar_t* kApartWord = L"BF3VR_PRETEND_APART";      // mm between the eyes
+constexpr const wchar_t* kTurnedWord = L"BF3VR_PRETEND_TURNED";    // degrees each eye's screen is turned outward (the Index's, a Pimax's)
+constexpr const wchar_t* kSizeWord = L"BF3VR_PRETEND_SIZE";        // the picture it recommends for an eye: "2688 2784"
+constexpr const wchar_t* kHertzWord = L"BF3VR_PRETEND_HZ";         // its refresh, whatever the block says
+constexpr const wchar_t* kOffersWord = L"BF3VR_PRETEND_OFFERS";    // the extensions its runtime offers besides Direct3D 11's, a ';' between two ("none": none)
+constexpr const wchar_t* kAsFrameWord = L"BF3VR_PRETEND_ASFRAME";  // "1": the block's presses are what the Steam Frame's player presses, each taken as this
+                                                                   // controller's own button for it (the README's table): one film's hands for every controller
+// "1": the event "Local\bf3vr_pretend2_see" (the block's name with "_see") set, the next frame is written beside the DLL as each eye would see it: see_left.bmp,
+// see_right.bmp, both straight along the head (kSeePerTangent pixels a unit of tangent, kSeeAcross by kSeeDown units from the middle), grey past the eye's own
+// field, black inside it where no picture is; see.txt the numbers it was handed. "own": as a headset sees it that takes the picture for one of its own eye's
+// field, whatever field it is told (the Pimax's, 2026-12-17).
+constexpr const wchar_t* kSeeWord = L"BF3VR_PRETEND_SEE";
+constexpr const wchar_t* kSeePerWord = L"BF3VR_PRETEND_SEEPER";  // those pictures finer: pixels a unit of tangent, 100 to 1000 (kSeePerTangent without it)
+constexpr float kSeePerTangent = 400.0f, kSeeAcross = 2.2f, kSeeDown = 1.8f;
+// "1": another picture chain of this program made and let go of over and over by a thread of its own, as the mod's own start did once: EA's overlay keeps forgetting which is the game's then,
+// and meets every change of the game's picture's size like that (the game's box "DirectX Error" of 2026-12-26, src/d3d11_hook.cpp DropProbe).
+constexpr const wchar_t* kTrapWord = L"BF3VR_PRETEND_TRAP";
 
 // Buttons, each hand's own.
 enum Button : uint32_t {

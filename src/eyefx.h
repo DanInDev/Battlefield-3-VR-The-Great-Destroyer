@@ -24,6 +24,7 @@ namespace eyefx {
 // from its own blur chain on its own pictures: the first view's belongs to the left eye, the second's to the right, whatever viewport it is drawn with.
 constexpr uint64_t kDofByDistance = 0x94a5f6c1e17c947dull;
 constexpr uint64_t kClearMiddle = 0x2b2ca40a51aa1b4dull;
+constexpr uint64_t kBlood = 0x5553fe3fbb6528bbull;  // the player's hurt: blood and the red over the whole picture (two masks weighed by the draw's colour, red alone)
 inline bool IsDofComposite(uint64_t checksum) { return checksum == kDofByDistance || checksum == kClearMiddle; }
 
 // ---- The HUD's depth ----
@@ -71,16 +72,16 @@ struct Rect {
 };
 
 // A HUD draw's viewport as the game sets it (at the window's left edge, the HUD laid out in an eye's square: its middle at (eye / 2, eye / 2)), drawn k times
-// as big about that middle and moved dx to the right.
-inline Viewport Place(const Viewport& v, float eye, float k, float dx) {
+// as big about that middle and moved dx to the right and dy down.
+inline Viewport Place(const Viewport& v, float eye, float k, float dx, float dy = 0.0f) {
     const float c = 0.5f * eye;
-    return {c + k * (v.x - c) + dx, c + k * (v.y - c), k * v.w, k * v.h};
+    return {c + k * (v.x - c) + dx, c + k * (v.y - c) + dy, k * v.w, k * v.h};
 }
 // A scissor rectangle of the game's, placed alike: outward to whole pixels.
-inline Rect PlaceRect(const Rect& r, float eye, float k, float dx) {
+inline Rect PlaceRect(const Rect& r, float eye, float k, float dx, float dy = 0.0f) {
     const float c = 0.5f * eye;
-    return {static_cast<long>(std::floor(c + k * (static_cast<float>(r.left) - c) + dx)), static_cast<long>(std::floor(c + k * (static_cast<float>(r.top) - c))),
-            static_cast<long>(std::ceil(c + k * (static_cast<float>(r.right) - c) + dx)), static_cast<long>(std::ceil(c + k * (static_cast<float>(r.bottom) - c)))};
+    return {static_cast<long>(std::floor(c + k * (static_cast<float>(r.left) - c) + dx)), static_cast<long>(std::floor(c + k * (static_cast<float>(r.top) - c) + dy)),
+            static_cast<long>(std::ceil(c + k * (static_cast<float>(r.right) - c) + dx)), static_cast<long>(std::ceil(c + k * (static_cast<float>(r.bottom) - c) + dy))};
 }
 // The window's viewport (both eyes side by side, 2:1) laid into the left eye's square: what is at x of the window goes to x / 2, its rows as they are. It is
 // where the same draw lands when it comes with an eye's viewport (0, 0, eye, eye) instead. The right eye's copy is that moved an eye to the right, as ever.
@@ -104,7 +105,7 @@ inline Rect Intersect(const Rect& a, const Rect& b) {
 // right eye's alone (the ammo's piece is there). So the left eye's part is the left half moved right, the right eye's own is the right half moved left and
 // scaled about the right eye's middle, and the copy is the left half moved a whole eye right less the share; each cut where its half ends, so a move never
 // shows the other half's edge (moved left, the copy showed the window's middle at the right eye's far edge, and the left eye's cut lost the right half). A
-// draw laid in the eye's own square has nothing past its half: the same cuts take nothing from it. x only: rows are the eye's own.
+// draw laid in the eye's own square has nothing past its half: the same cuts take nothing from it. x only: rows are the eye's own (moved alike in both: Place's dy).
 struct EyeSplit {
     float leftDx = 0.0f, rightDx = 0.0f, copyDx = 0.0f;  // Place's dx for the left eye's part, the right half's own, and the left half's copy
     long leftEnd = 0, rightFrom = 0, copyEnd = 0;         // cut to [0, leftEnd), [rightFrom, 2 eye) and [eye, copyEnd) of the window
@@ -121,6 +122,12 @@ inline EyeSplit SplitForEyes(float eye, float k, float shift) {
     s.copyEnd = static_cast<long>(std::min(2.0f * eye, std::ceil(placed(eye, s.copyDx))));
     return s;
 }
+
+// ---- What lies over an eye's whole picture ----
+// Blood, the drops and the dirt a level hangs on the screen: one picture over the whole of an eye's, seen as lying far off, so in one direction for both eyes. While both pictures are
+// about straight ahead that is the same place of each. With each made for its own lens (lensfit.h; a Pimax) straight ahead is at another place of each: it's laid about that then, as the
+// HUD is (shift: the left eye's moved right by it, the right eye's left; down: both), and so much bigger that it still reaches every corner.
+inline float CoverScale(float eye, float shift, float down) { return eye > 1.0f ? 1.0f + 2.0f * (std::max(std::fabs(shift), std::fabs(down)) + 1.0f) / eye : 1.0f; }
 
 // ---- The sky ----
 // The sky's pixel shaders (111 of them in the 4251 dumped, 2026-11-25: with and without clouds, the panoramic backdrop, fog) share one set of constants:

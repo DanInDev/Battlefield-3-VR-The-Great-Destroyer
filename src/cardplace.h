@@ -1,6 +1,7 @@
 #pragma once
 // Where a card stands (cardshow.h): low in front, clear of the sight and the cross, at arm's length and a half, the same place for both eyes.
 //   On foot it goes with him and is drawn softly after his look, upright by the world: still while he looks about a little.
+//   In the tank's cabin (cabinrun.h) it stands before the screen there, not behind it: nearer, and as large to the eye.
 //   In a seat it stands in front of the seat, where he looked as it came up, and turns with the seat (a tank's turret, a jet in its roll). Only when he has
 //   looked away from it for a while does it come round in front of him again; and when he looks down onto it (at men beside the road, over a gun's sight) it
 //   makes way, down to under his look, and comes back up once he looks up again.
@@ -18,6 +19,7 @@ using gripicon::Camera;
 using gripicon::kDegree;
 
 constexpr float kAway = 1.30f;          // m
+constexpr float kAwayCabin = 0.44f;     // ... in the tank's cabin: its screens are half a metre from his eyes, and what is drawn over them but stands behind them can't be looked at
 constexpr float kDegrees = 14.0f;       // the words' width at its most, as seen (cardart.h kWordsWide)
 constexpr float kUnder = 15.5f;         // degrees: the ring's middle under the middle of the look
 constexpr float kAsideDriving = -16.0f; // ... and in the tank's driver's seat so far to its left: under the look lies the tank's own line there (CANNON AP RDY, 20 under; it and the little tank beside it reach
@@ -55,8 +57,9 @@ struct Stand {
     bool have = false, seat = false;
     float yaw = 0.0f, pitch = 0.0f;  // degrees: right of the frame's front, over its level
     // seatRows: the seat's own axes (SeatOf), null on foot. moved: where his head is in them, m (null: it isn't known). fresh: a card that comes up with none
-    // before it. aside: degrees to the right of the look it stands (kAsideDriving). Gives where it stands and how it lies in the world.
-    bool Step(const Camera& c, const float* seatRows, const float* moved, double dt, bool fresh, gripicon::Placed& p, float aside = 0.0f) {
+    // before it. aside: degrees to the right of the look it stands (kAsideDriving). away: m from his eyes; one that is up glides there. Gives where it stands
+    // and how it lies in the world.
+    bool Step(const Camera& c, const float* seatRows, const float* moved, double dt, bool fresh, gripicon::Placed& p, float aside = 0.0f, float away = kAway) {
         Frame f;
         if (seatRows)
             std::memcpy(f.rows, seatRows, sizeof(f.rows));
@@ -69,6 +72,7 @@ struct Stand {
         const float wantYaw = !level && have ? lookYaw : Turned(lookYaw + aside), wantPitch = (std::min)(lookPitch - kUnder, kHighest);
         if (seat != (seatRows != nullptr))
             fresh = true, seat = seatRows != nullptr;
+        away_ = !have || fresh ? away : away_ + (away - away_) * (1.0f - std::exp(-static_cast<float>(dt) * kSoft));
         if (!have || fresh) {
             yaw = wantYaw, pitch = wantPitch;
             have = true, going_ = low_ = false, lost_ = near_ = 0.0;
@@ -101,7 +105,7 @@ struct Stand {
         const float up[3] = {-std::sin(a) * std::sin(b), std::cos(b), std::cos(a) * std::sin(b)};
         for (int i = 0; i < 3; ++i) {
             const auto world = [&](const float* v) { return f.rows[i] * v[0] + f.rows[3 + i] * v[1] + f.rows[6 + i] * v[2]; };
-            p.at[i] = c.eye[i] + kAway * world(to);
+            p.at[i] = c.eye[i] + away_ * world(to);
             p.right[i] = world(right), p.up[i] = world(up);
         }
         if (seat && moved) {  // (he leans: the card stays where it is)
@@ -113,15 +117,15 @@ struct Stand {
             for (int i = 0; i < 3; ++i)
                 p.at[i] -= k * (f.rows[i] * by[0] + f.rows[3 + i] * by[1] + f.rows[6 + i] * by[2]);
         }
-        p.distance = kAway;
-        p.unit = 2.0f * kAway * std::tan(0.5f * kDegrees * kDegree) / kWordsUnits;
+        p.distance = away_;
+        p.unit = 2.0f * away_ * std::tan(0.5f * kDegrees * kDegree) / kWordsUnits;
         p.ok = std::isfinite(p.at[0]) && std::isfinite(p.at[1]) && std::isfinite(p.at[2]);
         return p.ok;
     }
     void Forget() { *this = Stand{}; }
 
 private:
-    float from_[3] = {};
+    float from_[3] = {}, away_ = kAway;
     bool going_ = false, low_ = false;  // low_: it made way for a look down
     double lost_ = 0.0, near_ = 0.0;
 };

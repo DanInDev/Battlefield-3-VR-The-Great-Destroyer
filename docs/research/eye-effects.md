@@ -163,3 +163,18 @@ reddish haze with round spots over the picture: missing in one eye for one pictu
 the eye that asked in the bytes the game leaves free beside it; the other eye's questions are put out of sight while an eye reads, and the lamp's number is the eye's own. Nothing else of
 the game's is touched, nothing is drawn. What stays the game's: a lamp's answer is one to two pictures old, so a hand moved very fast before a lamp shows its glow that much late, in either eye alike.
 tools/ownglowtest.cpp plays the game's two functions and the card's delay: the fault with every delay from half a picture to three and a half, none of it with the word on.
+
+## Pictures that aren't centred (2026-12-26, on for every headset)
+
+Since 0.2.1 each eye's picture is made for its own lens (lens-fit.md): straight ahead isn't in its middle, and not at the same place in the two. So every pass above that lies "over the whole
+picture" had to be looked at again.
+
+| Pass | Off-centre |
+|---|---|
+| The world, the hands, the sky, depth, HBAO, fog | right: they go by the eye's own projection (the sky by `skyrays`, on by itself then) |
+| Blood, the red of a hit, drops, a level's own dirt | laid about straight ahead, one direction for both eyes, a little larger so every corner is covered (`CoverScale`); seen in Thunder Run, Rock and a Hard Place, Night Shift |
+| The dark rim | around each lens' own middle and as wide as its field (rimshift.cpp) |
+| The dirt a light shows on the glass, a light's ghosts and halos | flares.md |
+| The pause menu's and a wound's tint | right: even over the whole picture, no brighter strip at an edge; seen |
+
+`lensfit 1 1 0` lays them about the picture's own middle again: 26 degrees apart in the two eyes, in Thunder Run's desert.

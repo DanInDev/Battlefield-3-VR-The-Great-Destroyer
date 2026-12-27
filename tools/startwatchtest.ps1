@@ -11,6 +11,8 @@
 #   w6  the report's verdict on made-up logs: the mod in the last start or not, started since without it (each once, however Steam writes it), closed, crashed, not answering, Steam waiting or
 #       not, a -Check looked past, nothing there at all
 #   w7  the EA app's harmless lines: marked, others kept; the report's own section on a made-up log
+#   w8  a key for what the mod presses and the game's controls have none for (tools\gamesettings.ps1 GsKeysApply): the empty place filled, a taken key not
+#       taken again, an action on the mouse alone, nothing touched where nothing's missing, the same actions and keys as src\keybind.h
 #   tools\startwatchtest.ps1 [-Words]   (from anywhere; -Words prints every line of the windows in w4). The exit code is the number failed.
 param([switch]$Words)
 $ErrorActionPreference = 'Stop'
@@ -363,6 +365,30 @@ try {
     $changed = @($v | Where-Object { (RepPrivate $_) -cne $_ })
     $order = $text['report.ps1'].IndexOf("RepSection 'In short'") -gt 0 -and $text['report.ps1'].IndexOf("RepSection 'In short'") -lt $text['report.ps1'].IndexOf("RepSection 'The mod'")
     Check 'w7b' (-not $changed.Count -and $order) ('the verdict comes first in the report and passes its privacy filter unchanged ({0} of {1} lines changed)' -f $changed.Count, $v.Count)
+
+    . (Join-Path $PSScriptRoot 'gamesettings.ps1')
+    function KeyLines([string]$action, [int]$slot, [int]$button, [int]$type = 0, [string]$end = "`n") {
+        (@("axis 0", "button $button", "negate 0", "type $type") | ForEach-Object { "GstKeyBinding.infantry.$action.$slot.$_$end" }) -join ''
+    }
+    # (as the player's report has them: walking on the number pad, use on Up, reload on J, no key for crouch, crouch while held and prone)
+    $head = "GstInput.MouseSensitivity 1`n" + (KeyLines 'ConceptCrawl' 0 11 2); $tail = "GstRender.FullscreenEnabled 0`n"
+    $kept = (KeyLines 'ConceptInteract' 0 200) + (KeyLines 'ConceptJump' 0 75) + (KeyLines 'ConceptReload' 0 36)
+    $theirs = $head + (KeyLines 'ConceptCrouch' 0 255) + (KeyLines 'ConceptCrouchOnHold' 0 0) + $kept + (KeyLines 'ConceptProne' 0 255) + $tail
+    $r = GsKeysApply $theirs; $again = GsKeysApply $r[0]
+    $right = $head + (KeyLines 'ConceptCrouch' 0 45) + (KeyLines 'ConceptCrouchOnHold' 0 29) + $kept + (KeyLines 'ConceptProne' 0 44) + $tail
+    Check 'w8a' ($r[0] -ceq $right -and ($r[1] -join ', ') -eq 'crouch (X), prone (Z), crouch while held (Left Ctrl)' -and -not $again[1].Count -and $again[0] -ceq $right) (
+        'no key for crouch and prone: set {0}; every other line as it was; a second start sets nothing more' -f ($r[1] -join ', '))
+    $taken = (KeyLines 'ConceptMeleeAttack' 0 44 0 "`r`n") + (KeyLines 'ConceptInteract' 0 3 1 "`r`n") + (KeyLines 'ConceptProne' 0 255 0 "`r`n") + (KeyLines 'ConceptReload' 0 210 0 "`r`n")
+    $r = GsKeysApply $taken
+    $right = (KeyLines 'ConceptMeleeAttack' 0 44 0 "`r`n") + (KeyLines 'ConceptInteract' 0 3 1 "`r`n") + (KeyLines 'ConceptInteract' 1 18 0 "`r`n") + (KeyLines 'ConceptProne' 0 22 0 "`r`n") +
+             (KeyLines 'ConceptReload' 0 210 0 "`r`n") + (KeyLines 'ConceptReload' 1 19 0 "`r`n")
+    Check 'w8b' ($r[0] -ceq $right) ('prone with Z taken, use on the mouse alone, reload on Insert (the mod''s own key): set {0}' -f ($r[1] -join ', '))
+    $full = (KeyLines 'ConceptCrouch' 0 45) + (KeyLines 'ConceptProne' 0 82); $none = "GstRender.FullscreenEnabled 1`n"
+    Check 'w8c' ((GsKeysApply $full)[0] -ceq $full -and -not (GsKeysApply $full)[1].Count -and (GsKeysApply $none)[0] -ceq $none -and -not (GsKeysApply $none)[1].Count) (
+        'nothing touched with a key for each, nor in a file with no key bindings')
+    $source = [IO.File]::ReadAllText((Join-Path $root 'src\keybind.h'))
+    $off = @($gsKeys | Where-Object { $source -notmatch ('\{"' + $_[0] + '", -1, 0x' + $_[1].ToString('X2') + ', "' + [regex]::Escape($_[2]) + '"\}') -or -not $gsKeyNames.ContainsKey($_[1]) })
+    Check 'w8d' (-not $off.Count -and -not @($gsSpare | Where-Object { -not (GsSendable $_) -or -not $gsKeyNames.ContainsKey($_) }).Count) ('the actions and keys are src\keybind.h''s ({0} of {1} differ)' -f $off.Count, $gsKeys.Count)
 } catch {
     Check 'w0' $false ('the checks themselves failed: {0} ({1})' -f $_.Exception.Message, ($_.ScriptStackTrace -replace "`r?`n", ' < '))
 } finally {

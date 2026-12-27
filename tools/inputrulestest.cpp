@@ -120,6 +120,7 @@
 #include "../src/ejectkey.h"
 #include "../src/heldkeys.h"
 #include "../src/inputrules.h"
+#include "../src/stickzone.h"
 #include "../src/keybind.h"
 #include "../src/pickrules.h"
 #include "../src/snipezoom.h"
@@ -2940,6 +2941,86 @@ void RowOneRound() {
     Report("22f", "FireButton asks it last, and only the trigger really let go of starts it anew", wired, "%s", input.empty() ? "src\\input.cpp not read" : "in place");
 }
 
+// The sticks' straight ways (stickzone.h; two wishes of a player's, 2026-12-26: a dead zone of a few degrees for walking straight ahead and back, and no spinning round while the right
+// stick is pulled down for the crouch).
+void RowStickZone() {
+    const auto at = [](float degrees, float length, float& x, float& y) {  // (degrees from straight ahead, to the right)
+        x = length * std::sin(degrees * kPi / 180.0f), y = length * std::cos(degrees * kPi / 180.0f);
+    };
+    const auto off = [](float x, float y) { return std::atan2(std::fabs(x), std::fabs(y)) * 180.0f / kPi; };
+    int straight = 0, sides = 0, lengths = 0, back = 0, cases = 0;
+    float jump = 0.0f, most = 0.0f, last = 0.0f;
+    for (int d = -1800; d <= 1800; ++d)
+        for (const float length : {0.2f, 0.6f, 1.0f}) {
+            float x, y;
+            at(d * 0.1f, length, x, y);
+            const stickzone::Push p = stickzone::Walk(x, y);
+            const float was = off(x, y), is = off(p.x, p.y);
+            ++cases;
+            straight += was < 9.99f && std::fabs(p.x) > 1e-6f;
+            lengths += std::fabs(std::sqrt(p.x * p.x + p.y * p.y) - length) > 1e-4f;
+            sides += (p.x * x < -1e-6f) || (p.y * y < -1e-6f) || (was > 89.9f && is < 89.5f);
+            back += is > was + 1e-2f;
+            most = std::max(most, was - is);
+            if (length == 1.0f) {
+                if (d > -1800)
+                    jump = std::max(jump, std::fabs(is - last));
+                last = is;
+            }
+        }
+    Report("27a", "the left stick within 10 degrees of straight ahead or back is exactly that; beyond it nothing jumps, no push changes its side or its length, and none is moved more than "
+                  "those 10 degrees",
+           straight == 0 && sides == 0 && lengths == 0 && back == 0 && jump < 0.13f && most < 10.01f, "%d cases: crooked %d, sides %d, lengths %d, outward %d, a tenth of a degree moves it %.3f at most, moved %.2f",
+           cases, straight, sides, lengths, back, jump, most);
+    {
+        // The walk whole: 8 degrees off with the head turned 40 degrees goes exactly along the head; straight to the side stays that; at rest, not a number: as they came.
+        float x, y;
+        at(8.0f, 1.0f, x, y);
+        const stickzone::Push p = stickzone::Walk(x, y), side = stickzone::Walk(1.0f, 0.0f), rest = stickzone::Walk(0.0f, 0.0f), bad = stickzone::Walk(kNaN, 0.5f);
+        const inputrules::MoveOut o = inputrules::GameMove(p.x, p.y, 40.0f * kPi / 180.0f, false), pure = inputrules::GameMove(0.0f, 1.0f, 40.0f * kPi / 180.0f, false);
+        Report("27b", "8 degrees beside straight ahead walks exactly where the head faces; pure sideways, a stick at rest and one not a number stay as they came",
+               std::fabs(o.gameX - pure.gameX) < 1e-5f && std::fabs(o.gameY - pure.gameY) < 1e-5f && side.x == 1.0f && side.y == 0.0f && rest.x == 0.0f && rest.y == 0.0f && std::isnan(bad.x) && bad.y == 0.5f,
+               "%.4f %.4f for %.4f %.4f; side %.2f %.2f", o.gameX, o.gameY, pure.gameX, pure.gameY, side.x, side.y);
+    }
+    {
+        // The right stick all round, by half degrees: where the stance takes it nothing turns; from 50 degrees off on the turn is the whole of before; between them it only grows, the same way.
+        int spins = 0, lost = 0, wrong = 0, falls = 0;
+        for (const float length : {0.85f, 1.0f})
+            for (const int way : {1, -1})
+                for (const float sign : {1.0f, -1.0f}) {
+                    float before = 0.0f;
+                    for (int d = 0; d <= 180; ++d) {
+                        float x, y;
+                        at(d * 0.5f, length, x, y);
+                        x *= sign, y *= way;
+                        const float t = stickzone::Turn(x, y);
+                        spins += stickzone::Upright(x, y) && t != 0.0f;
+                        lost += d * 0.5f > 50.3f && t != x;
+                        wrong += t * x < 0.0f || std::fabs(t) > std::fabs(x) + 1e-6f;
+                        falls += std::fabs(t) < before - 1e-6f;
+                        before = std::fabs(t);
+                    }
+                }
+        Report("27c", "the right stick pushed down or up as the stance takes it turns nothing; from 50 degrees beside that the turn is whole, as ever; between, it only grows",
+               spins == 0 && lost == 0 && wrong == 0 && falls == 0 && stickzone::Turn(1.0f, -0.4f) == 1.0f && stickzone::Turn(-0.7f, 0.0f) == -0.7f && stickzone::Turn(0.0f, 0.0f) == 0.0f,
+               "spins %d, lost %d, wrong way %d, falls %d", spins, lost, wrong, falls);
+    }
+    {
+        // The word: no line on, "stickzone 0" as before it, the last line counts, one commented out is none.
+        const bool none = (stickzone::ReadWord("heldlog 1\nwindowfit 1\n"), stickzone::On()), zero = (stickzone::ReadWord("heldlog 1\r\n  stickzone 0\r\n"), stickzone::On());
+        const stickzone::Push p = stickzone::Walk(0.1f, 0.9f);
+        const bool as = p.x == 0.1f && p.y == 0.9f && stickzone::Turn(0.4f, -0.9f) == 0.4f && !stickzone::Upright(0.4f, -0.9f) && stickzone::Upright(0.3f, -0.9f);
+        const bool last = (stickzone::ReadWord("stickzone 0\nstickzone 1\n"), stickzone::On()), off0 = (stickzone::ReadWord("stickzone 0"), stickzone::On()),
+                   note = (stickzone::ReadWord("# stickzone 0\n"), stickzone::On());
+        Report("27d", "weapon.txt \"stickzone 0\" gives both sticks as before; no line, or one commented out: on; the last line counts", none && !zero && as && last && !off0 && note, "%d %d %d %d %d %d", none,
+               zero, as, last, off0, note);
+    }
+    const std::string input = ReadSource("src\\input.cpp");
+    const bool wired = input.empty() || (input.find("stickzone::Walk(move.x, move.y)") != std::string::npos && input.find("stickzone::Walk(move.x, move.y)") < input.find("inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow)") &&
+                                         input.find("stanceQuiet ? rightStick.x : stickzone::Turn(rightStick.x, rightStick.y)") != std::string::npos);
+    Report("27e", "the walk and the turn on foot ask them; a gun's or a vehicle's seat has its stick as it comes", wired, "%s", input.empty() ? "src\\input.cpp not read" : "in place");
+}
+
 }  // namespace
 
 int main() {
@@ -2969,6 +3050,7 @@ int main() {
     RowTubeDryFilmFresh();
     RowANeverJumps();
     RowOneRound();
+    RowStickZone();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

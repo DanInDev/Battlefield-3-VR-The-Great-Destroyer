@@ -32,6 +32,12 @@ void Step(const XrPosef& head);
 extern std::atomic<bool> g_up;
 inline bool Up() { return g_up.load(std::memory_order_relaxed); }  // one is up or comes: the eyes' cameras are wanted (gripicon_run.cpp), and no new tip begins (tutorial_run.cpp)
 void EyePicture(int picture, const gripicon::Camera& camera);
-void Present(IDXGISwapChain* swap);
+// Once a finished picture. late: the mod has drawn over the whole of it since (the tank's inside, cabinrun.h), and the card comes on top of that, by the eyes that
+// was drawn for: their camera in the room, and the head's turn (x y z w) and place there. Null: by the cameras EyePicture was given.
+struct Late {
+    const gripicon::Camera* camera;
+    float turn[4], head[3];
+};
+void Present(IDXGISwapChain* swap, const Late* late = nullptr);
 
 }  // namespace cardrun

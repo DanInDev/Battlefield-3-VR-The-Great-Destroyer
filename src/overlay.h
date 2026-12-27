@@ -35,6 +35,9 @@ void SetKeepDamageArcs(bool keep);
 
 // From the Present hook: a new frame's pictures follow.
 void NewFrame();
+// The game is about to give its picture another size, at whatever place in a frame (on the drawing thread): what's kept of the old one till the frame's end is let go, or the change
+// fails and the game stops with its "DirectX Error" box (seen on 2026-12-26: a headset put on in the level, its lens another than the last one's).
+void BeforeResize();
 
 // weapon.txt "tail": log the next frame's choices. "hudfix N": a HUD experiment (0 none).
 void LogNextFrame();

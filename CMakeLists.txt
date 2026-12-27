@@ -167,6 +167,15 @@ add_library(bf3vr SHARED
     src/shaders.cpp
     src/postpin.cpp
     src/eyetonerun.cpp
+    src/lensfitrun.cpp
+    src/cabindraw.cpp
+    src/cabinhands.cpp
+    src/cabinmake.cpp
+    src/cabinmap.cpp
+    src/cabinrules.cpp
+    src/cabinrun.cpp
+    src/cabinspace.cpp
+    src/rimshift.cpp
     src/laserdot.cpp
     src/laserdotdraw.cpp
     src/lightmoverun.cpp
@@ -894,6 +903,47 @@ target_compile_definitions(viewturntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(offcentretest tools/offcentretest.cpp)
 target_compile_definitions(offcentretest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# Each eye's picture made for its own lens (src/lensfit.h, src/rimpatch.h; src/lensfitrun.cpp with the settings, the views and the log made up): the window's move, size and angle for every headset's numbers, the middle turn
+# of eyes turned outward, nothing stretched (a direction's place and size against the picture before), the dark rim's middle and reach, the word and the kept file.
+add_executable(lensfittest tools/lensfittest.cpp src/lensfitrun.cpp)
+target_compile_definitions(lensfittest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(lensfittest PRIVATE d3d11 d3dcompiler)
+
+# The tank's cabin (docs/research/tank-cabin.md), offline. Its steel: rays, the nearest face, a ball pushed at every wall and into every corner, the corners' light.
+add_executable(cabinspacetest tools/cabinspacetest.cpp src/cabinspace.cpp)
+target_compile_definitions(cabinspacetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... its rules: in and out by both grips, the seat, the hands on the sticks, the sticks by thumb and by motion, the toy; at 60, 72, 90 and 120 pictures a second.
+add_executable(cabinrulestest tools/cabinrulestest.cpp src/cabinrules.cpp src/cabinspace.cpp src/cabinhands.cpp src/handpose.cpp)
+target_compile_definitions(cabinrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... its gloves and arms: every bone in every hold, no finger in the thing it holds, no arm torn from its hand.
+add_executable(cabinhandstest tools/cabinhandstest.cpp src/cabinhands.cpp src/cabinspace.cpp src/handpose.cpp)
+target_compile_definitions(cabinhandstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... and where those holds come from: fits them to the player's own meshes and prints the rows of src/cabinholds.h (by hand, not in the self-test).
+add_executable(cabinholdfit tools/cabinholdfit.cpp src/handpose.cpp)
+target_compile_definitions(cabinholdfit PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... its picture, on this PC's card or Windows' software device: pictures of every view with a folder given, the context left as found, the colours.
+add_executable(cabindrawtest tools/cabindrawtest.cpp src/cabindraw.cpp src/cabinhands.cpp src/cabinspace.cpp src/handpose.cpp)
+target_compile_definitions(cabindrawtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(cabindrawtest PRIVATE d3d11 d3dcompiler dxgi)
+
+# ... its file, made from this PC's own copy of the game where there is one (SKIP without): the same bytes as tools/cabindata.py's, damaged and stopped reads.
+add_executable(cabinmaketest tools/cabinmaketest.cpp src/cabinmake.cpp src/cabinspace.cpp)
+target_compile_definitions(cabinmaketest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... the marks on its map, from made-up lists of the game's.
+add_executable(cabinmaptest tools/cabinmaptest.cpp src/cabinmap.cpp)
+target_compile_definitions(cabinmaptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# ... and all of it in the running game (src/cabinrun.cpp, cabinways.h) round a made-up one: the full view untouched, the gun's mark in the monitor's middle for both
+# eyes, the controls handed on, a pause, a scene, another size, let go of and made again. Its second half needs the cabin's file (SKIP without).
+add_executable(cabinruntest tools/cabinruntest.cpp src/cabinrun.cpp src/cabinrules.cpp src/cabinspace.cpp src/cabinhands.cpp src/cabindraw.cpp src/handpose.cpp)
+target_compile_definitions(cabinruntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(cabinruntest PRIVATE OpenXR::headers d3d11 d3dcompiler dxgi)
+
 # A scripted scene's straight ahead (src/sceneview.h, header only, with src/viewturn.h's turn, as camera.cpp and xr_runtime.cpp run them): the head's
 # yaw, the turn bit for bit as before at the room's own, the owner's breach of 2026-11-26 (its forward shown at his face from the first picture, the
 # head about after it), the scene's end (no jump), a ride's one latch, the scenes' numbering (Comrades' drive, the interrogation's retries, Semper
@@ -1053,6 +1103,11 @@ target_link_libraries(m67roundtest PRIVATE OpenXR::headers)  # pouch.h's XrPosef
 # project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The game's shaders made before the mod was in, found with their code in its memory (src/lateshaders.h, header only).
+add_executable(lateshaderstest tools/lateshaderstest.cpp)
+target_compile_definitions(lateshaderstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(lateshaderstest PRIVATE d3d11 d3dcompiler)
 
 # Faster bullets (src/bulletspeed.h, header only, as ammo.cpp, recoilrun.cpp and skin.cpp run it): weapon.txt's "bulletspeed", its rule and its cap,
 # the mark the readers read the game's own speed back from, launchers and scripted things left alone, the step on made-up memory. Reads nothing.

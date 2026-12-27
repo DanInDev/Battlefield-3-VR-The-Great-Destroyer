@@ -72,8 +72,8 @@ struct Painter {
         const SolidBrush brush(c);
         g.DrawString(t.c_str(), static_cast<int>(t.size()), &font, PointF(x, middle + size * 0.05f), &f, &brush);
     }
-    // ... its letters apart by `apart`. How wide it is.
-    float Spaced(const std::wstring& t, float x, float middle, float size, float apart, const Color& c, Side side = kLeft, int style = FontStyleRegular) {
+    // Where each letter of a line stands, `apart` from the last; the line is as wide as its end less `apart`.
+    std::vector<float> Letters(const std::wstring& t, float size, float apart, int style) {
         const Font font(Family(), size, style, UnitPixel);
         StringFormat f(StringFormat::GenericTypographic());
         f.SetFormatFlags(f.GetFormatFlags() | StringFormatFlagsMeasureTrailingSpaces);
@@ -83,6 +83,11 @@ struct Painter {
             g.MeasureString(t.c_str(), static_cast<int>(i + 1), &font, PointF(0, 0), &f, &box);
             at[i + 1] = box.Width + apart * (i + 1);
         }
+        return at;
+    }
+    // ... its letters apart by `apart`. How wide it is.
+    float Spaced(const std::wstring& t, float x, float middle, float size, float apart, const Color& c, Side side = kLeft, int style = FontStyleRegular) {
+        const std::vector<float> at = Letters(t, size, apart, style);
         const float wide = at.back() - apart, left = side == kLeft ? x : side == kMiddle ? x - 0.5f * wide : x - wide;
         for (size_t i = 0; i < t.size(); ++i)
             Text(t.substr(i, 1), left + at[i], middle, size, c, kLeft, style);
@@ -158,7 +163,7 @@ bool Panel(Picture& out, const vrpanel::Values& now, bool any, const vrpanel::St
             const float mid = b.Middle();
             const std::wstring name = Wide(vrpanel::Name(row));
             if (vrpanel::Presses(row)) {
-                // A button; ALL AS IT WAS the quieter one.
+                // A button; RETURN TO DEFAULT the quieter one.
                 const bool loud = row == vrpanel::kRecenter || lit;
                 const Box k{left, b.top + 7.0f, right, b.bottom - 5.0f};
                 p.Fill(k, lit ? Color(200, 24, 110, 190) : With(Color(255, 31, 134, 220), loud ? 62 : 16));
@@ -175,7 +180,14 @@ bool Panel(Picture& out, const vrpanel::Values& now, bool any, const vrpanel::St
             } else if (row && row - 1 != state.lit) {
                 p.Line(left, b.top, right, b.top, Color(255, 27, 69, 108), 2.2f);
             }
-            p.Spaced(name, left, mid, vrpanel::kLetter, 1.9f, Faint(lit ? kWhite : Color(255, 220, 236, 249), live));
+            const bool twoLines = row == vrpanel::kResolution, tank = row == vrpanel::kTank;
+            p.Spaced(name, left, tank ? b.top + vrpanel::kTankName : twoLines ? mid - 14.0f : mid, vrpanel::kLetter, 1.9f, Faint(lit ? kWhite : Color(255, 220, 236, 249), live));
+            if (twoLines)  // (the game makes its pictures as it starts: said before it's picked, and louder after)
+                p.Spaced(state.restart ? L"RESTART THE GAME" : L"FROM THE NEXT START", left + 2.0f, mid + 25.0f, 27.0f, 1.0f, state.restart ? kWhite : lit ? kLabel : kDim,
+                         Painter::kLeft, state.restart ? FontStyleBold : FontStyleRegular);
+            if (tank)  // (what MOTION is, said before it's picked; how it goes, after)
+                p.Spaced(now.tank > 0.5f ? L"HOLD GRIP AND TILT. THE THUMBSTICKS WORK TOO" : L"MOTION: HOLD GRIP AND TILT THE TANK'S STICKS", left + 2.0f, b.top + vrpanel::kTankHelp,
+                         27.0f, 1.0f, lit ? kLabel : kDim);
             const char* const* words = nullptr;
             const int n = vrpanel::Options(row, &words);
             if (row == vrpanel::kHud) {
@@ -192,14 +204,23 @@ bool Panel(Picture& out, const vrpanel::Values& now, bool any, const vrpanel::St
                 g.DrawPath(&edge, &pill);
                 g.FillEllipse(&knob, (on ? right - high : x + high) - 16.5f, mid - 16.5f, 33.0f, 33.0f);
             } else if (n > 0) {
-                const int is = std::clamp(static_cast<int>(std::lround(vrpanel::Of(now, row))), 0, n - 1);
+                const int is = std::min(static_cast<int>(std::lround(vrpanel::Of(now, row))), n - 1);  // (-1: none of them underlined)
+                const float at = tank ? b.top + vrpanel::kTankPicks : mid;
                 for (int i = 0; i < n; ++i) {
                     const Box o = vrpanel::OptionBox(row, i);
-                    const float middle = 0.5f * (o.left + o.right);
-                    const float wide = p.Spaced(Wide(words[i]), middle, mid, vrpanel::kPick, 1.4f, i == is ? kWhite : lit ? kLabel : kDim, Painter::kMiddle,
-                                                i == is ? FontStyleBold : FontStyleRegular);
+                    const Color& c = i == is ? kWhite : lit ? kLabel : kDim;
+                    const int style = i == is ? FontStyleBold : FontStyleRegular;
+                    std::wstring word = Wide(words[i]), remark;  // (what a pick has in brackets stands smaller beside it, on the same foot)
+                    if (const size_t bracket = word.find(L" ("); bracket != std::wstring::npos)
+                        remark = word.substr(bracket + 1), word.resize(bracket);
+                    constexpr float kRemark = 26.0f, kBeside = 13.0f;
+                    const float first = p.Letters(word, vrpanel::kPick, 1.4f, style).back() - 1.4f;
+                    const float wide = first + (remark.empty() ? 0.0f : kBeside + p.Letters(remark, kRemark, 0.8f, style).back() - 0.8f), from = 0.5f * (o.left + o.right - wide);
+                    p.Spaced(word, from, at, vrpanel::kPick, 1.4f, c, Painter::kLeft, style);
+                    if (!remark.empty())
+                        p.Spaced(remark, from + first + kBeside, at + 0.35f * (vrpanel::kPick - kRemark), kRemark, 0.8f, c, Painter::kLeft, style);
                     if (i == is)
-                        p.Line(middle - 0.5f * wide, mid + 31.0f, middle + 0.5f * wide, mid + 31.0f, kBlue, 6.0f);
+                        p.Line(from, at + 31.0f, from + wide, at + 31.0f, kBlue, 6.0f);
                 }
             } else if (vrpanel::Slides(row)) {
                 const vrpanel::Range& r = vrpanel::kRange[row];

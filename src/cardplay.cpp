@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "ammo.h"
+#include "cabinrun.h"
 #if __has_include("cardrun.h")
 #include "cardrun.h"
 #endif
@@ -168,7 +169,7 @@ void Say(const Lessons& l) {
         Log("Cards: \"%s\" comes up: [%s] %s (%s)", name, ActName(For(at.act, at.gunHand, g_leftHanded)), at.words, PlaceName(at.place));
         break;
     case Event::kDone: Log("Cards: \"%s\" done after %.1f s: taught", name, l.upFor); break;
-    case Event::kMissed: Log("Cards: \"%s\" not done in %.0f s: %s", name, kUpFor, taught::Show(at.sign) ? "once more in the next quiet stretch" : "shown twice now, taught"); break;
+    case Event::kMissed: Log("Cards: \"%s\" not done in %.0f s: %s", name, UpFor(at.act), taught::Show(at.sign) ? "once more in the next quiet stretch" : "shown twice now, taught"); break;
     default: Log("Cards: \"%s\" gone after %.1f s: %s%s", name, l.upFor, l.why, taught::Show(at.sign) ? "; it comes again" : ""); break;
     }
 }
@@ -294,6 +295,7 @@ void Frame() {
     g_listens.store(listens, std::memory_order_relaxed);
     if (!listens)
         g_pads = Pads{};
+    in.cabin = cabinrun::Usable(), in.out = g_pads.out = cabinrun::Out();
     g_doing.Step(g_pads, dt);
     if (in.place == Place::kTank && g_pads.trigger[1] > 0.6f)
         g_fight.Fires(now);

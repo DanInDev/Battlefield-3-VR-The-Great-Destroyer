@@ -5037,7 +5037,7 @@ void JetSeats() {
             const bool keys = fire != std::string::npos && gunFire != std::string::npos && fire < gunFire && quietLine != std::string::npos &&
                               zoom != std::string::npos && quietLine < zoom && has(input, "    const bool seated = mountseat::Seated() || jet != jetseat::Kind::kNone") &&
                               has(input, "g_jetRoute = jetseat::RouteButtons(g_jetButtons, jet, in);") &&
-                              has(input, "    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : rightStick.x;") && has(input, "    JetTapsUp(true);");
+                              has(input, "    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : stanceQuiet ? rightStick.x : stickzone::Turn(rightStick.x, rightStick.y);") && has(input, "    JetTapsUp(true);");
             const bool picture = has(views, "mountseat::JetBuild(game, static_cast<int>(viewturn::Classify(game, true)), rowsLeft, built.gameFov, jet, seatMove);") &&
                                  has(views, "            jetMove[i] = seatMove[i] + head[i]") &&
                                  has(camera, "            if (jetseat::WeaponCameraTurned(view.active, jetSeat)) {") &&

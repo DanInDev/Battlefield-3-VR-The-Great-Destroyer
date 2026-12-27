@@ -24,6 +24,7 @@ struct Settings {
     // set, the headset image uses it instead of gameVerticalFovDeg (Delete toggles, PgUp/PgDn tune).
     float renderFovDeg = 0.0f;
     float renderFovLastDeg = 90.0f;  // what Delete turns it back on at
+    bool renderFovOwn = false;       // the player's own (bf3vr.player.ini, Page Up / Page Down): never widened to the headset's lens (lensfitrun.h)
 
     // The angle the eyes' level of detail is picked by, in degrees ([stereo] detail_fov). Drawn wider, the game picks coarser models (not the ground: docs/research/far-detail.md) for the same
     // thing at the same place; held at the angle it was at (100) it picks as it did. 0 = the angle the picture is drawn with.
@@ -125,6 +126,7 @@ struct Settings {
 
     // Windowed mode: keep BF3's window this many pixels square (0 = leave it alone).
     int windowSize = 1600;
+    int windowSizeFile = 1600;  // ... as bf3vr.ini has it: windowSize is VR SETTINGS' RESOLUTION where that was picked (resolution.h)
     // The window fitted to the monitor, borderless, in the shape of the picture it shows, the game told it's
     // still windowSize big (window.cpp); false = the window as big as the game draws ([window] fit).
     bool windowFit = true;
