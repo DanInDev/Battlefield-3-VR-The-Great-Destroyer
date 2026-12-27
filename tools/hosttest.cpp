@@ -26,6 +26,9 @@
 //   apart from the body), pinned through Sweep's idle rule, let go by Clear.
 // Prints PASS or FAIL per check; the exit code is the failures. WARP not there: the w checks are skipped (said).
 
+#include <atomic>
+#include <memory>
+#include <thread>
 #include <windows.h>
 
 #include <d3d11.h>
@@ -40,6 +43,8 @@
 #include "../src/bodyzones.h"
 #include "../src/gunbody.h"
 #include "../src/gunhost.h"
+#include "../src/gunhostdisk.h"
+#include "../src/shadercode.h"
 #include "../src/hostrules.h"
 #include "../src/loose.h"
 
@@ -659,6 +664,8 @@ constexpr uint32_t kGun = 22194;     // the lying gun's kind (as the M4A1's)
 constexpr UINT kColourCount = 72, kColourStart = 0, kDepthCount = 72, kDepthStart = 72;  // its two draws, as the game's two passes'
 constexpr UINT kHostCount = 36;      // the gun the game draws (as the AT4)
 
+std::vector<uint8_t> g_vsCode, g_psCode;  // the test shaders' bytecode, as shaders.cpp's hook would have it
+
 struct Gpu {
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* imm = nullptr;
@@ -746,6 +753,9 @@ bool Setup(Gpu& g) {
         {"BLENDINDICES", 0, DXGI_FORMAT_R32_UINT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     g.device->CreateInputLayout(elements, 3, vsb->GetBufferPointer(), vsb->GetBufferSize(), &g.layout);
+    shadercode::MarkLayout(g.layout, elements, 3);  // (as the game's are, shaders.cpp's hook)
+    const auto bytes = [](ID3DBlob* b) { return std::vector<uint8_t>(static_cast<uint8_t*>(b->GetBufferPointer()), static_cast<uint8_t*>(b->GetBufferPointer()) + b->GetBufferSize()); };
+    g_vsCode = bytes(vsb), g_psCode = bytes(psb);
     vsb->Release(), psb->Release();
     g.view = MakeBuffer(g.device, 352, D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, nullptr);
     g.palette = MakeBuffer(g.device, 4096, D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, nullptr);
@@ -1325,6 +1335,150 @@ void BodyChecks(Gpu& g, unsigned long long t0) {
     }
 }
 
+// ---- w29-w35: a kind's kept draws to a file and back (gunhostdisk.h), on a second device as a later run's ----
+bool SaveNow(Gpu& g, const wchar_t* path, gunhost::Mark& mark, const char*& why, int& steps) {
+    gunhost::Codes codes;
+    codes.vs = [](ID3D11VertexShader*, std::vector<uint8_t>& out) { out = g_vsCode; return true; };
+    codes.ps = [](ID3D11PixelShader*, std::vector<uint8_t>& out) { out = g_psCode; return true; };
+    gunhost::Tag tag;
+    strcpy_s(tag.name, "Weapons/Test");
+    tag.place = 3;
+    tag.palm[1] = -0.25f;
+    std::shared_ptr<gunhost::Save> save = gunhost::BeginSave(kGun, codes, tag, why);
+    if (!save)
+        return false;
+    mark = gunhost::MarkOf(*save);
+    const std::atomic<bool> stop{false};
+    bool ok = false;
+    std::atomic<bool> over{false};
+    std::thread writer([&] {
+        ok = gunhost::WriteSave(*save, path, stop, why);
+        over = true;
+    });
+    // (The present's thread: a step a frame, for as long as there's something to do or the writer to wait for.)
+    for (steps = 0; steps < 5000; ++steps) {
+        const bool more = gunhost::StepSave(g.imm, *save);
+        if (!more && over)
+            break;
+        g.imm->Flush();
+        Sleep(1);
+    }
+    writer.join();
+    return ok;
+}
+std::vector<uint8_t> Slurp(const wchar_t* path) {
+    std::vector<uint8_t> out;
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"rb") == 0 && f) {
+        uint8_t block[4096];
+        for (size_t n; (n = fread(block, 1, sizeof(block), f)) > 0;)
+            out.insert(out.end(), block, block + n);
+        fclose(f);
+    }
+    return out;
+}
+void Spill(const wchar_t* path, const std::vector<uint8_t>& data, size_t n) {
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"wb") == 0 && f) {
+        fwrite(data.data(), 1, n, f);
+        fclose(f);
+    }
+}
+void DiskChecks(Gpu& g, unsigned long long t) {
+    wchar_t folder[MAX_PATH], path[MAX_PATH], bad[MAX_PATH];
+    GetTempPathW(MAX_PATH, folder);
+    swprintf_s(path, L"%sbf3vr-hosttest-%lu.item", folder, GetCurrentProcessId());
+    swprintf_s(bad, L"%sbf3vr-hosttest-%lu-bad.item", folder, GetCurrentProcessId());
+    Frame fr;
+    const float lay[12] = {1, 0, 0, -0.25f, 0, 1, 0, 0.25f, 0, 0, 1, 0.25f}, place[12] = {0, -1, 0, 0.125f, 1, 0, 0, -0.125f, 0, 0, 1, 0.5f};
+    gunhost::Clear();
+    KeepFrame(g.imm, g, fr, lay, t);
+    gunhost::Mark mark, again;
+    const char* why = "";
+    int steps = 0;
+    const bool saved = SaveNow(g, path, mark, why, steps);
+    CheckF(saved && mark.textures == 64 && Slurp(path).size() > 1000, "w29 a kind's draws written to a file over %d frames, its 4x4 texture's 64 bytes in it (%llu) %s", steps,
+           static_cast<unsigned long long>(mark.textures), why);
+    KeepFrame(g.imm, g, fr, lay, t + 3000);
+    int steps2 = 0;
+    const bool same = SaveNow(g, bad, again, why, steps2) && again.draws == mark.draws && !gunhost::Better(mark, again);
+    gunhost::Mark moved = mark, grown = mark, shrunk = mark;
+    moved.bones += 0.2f;
+    grown.draws ^= 1, grown.textures += 1;
+    shrunk.draws ^= 1, shrunk.textures -= 1;
+    Check(same && gunhost::Better(mark, moved) && gunhost::Better(mark, grown) && !gunhost::Better(mark, shrunk),
+          "w30 the same item kept again isn't worth writing again; its parts moved, or bigger textures, are; smaller textures aren't");
+    gunhost::Clear();
+
+    // The later run: another device, nothing of the first's left but the file.
+    Gpu h;
+    if (!Setup(h)) {
+        Check(false, "w31 a second software device");
+        return;
+    }
+    gunhost::Loaded loaded;
+    const bool made = gunhost::Load(h.device, path, t + 10000, loaded, why);
+    const bool ready = gunhost::Ready(kGun, t + 10001);
+    Image ref[3], got[3];
+    GameFrame(h.imm, h, fr, place, ref);
+    Frame other = fr;  // (the material's constants are the file's: another tint bound now changes nothing)
+    HostFrame(h.imm, h, other, place, t + 10010, 900);
+    const HostedFrame f = HostFrame(h.imm, h, other, place, t + 10020, 901);
+    ReadBack(h, got);
+    CheckF(made && ready && loaded.kind == kGun && loaded.tag.place == 3 && loaded.tag.palm[1] == -0.25f && std::strcmp(loaded.tag.name, "Weapons/Test") == 0 &&
+               f.depthDraws == 1 && f.colourDraws == 1 && Covered(got[0]) > 50 && Differ(ref, got) == 0,
+           "w31 made again on another device from the file alone, ready and drawn in both passes: the same pixels as the game's own draw there (%d differ of %d) %s",
+           Differ(ref, got), Covered(got[0]), why);
+
+    // The game draws it at last: its own state in the file's place, drawn the same.
+    const float turned[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    Frame blue = fr;
+    blue.tint[0] = 0.2f, blue.tint[2] = 0.8f;
+    KeepFrame(h.imm, h, blue, turned, t + 20000);
+    GameFrame(h.imm, h, blue, place, ref);
+    HostFrame(h.imm, h, blue, place, t + 20010, 910);
+    HostFrame(h.imm, h, blue, place, t + 20020, 911);
+    ReadBack(h, got);
+    gunhost::KindInfo info;
+    gunhost::Info(kGun, info);
+    CheckF(Differ(ref, got) == 0 && info.colour == 1 && info.depth == 1 && info.meshCopied == 2,
+           "w32 the game's own draw of it takes the file's place: its new colour drawn (%d pixels differ), %d colour and %d depth draws, no doubles", Differ(ref, got),
+           info.colour, info.depth);
+    const bool kept = gunhost::Load(h.device, path, t + 20030, loaded, why);
+    HostFrame(h.imm, h, blue, place, t + 20040, 920);
+    HostFrame(h.imm, h, blue, place, t + 20050, 921);
+    ReadBack(h, got);
+    CheckF(kept && Differ(ref, got) == 0, "w33 the file read once the game's own is kept changes nothing (%d pixels differ)", Differ(ref, got));
+
+    // Another picture size: the saved passes are another run's, taken as this one's by their targets.
+    hostrules::Pass a, b;
+    a.targets = b.targets = 3, a.depth = b.depth = true, a.colour = b.colour = true, a.width = 2048, b.width = 1024;
+    hostrules::Pass c = b;
+    c.format[1] = 7;
+    Check(!hostrules::SamePass(a, b) && hostrules::SamePassKind(a, b) && !hostrules::SamePassKind(a, c),
+          "w34 a pass of another picture size is the same kind of pass; one with another target isn't");
+
+    // A damaged file: every cut, and a byte changed at places through it, refused with nothing kept.
+    const std::vector<uint8_t> whole = Slurp(path);
+    int refused = 0, tried = 0;
+    for (size_t n = 0; n < whole.size(); n += whole.size() / 40 + 1) {
+        gunhost::Clear();
+        Spill(bad, whole, n);
+        ++tried;
+        refused += !gunhost::Load(h.device, bad, t + 30000, loaded, why) && !gunhost::Ready(kGun, t + 30001);
+        std::vector<uint8_t> changed = whole;
+        changed[n] ^= 0x41;
+        Spill(bad, changed, changed.size());
+        ++tried;
+        refused += !gunhost::Load(h.device, bad, t + 30000, loaded, why) && !gunhost::Ready(kGun, t + 30001);
+    }
+    CheckF(!whole.empty() && refused == tried, "w35 a file cut short or with a byte changed is refused, nothing kept of it (%d of %d)", refused, tried);
+    gunhost::Clear();
+    h.Release();
+    DeleteFileW(path);
+    DeleteFileW(bad);
+}
+
 void GpuChecks() {
     Gpu g;
     if (!Setup(g)) {
@@ -1840,6 +1994,7 @@ void GpuChecks() {
                "w28 unpinned: let go by Sweep's idle rule (%llu s idle); kept again and pinned: kept through it (drawn again: %d), let go by Clear (lyinghost 0)",
                idle / 1000, c3.draws);
     }
+    DiskChecks(g, t0 + 900000);
     gunhost::Clear();
     g.Release();
 }

@@ -322,6 +322,7 @@ void Load(HMODULE self) {
     s.togetherLensFlare = ReadBool(L"together", L"lens_flare", s.togetherLensFlare);
     s.togetherLightGlare = ReadBool(L"together", L"light_glare", s.togetherLightGlare);
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);
+    s.togetherSavedItems = ReadBool(L"together", L"saved_items", s.togetherSavedItems);
     s.togetherGunNotes = ReadBool(L"together", L"gun_notes", s.togetherGunNotes);
     s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
     s.togetherTriggerBolt = ReadBool(L"together", L"trigger_bolt", s.togetherTriggerBolt);

@@ -18,6 +18,8 @@ struct SlingState {
     ULONGLONG flightAt = 0;  // a let-go's flight there began (0: none under way)
     float flightFrom[12] = {};
     ULONGLONG saidAt = 0;  // the once-a-second line
+    ULONGLONG hungSince = 0;  // on the body itself since then, and its save asked for, once a hang (itemcache.h)
+    bool saveAsked = false;
     uint32_t candidate = 0;  // the kind in the hands now, and since when (taken after kHangSettleMs)
     ULONGLONG candidateSince = 0;
 };
@@ -113,6 +115,18 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     if (kind && std::strcmp(st.name, slots.name[slot]) != 0)
         HangForget(i, "another weapon in its slot of the kit");
     // A new life (or a kit back) with what this place carried before: hung at once from its kept draws, never waiting for a draw in the hands.
+    // Nothing of it this run: from its save (itemcache.h), taken as if it had hung here before.
+    if (!kind && slots.name[slot][0] && (!g_hangKnown[i].kind || std::strcmp(g_hangKnown[i].st.name, slots.name[slot]) != 0)) {
+        itemcache::Item saved;
+        if (itemcache::Take(slots.name[slot], saved) && saved.place == i && (!item || saved.kind == item->count)) {
+            HangKnown back;
+            back.kind = saved.kind;
+            strcpy_s(back.st.name, slots.name[slot]);
+            std::memcpy(back.st.palm, saved.palm, sizeof(back.st.palm));
+            g_hangKnown[i] = back;
+            g_hangKnownKind[i] = back.kind;
+        }
+    }
     const HangKnown& known = g_hangKnown[i];
     bool knownFree = true;  // (never a kind another place has: one gun can't hang at two)
     for (int other = 0; other < skin::kHangs; ++other)
@@ -328,6 +342,17 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     }
     if (!hang && st.hung)
         Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
+    // Put away for a second, its draws as they stay there: saved for the next run's first spawn (itemcache.h).
+    if (!hang || drawAtHand || sweepHeld)
+        st.hungSince = 0;
+    else if (!st.hungSince)
+        st.hungSince = GetTickCount64();
+    if (!hang)
+        st.saveAsked = false;
+    if (st.hungSince && !st.saveAsked && GetTickCount64() - st.hungSince >= 1000) {
+        st.saveAsked = true;
+        itemcache::PutAway(kind, slots.name[slot], i, st.palm);
+    }
     st.hung = hang;
     skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand,
                   atHand ? partBone : -1, atHand && partBone >= 0 ? part : nullptr);
