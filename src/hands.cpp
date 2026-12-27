@@ -5419,14 +5419,11 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
                 c[i * 4] = chestLeft[i] * keep, c[i * 4 + 1] = up[i] * keep, c[i * 4 + 2] = -chestBack[i] * keep;
                 c[i * 4 + 3] = r.shoulder[i] - (c[i * 4] * sb[0] + c[i * 4 + 1] * sb[1] + c[i * 4 + 2] * sb[2]);
             }
-            // (A pilot's sleeve ends open at the armpit, nothing of a chest behind it, and its rim hangs half on this bone: drawn back behind the shoulder, away from the
-            // elbow, so that looking down at the stick doesn't look into it: #164.)
-            if (t.cockpit && (mountseat::Cockpit() == cockpit::Kind::kHelicopter || mountseat::Cockpit() == cockpit::Kind::kJet)) {
-                const float away[3] = {r.shoulder[0] - r.elbow[0], r.shoulder[1] - r.elbow[1], r.shoulder[2] - r.elbow[2]};
-                if (const float l = Length(away); l > 1e-3f)
-                    for (int i = 0; i < 3; ++i)
-                        c[i * 4 + 3] += away[i] / l * kPilotCollarBack;
-            }
+            // (A pilot's sleeve ends open at the armpit, nothing of a chest behind it, and its rim hangs half on this bone: drawn straight back behind the shoulder, so that
+            // looking down at the stick doesn't look into it: #164. Never away from the elbow: with the arm bent that was forward, into the picture.)
+            if (t.cockpit && (mountseat::Cockpit() == cockpit::Kind::kHelicopter || mountseat::Cockpit() == cockpit::Kind::kJet))
+                for (int i = 0; i < 3; ++i)
+                    c[i * 4 + 3] += chestBack[i] * kPilotCollarBack;
         }
         std::memcpy(fold, r.fold, sizeof(r.fold));
         (rig ? t.rigLeftArm : t.arm[side]) = true;
