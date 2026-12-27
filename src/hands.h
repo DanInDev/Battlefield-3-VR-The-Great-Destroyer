@@ -3,6 +3,9 @@
 
 namespace hands {
 
+// The kit sweep has the items out by their keys now, to keep their draws (hands_hangs.inl). The frame step's thread.
+bool KitSweeping();
+
 // Free hands: the gun (with the right hand on it) is drawn at the right controller and the left
 // glove at the left controller; the rest of the first-person arms is folded away. Works out the
 // target poses every frame, in the space BF3 draws the first-person arms in, and hands them to

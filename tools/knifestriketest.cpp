@@ -849,7 +849,7 @@ void RowsSource() {
         Has(step, "const bool aimable = config::Get().controllerAim && config::Get().headTracking;") &&
         Has(step, "const bool made = b.status == 1 && b.hit && aimable && roomWay(b.point, way);") &&
         Has(step, "b.beyond = b.status == 1 && b.hit && (!made || !knifestrike::WithinAim(way, facing, limit, &yawOff, &pitchOff));") &&
-        Has(step, "const float limit = config::Get().maxAimOffsetDeg;") && Has(step, "if (o.aim && roomWay(o.aimAt, d)) {") &&
+        Has(step, "const float limit = config::AimLimitDeg();") && Has(step, "if (o.aim && roomWay(o.aimAt, d)) {") &&
         Has(step, "in.test = true;") && Has(step, "in.speed, in.nowMs, o.ask[i].fromEye);") && Has(step, "in.angular = ") &&
         Has(step, "serial != g_strikeTaken.load(std::memory_order_relaxed) && g_strikeMadeIn != g_updateSerial) {") &&
         Before(step, "g_strikeMadeIn != g_updateSerial) {", "if (mode == knifestrike::kModeOff || in.hand < 0) {") &&
@@ -876,7 +876,7 @@ void RowsSource() {
                          Has(BodyOf(input, "uint32_t PlayerPhysics() {"), "return g_playerPhysics.load(std::memory_order_relaxed);");
     // xr_runtime.cpp: the aim at what was struck before the aim's limit and its write.
     const bool aimOk = Has(runtime, "if (!fromHands && useHand && hands::KnifeStrikeAim(strikeAim))\n            LookAngles(strikeAim, yaw, pitch);") &&
-                       Before(runtime, "hands::KnifeStrikeAim(strikeAim)", "float limit = config::Get().maxAimOffsetDeg * kPi / 180.0f;");
+                       Before(runtime, "hands::KnifeStrikeAim(strikeAim)", "float limit = config::AimLimitDeg() * kPi / 180.0f;");
     // skin.cpp: the word (0 off, the default; 1; soldiers), off again with the line gone and with no file.
     const bool wordOk = Has(skin, "weaponwords::WordAt(line, \"knifestrike\")") && Has(skin, "weaponwords::WordAt(rest, \"soldiers\")") &&
                         Has(skin, "if (!sawKnifeStrike)\n        hands::SetKnifeStrike(knifestrike::kModeOff);") &&

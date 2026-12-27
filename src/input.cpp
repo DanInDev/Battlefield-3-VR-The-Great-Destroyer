@@ -3417,7 +3417,6 @@ void SlotKeysStep(bool b) {
 // down, and the stick's crouch-and-hold kept (stance::LetGo's keepClutch): with bf3 in front only (never a key held into another window).
 // Together mode's right B (NoteViewButton, inputrules.h StepB): its hold, and its grenade tap (issue #40) asked and under way.
 inputrules::BState g_bState;
-bool g_grenadeTapWanted = false;  // (Sync's thread alone: B's tap, sent with the hand's reload in Sync)
 bool g_bMagazineWanted = false;   // (Sync's thread alone: B's tap as the magazine release, with the left X the menu)
 // Together mode's left X as the game's menu and the off hand's trigger as the gun's light (inputrules::StepMenuX, StepLight): their keys down till then
 // (0: not down), the key the light went down on.
@@ -3426,7 +3425,6 @@ inputrules::LightState g_light;
 ULONGLONG g_menuUntil = 0, g_lightUntil = 0;
 WORD g_lightScan = 0;
 constexpr WORD kScanEscape = 0x01;
-ULONGLONG g_grenadeUntil = 0;     // the grenade's key down till then (0: not down)
 
 // Multiplayer's own actions in together mode (mpactions.h, #41): the scoreboard held while the pick input is, spot from the free left hand pointed and
 // its trigger, the quick knife from a thrust of the gun hand. Sync's thread (the bench's own test from the Present hook, which is the same thread).
@@ -3499,11 +3497,6 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         SendKey(g_m320Key, false);
         g_m320Key = 0;
     }
-    if (g_grenadeUntil) {  // (B's grenade tap: let go with everything else; a tap asked meanwhile dropped)
-        SendKey(kScanG, false);
-        g_grenadeUntil = 0;
-    }
-    g_grenadeTapWanted = false;
     g_bMagazineWanted = false;
     if (g_menuUntil) {  // (left X's menu tap and the light's: let go with everything else)
         SendKey(kScanEscape, false);
@@ -3750,14 +3743,12 @@ void NoteViewButton(bool down) {
                                                  config::Get().togetherXMenu && hands::HoldsGun());
     if (b.view)
         g_viewToggleWanted.store(true, std::memory_order_relaxed);
-    // A held pistol's slide open on its stop with a fresh magazine in: B's tap drops the slide (the owner, 2026-12-06: "B and trigger"), not a
-    // grenade nor the magazine.
-    if ((b.grenade || b.magazine) && hands::HeldSlideStopReady()) {
+    // A held pistol's slide open on its stop with a fresh magazine in: B's tap drops the slide (the owner, 2026-12-06: "B and trigger"), not the
+    // magazine. (With no gun in a hand the tap is nothing: the game's quick throw is never pressed, the owner, 2026-12-28.)
+    if ((b.bare || b.magazine) && hands::HeldSlideStopReady()) {
         hands::HeldSlideStop(1);
         return;
     }
-    if (b.grenade)
-        g_grenadeTapWanted = true;
     if (b.magazine)
         g_bMagazineWanted = true;
     if (b.reload) {
@@ -3779,6 +3770,18 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater)
         return vrsettings::GameGetsPress(rightDown);  // (a press on the in-VR settings panel is the panel's, #26)
+    // The game's own grenade never by the trigger (the owner, 2026-12-28): with the M67 its weapon only the hand's throw presses the button (ThrowStep). A
+    // trigger held through the switch back waits to be let go.
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && input::M67InHands()) {
+        static ULONGLONG s_saidAt = 0;
+        if (rightDown && GetTickCount64() - s_saidAt > 2000) {
+            s_saidAt = GetTickCount64();
+            Log("Input: the trigger didn't fire: the M67 is the game's weapon, thrown by the hand alone");
+        }
+        if (rightDown || leftPull >= 0.4f)
+            g_fireHeldOff = true;
+        return false;
+    }
     if (g_launcherOut.fire || g_launcherOut.holdRifle)
         return g_launcherOut.fire;  // (a server's launcher in the hands by the hand on its grip: the rifle's trigger waits till the rifle's back, #78)
     if (g_m320Shot != M320Shot::kIdle) {
@@ -5517,6 +5520,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             AAsX(down, seated);  // (the right A, read through the jump action: X's with the gun in the right hand by its pistol grip on the Touch and the
             down = false;        // Index, otherwise nothing; never the jump's: the jump mapping's down is set below from the right stick's click alone)
         }
+        if (m.action == &g_grenade && togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
+            down = false;  // (never the game's quick throw on a server: a grenade is taken at the chest, its pin pulled)
         bool knifeDown = false;
         if (m.action == &g_fire && filmFire) {
             // (A film's pulls with the session focused: FireAlone's rules, in a gun's seat the seat's own: FilmFireDown. The knife's tap waits meanwhile:
@@ -5676,18 +5681,6 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             s_tapUntil = 0;
             if (!g_xHeld)
                 PressR(false);
-        }
-        // Together mode: B tapped throws a grenade (NoteViewButton, issue #40): the game's own throw, its key the player's (keybind.h), let go
-        // kGrenadeTapMs later (or by ReleaseAll with everything else).
-        if (std::exchange(g_grenadeTapWanted, false) && !g_grenadeUntil) {
-            const Sender who("B tapped");
-            SendKey(kScanG, true);
-            g_grenadeUntil = nowTap + inputrules::kGrenadeTapMs;
-            Log("Input: B tapped: a grenade thrown (the game's grenade key)");
-        }
-        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {
-            g_grenadeUntil = 0;
-            SendKey(kScanG, false);
         }
         // B tapped with a gun in a hand, the left X the menu: the magazine release, as X's tap was (MagazineTap: out, or one part way in out).
         if (std::exchange(g_bMagazineWanted, false)) {
@@ -6387,7 +6380,7 @@ void MpTest(int n) {
 }
 
 // ---- #54: a grenade thrown along the arm ----
-// kAsked (a throw asked, any thread) -> kSelecting (G tapped till the M67 is in the hands) -> kSent (the throw on the bridge, the server's answer
+// kAsked (a throw asked, any thread) -> kSelecting (its key, 5, till the M67 is in the hands) -> kSent (the throw on the bridge, the server's answer
 // awaited) -> kFiring (the fire button, C4's the aim, held kThrowFireMs: the game's throw, its hold-and-release let go) -> kIdle.
 enum class GrenadeThrow { kIdle, kAsked, kSelecting, kSent, kFiring };
 std::atomic<int> g_throwState{static_cast<int>(GrenadeThrow::kIdle)};
@@ -6395,9 +6388,9 @@ float g_throwVelocity[3] = {}, g_throwOffset[3] = {};
 const char* g_throwWho = "";
 int g_throwKind = 0;  // (#97: a gadget's throw, bagthrow's kind: already in the hand, no G; "Gadget:" in the log. 0 the M67)
 bool g_throwLeft = true;  // (the button this throw holds down: the fire's; C4's the aim's, bagthrow::ThrownByAim)
-ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
+ULONGLONG g_throwAt = 0;
 unsigned g_throwSeq = 0;
-constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
+constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120;
 
 bool M67InHands() {
     gunslots::Slots slots;
@@ -6424,10 +6417,6 @@ void ThrowStep() {
         g_throwState.store(static_cast<int>(next));
         g_throwAt = now;
     };
-    if (g_throwKeyUntil && now >= g_throwKeyUntil) {
-        SendKey(kScanG, false);
-        g_throwKeyUntil = 0;
-    }
     switch (state) {
     case GrenadeThrow::kAsked:
         if (ThrowableInHands()) {
@@ -6444,11 +6433,8 @@ void ThrowStep() {
             to(GrenadeThrow::kIdle);
             break;
         }
-        {
-            const Sender s(g_throwWho);
-            SendKey(kScanG, true);
-        }
-        g_throwKeyUntil = now + kThrowKeyMs;
+        // (Its own key, as at the take; never G, the game's quick throw: the owner, 2026-12-28.)
+        SelectKey(5);
         to(GrenadeThrow::kSelecting);
         break;
     case GrenadeThrow::kSelecting:
@@ -6466,7 +6452,7 @@ void ThrowStep() {
                 g_throwKind ? "Gadget" : "Grenade", g_throwWho, g_throwKind ? bagthrow::NameOf(g_throwKind) : "the M67", g_throwSeq, g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1], g_throwOffset[2]);
             to(GrenadeThrow::kSent);
         } else if (now - g_throwAt > kThrowSelectMs) {
-            Log("Grenade: %s: no M67 in the hands %llu ms after G (none left?): not thrown", g_throwWho, kThrowSelectMs);
+            Log("Grenade: %s: no M67 in the hands %llu ms after its key (none left?): not thrown", g_throwWho, kThrowSelectMs);
             to(GrenadeThrow::kIdle);
         }
         break;

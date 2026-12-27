@@ -1,4 +1,4 @@
--- The parts of the game's HUD a VR player has by a gesture instead (the owner, 2026-12-16: "such as the scouting gesture shows FLAG positions or
+-- The parts of the game's HUD a VR player turned off (the VR settings panel's HUD page), or has by a gesture instead (the owner, 2026-12-16: "such as the scouting gesture shows FLAG positions or
 -- MCOM positions"): taken off the game's own screens, so they don't float in the view as well. Which: asked of the VR mod on 127.0.0.1,
 --   GET /hud/without   ->   the stems of the widgets' names, a space between ("CapturepointManager"), or "-" for none
 -- With no answer (no VR mod: a plain VU player; or one from before this) nothing is ever taken off.
@@ -10,7 +10,7 @@
 local H = { without = nil, due = 0, asking = false, taken = 0, last = '-', error = nil }
 
 local kAgain = 2.0    -- asked again this soon with no answer (seconds)
-local kRefresh = 30.0 -- and this often with one
+local kRefresh = 5.0  -- and this often with one: the VR settings panel changes it in the game
 
 local function wanted(text)
 	local stems = {}

@@ -12,5 +12,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
 // The right trigger on the flat screen (FireButton's): false while the press is the panel's (on the tab, or on the open panel), else down as it is.
 // A row clicked is set to its next value in weapon.txt here. Input thread.
 bool GameGetsPress(bool down);
+// A row of the panel's own (Row::own) as it is now: weapon.txt's line, else bf3vr.ini's or the row's. Read again twice a second. Any thread.
+bool On(const char* key);
 
 }  // namespace vrsettings

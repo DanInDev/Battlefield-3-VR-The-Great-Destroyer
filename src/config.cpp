@@ -318,6 +318,9 @@ void Load(HMODULE self) {
     s.vehicleLevelHorizon = std::clamp(static_cast<int>(ReadFloat(L"vehicles", L"level_horizon", 0.0f)), 0, 100);
     s.togetherYMenu = ReadBool(L"together", L"y_menu", s.togetherYMenu);
     s.togetherSuppressionBlur = ReadBool(L"together", L"suppression_blur", s.togetherSuppressionBlur);
+    s.togetherAimOffsetDeg = std::clamp(ReadFloat(L"together", L"aim_offset", s.togetherAimOffsetDeg), 5.0f, 85.0f);
+    s.togetherLensFlare = ReadBool(L"together", L"lens_flare", s.togetherLensFlare);
+    s.togetherLightGlare = ReadBool(L"together", L"light_glare", s.togetherLightGlare);
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);
     s.togetherGunNotes = ReadBool(L"together", L"gun_notes", s.togetherGunNotes);
     s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
@@ -478,6 +481,10 @@ void Load(HMODULE self) {
 
 const Settings& Get() {
     return g_settings;
+}
+
+float AimLimitDeg() {
+    return togetherpolicy::Current() == togetherpolicy::Mode::kTogether ? g_settings.togetherAimOffsetDeg : g_settings.maxAimOffsetDeg;
 }
 
 Settings& Mutable() {

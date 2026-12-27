@@ -49,7 +49,12 @@ struct Settings {
     bool vehicleInvertPitch = false;
     int vehicleDarkEdge = 0;      // dark_edge: how dark the view's edge gets while the vehicle turns, percent (cockpit::StepEdgeDark)
     int vehicleLevelHorizon = 0;  // level_horizon: how much of the vehicle's pitch and roll the picture leaves out, percent (cockpit::Steady)
-    bool togetherSuppressionBlur = true;  // [together] suppression_blur: 0 the game's suppression blur left out (#126)
+    bool togetherSuppressionBlur = false;  // [together] suppression_blur: 1 the game's suppression blur drawn (#126; off since the owner's match of 2026-12-27)
+    // [together] aim_offset (#167): max_aim_offset's place on a server: how far from the head's facing the shots still follow the gun, degrees.
+    float togetherAimOffsetDeg = 60.0f;
+    // [together] lens_flare, light_glare (#166): the sun's and lamps' lens flares, and the glare of a flashlight or laser sight, as the game draws them.
+    bool togetherLensFlare = false;
+    bool togetherLightGlare = false;
     // [together] menu_laser (#105, #20): on the flat screen, a beam from the right controller to where it points and a dot there (menulaser.h). 0: none.
     bool togetherMenuLaser = true;
     // [together] gun_notes (#107): a gun the hands don't fully know says so beside the barrel as it's drawn ("GAME RELOAD ONLY"). 0: never.
@@ -244,6 +249,8 @@ struct God {
 // Reads bf3vr.ini next to the mod DLL, writing a default one if it doesn't exist.
 void Load(HMODULE self);
 const Settings& Get();
+// How far the aim may stray from where the head faces, degrees: [controllers] max_aim_offset, on a server [together] aim_offset (#167).
+float AimLimitDeg();
 Settings& Mutable();
 // Writes the current gameVerticalFovDeg to bf3vr.ini (tuned in game with Page Up / Page Down), and with playersOwn to bf3vr.player.ini beside
 // it: the player's own view, never in a release's zip, read after bf3vr.ini and over it (an update unzipped over the folder keeps it). playersOwn

@@ -17,6 +17,8 @@ local EmptySwitch = require('__shared/emptyswitch')
 local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
+local GunFeel = require('gunfeel')
+local Glare = require('glare')
 local Lives = require('lives') -- (#72: a revive's guns are the ones that went down)
 local GunLights = require('gunlights')
 local Launcher = require('launcher') -- (#78: the launcher under the rifle by hand)
@@ -1062,7 +1064,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.41' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.42' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1099,13 +1101,23 @@ end)
 -- (its bridge answering with a pose in the last 5 s). Looked at twice a second; what it wrote told back to the server (bfvr.sync suppression's answer).
 local suppressionCheckAt = 0
 local suppressionTold = nil
+local gunFeelTold = nil
 local function suppressionStep(force)
 	local now = SharedUtils:GetTimeMS()
 	if not force and now < suppressionCheckAt then
 		return
 	end
 	suppressionCheckAt = now + 500
-	Suppression.Step(bridge.at > 0 and now - bridge.at < 5000)
+	local isVr = bridge.at > 0 and now - bridge.at < 5000
+	Suppression.Step(isVr)
+	-- (the game's own recoil and hip spread, #167: the same rule, the same players)
+	GunFeel.Step(isVr)
+	Glare.Step(config.url, now)
+	local feel = GunFeel.Report()
+	if force or feel ~= gunFeelTold then
+		gunFeelTold = feel
+		NetEvents:Send('bfvr:sync:gunfeelReport', feel)
+	end
 	local report = Suppression.Report()
 	if force or report ~= suppressionTold then
 		suppressionTold = report
@@ -1116,6 +1128,13 @@ NetEvents:Subscribe('bfvr:sync:suppression', function(value)
 	local v = tonumber(value)
 	if v ~= nil and v >= 0 and v <= 1 then
 		Suppression.wanted = v
+		suppressionStep(true)
+	end
+end)
+NetEvents:Subscribe('bfvr:sync:gunfeel', function(kick, spread)
+	kick, spread = tonumber(kick), tonumber(spread)
+	if kick ~= nil and spread ~= nil and kick >= 0 and kick <= 1 and spread >= 0 and spread <= 1 then
+		GunFeel.wanted.kick, GunFeel.wanted.spread = kick, spread
 		suppressionStep(true)
 	end
 end)
@@ -1345,6 +1364,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 	table.insert(lines, 'held: ' .. S.heldSummary())
 	table.insert(lines, 'lights: ' .. GunLights.summary())
+	table.insert(lines, Glare.Report(true))
 	table.insert(lines, Launcher.Report())
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))

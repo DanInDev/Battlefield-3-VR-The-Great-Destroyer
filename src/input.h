@@ -186,6 +186,8 @@ bool ThrowUnderWay();
 // bf3 in front and a key for it in the game's controls (false otherwise: nothing sent); a press of it held at most 2 s, let go with bf3 out of front
 // too (ReleaseAll), and at bf3's end with every key of the mod's (heldkeys.h). by: what presses it, for the fights' guard's line. Render thread.
 bool GrenadeKey(bool down, const char* by);
+// The M67 is the game's weapon now (a server's slots): then no trigger fires it, only the hand's throw. Any thread.
+bool M67InHands();
 // A scripted prompt's own key for a hand's use of it (hands.cpp, only where the game's own use isn't as read: pickups::UseByKey): R for the reload's
 // action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload); E for the interact's (a door:
 // pickups::kUseInteract) held 200 ms through the use button's own mapping (the player's key for use, as Y presses it) at the next Sync. False for

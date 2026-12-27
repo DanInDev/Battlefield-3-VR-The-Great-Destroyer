@@ -25,6 +25,7 @@
 #include "skin.h"
 #include "textpic.h"
 #include "togetherpolicy.h"
+#include "vrsettings_draw.h"
 #include "worldmarks.h"
 #include "wristpanel.h"
 
@@ -509,12 +510,14 @@ bool Answer(const char* request, int& status, std::string& body) {
         std::lock_guard<std::mutex> hold(g_lock);
         if (std::strncmp(what, "hit/", 4) == 0) {
             ok = ParsePoint(what + 4, pos);
-            if (ok)
+            if (ok && vrsettings::On("panelhits"))
                 g_hits.Add(pos, false, now);
         } else if (std::strncmp(what, "kill/", 5) == 0) {
             ok = ParsePoint(what + 5, pos, &word);
             if (ok)
-                g_hits.Add(pos, true, now), g_score.Kill(word == 'h', now);
+                g_score.Kill(word == 'h', now);
+            if (ok && vrsettings::On("panelhits"))
+                g_hits.Add(pos, true, now);
         } else if (std::strncmp(what, "points/", 7) == 0) {
             int points = 0, stat = -1;
             ok = std::sscanf(Decoded(what + 7).c_str(), "%d_%d", &points, &stat) >= 1;

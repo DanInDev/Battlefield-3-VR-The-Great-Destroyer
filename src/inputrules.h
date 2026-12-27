@@ -844,15 +844,14 @@ inline bool NoteResult(SessionLoss& l, int result) {
 // ---- Together mode's right B (input.cpp's NoteViewButton): held, the view switch; a tap, a grenade (issue #40) ----
 //
 // B crouches no more (the right stick does: the user, 2026-11-05). In together mode, held kBViewHoldMs it switches the flat screen and the headset's view
-// (once a hold, as F8 does); let go sooner, it throws a grenade: the game's own throw (ConceptThrowGrenade, G or the key the player moved it to), tapped
-// kGrenadeTapMs. The tap is told at the let-go, so a hold for the view never throws. Not on the flat screen (the deploy screen's and the round's end's
-// menus take no grenade), and nothing in the campaign, whose B stays as it was.
+// (once a hold, as F8 does); let go sooner, nothing (the game's quick throw till the owner, 2026-12-28: a grenade is always taken by hand, its pin pulled).
+// The tap is told at the let-go. Not on the flat screen, and nothing in the campaign, whose B stays as it was.
 // With the left X as the game's menu (StepMenuX) and a gun in a hand (`magazine`), the tap is the gun's magazine release instead (the owner, 2026-12-06:
-// "Gun hand's B", #72's plan): the grenade then only with the hands free of the gun (put away, or no gun held).
+// "Gun hand's B", #72's plan).
 // With a gun in a hand (`magazine`) and not on the flat screen, held kBReloadHoldMs it is the game's own reload instead (R tapped, once a hold: the
 // owner, 2026-12-22, #130: "a manual reload by holding right B (Mag release button) to start a reload such as launchers"); the view switch then only
 // with the hands free of a gun, or on the flat screen, as before.
-constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150, kBReloadHoldMs = 500;
+constexpr unsigned long long kBViewHoldMs = 700, kBReloadHoldMs = 500;
 // Whether a tap of the magazine button may start the game's own reload on a held gun that has no magazine by hand. Together mode's B never does (the
 // owner, 2026-12-23: nothing on a paddle gun but "the same option on all guns to HOLD B to start a manual reload. Otherwise no other functionality"):
 // StepB's hold is the reload. A script's tap (F16, the pouch's reach) and the campaign's X do, as before.
@@ -864,7 +863,7 @@ struct BState {
 };
 struct BOut {
     bool view = false;     // switch the flat screen and the headset's view now
-    bool grenade = false;  // tap the game's grenade throw now
+    bool bare = false;     // tapped with no gun in a hand: nothing of the game's (its quick throw till 2026-12-28)
     bool magazine = false; // the held gun's magazine release now (input::MagazineTap)
     bool reload = false;   // the game's own reload now (R tapped: B held with a gun in a hand, #130)
 };
@@ -891,7 +890,7 @@ inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together,
     }
     const bool tap = s.down && !s.taken && !flatScreen;
     out.magazine = tap && magazine;
-    out.grenade = tap && !magazine;
+    out.bare = tap && !magazine;
     s = BState();
     return out;
 }

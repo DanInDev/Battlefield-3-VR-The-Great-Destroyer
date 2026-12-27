@@ -13,6 +13,7 @@
 //   5  either hand: with the gun away the gun hand takes it, the off hand pulls the pin, the gun hand throws; with the gun in hand never
 //   6  the place: bodyzones' grenade place in the room, turned and sized with the player: the left hand there takes, 15 cm off it doesn't
 //   7  the free-hand rule: a hand holding something (offFree, eitherHand false) neither takes nor claims; the other free one takes
+//   9  the pin always: flung with it in, back; the hands pulled apart by either; the ring hooked on the left hand on the gun (BF4-VR's)
 // Usage: grenadehandstest
 
 #include <cmath>
@@ -137,6 +138,54 @@ void TakeAndThrow() {
           "underarm: thrown at the hand's %.2f m/s (%.2f)", Length(under), Length(r.velocity));
 }
 
+// 9: the pin as BF4-VR has it, and never a throw without it (the owner, 2026-12-28: "always be required to pull the pin").
+void PinAlways() {
+    printf("9  the pin always, BF4-VR's way\n");
+    Rig f;
+    f.frame.offHand = f.frame.grenade;
+    f.Step();
+    f.frame.offGrip = true;
+    f.Step();
+    f.Move({-0.1f, -0.2f, -0.8f}, 0.15f);
+    f.frame.offGrip = false;
+    grenadehands::Result r = f.Step();
+    Check(r.event == Event::PutBack && !r.lost && Length(r.velocity) > 3.0f && r.held > 0.1f && r.held < 0.25f,
+          "flung with the pin in (%.1f m/s, %.2f s after the take): back to the chest", Length(r.velocity), r.held);
+    // The ring held still, the grenade pulled away from it; both moving together pull nothing.
+    Rig g;
+    g.frame.offHand = g.frame.grenade;
+    g.Step();
+    g.frame.offGrip = true;
+    g.Step();
+    g.Move({-0.1f, -0.3f, -0.3f}, 0.4f);
+    g.frame.gunHand = {-0.02f, -0.3f, -0.3f};
+    g.frame.gunGrip = true;
+    g.Step();
+    g.frame.offHand.y += 0.2f, g.frame.gunHand.y += 0.2f;
+    r = g.Step();
+    Check(!r.armed, "both hands moved 20 cm together: the pin still in");
+    g.frame.offHand.x -= 0.06f;
+    r = g.Step();
+    Check(r.event == Event::PinPulled && r.armed, "the grenade pulled 6 cm away from the hand on the ring: the pin out");
+    // The left hand on the gun: the right hand's grenade hooked on it, no squeeze.
+    for (int k = 0; k < 2; ++k) {
+        const bool onGun = k == 0;
+        Rig h;
+        h.frame.eitherHand = true, h.frame.offFree = false, h.frame.offHoldsGun = onGun;
+        h.frame.offGrip = true;
+        for (int i = 0; i < 90; ++i)
+            h.Step();
+        h.frame.gunHand = h.frame.grenade;
+        h.Step();
+        h.frame.gunGrip = true;
+        r = h.Step();
+        const bool took = r.event == Event::Taken && r.hand == 1;
+        h.Move({-0.19f, -0.4f, -0.3f}, 0.4f, true);
+        r = h.Move({0.0f, -0.35f, -0.35f}, 0.2f, true);
+        Check(took && r.armed == onGun, onGun ? "hooked on the left hand on the gun and pulled away: the pin out" : "  a left hand not on the gun, its squeeze old: nothing");
+    }
+}
+
 void LetGo() {
     printf("2  let-go\n");
     Rig g;
@@ -230,12 +279,12 @@ void Pin() {
     Rig before;
     before.Step();
     Check(!before.Step().gunBusy, "  no grenade held, the right hand away from the chest: its grip the gun's");
-    far.frame.gunHand = {0.04f, -0.3f, -0.3f};  // 14 cm: just outside the reach
+    far.frame.gunHand = {0.10f, -0.3f, -0.3f};  // 20 cm: just outside the reach
     far.frame.gunGrip = true;
     far.Step();
-    far.frame.gunHand = {0.1f, -0.3f, -0.3f};
+    far.frame.gunHand = {0.16f, -0.3f, -0.3f};
     r = far.Step();
-    Check(!r.armed, "squeezed 14 cm from the grenade (outside the 13 cm reach) and pulled: nothing");
+    Check(!r.armed, "squeezed 20 cm from the grenade (outside the 18 cm reach) and pulled: nothing");
 
     for (int pass = 0; pass < 2; ++pass) {
         const bool late = pass == 1;
@@ -479,6 +528,7 @@ void Feel() {
 
 int main() {
     TakeAndThrow();
+    PinAlways();
     LetGo();
     Pin();
     Teeth();

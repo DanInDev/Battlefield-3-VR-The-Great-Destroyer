@@ -3,6 +3,8 @@
 
 #include "wristdraw.h"
 
+#include "vrsettings_draw.h"
+
 #include <d3d11.h>
 
 #include <algorithm>
@@ -305,10 +307,10 @@ void SetTest(int mode) {
 void Present(IDXGISwapChain* swap) {
     const int test = g_test.load();
     const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
-    const bool on = test != 0 || (together && config::Get().togetherWristPanels);
+    const bool on = test != 0 || (together && vrsettings::On("panelgesture"));
     // The server's points switch (bfvr.sync points, #68): its messages out of the eyes while it's off, panels or not.
     // With the panels on they're beside the gun (worldmarks.h): the game's line of words out too.
-    overlay::SetHudExtraHole(!together ? nullptr : !posebridge::PointsShown() ? hudsafe::kPoints : config::Get().togetherWristPanels ? hudsafe::kPointsWords : nullptr);
+    overlay::SetHudExtraHole(!together ? nullptr : !posebridge::PointsShown() ? hudsafe::kPoints : vrsettings::On("panelgesture") ? hudsafe::kPointsWords : nullptr);
     // A dropped kit's place for a hand reaching for it (#23, kitgrab.h), panels or not: from the real head's pose, never wristtest's made-up one.
     if (together && views::Active()) {
         wristglance::Pose realHead;
@@ -384,7 +386,7 @@ void Present(IDXGISwapChain* swap) {
     // magazine's by the eyes along the barrel, wristglancetest 6 and 7. A hand carrying something (a magazine, a grenade) never salutes.)
     const wristglance::Pose& magGrip = g_counterGlance.config().hand == 0 ? left : right;
     const bool magTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
-    const bool counterShown = g_counterGlance.Update(head, magGrip, magTracked, seconds, magHand < 0);
+    const bool counterShown = g_counterGlance.Update(head, magGrip, magTracked, seconds, magHand < 0) && (test != 0 || vrsettings::On("panelammo"));
     {
         // Why a magazine in hand isn't read (#103: "I can barely if at all get the magazine check working"): the reason, as it changes and at most
         // once a second, while a magazine is held and the readout not shown.
@@ -433,7 +435,7 @@ void Present(IDXGISwapChain* swap) {
     WantGrab(test == 3 ? 2 : gameHud ? 1 : 0, gameHud ? std::round(margin * 1000.0f) / 1000.0f : 0.0f);
     // (#110: never while the left hand is in use: the gun in both hands, something or a magazine in the left, the left on the gun in any way.)
     const bool mapBusy = test == 0 && wristglance::MapHandBusy(hands::TwoHands(), hands::HoldsSomething(0), hands::MagazineIn(0), hands::HandInUse(0));
-    const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds, mapBusy) && !browShown;
+    const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds, mapBusy) && !browShown && (test != 0 || vrsettings::On("panelmap"));
     {
         static bool s_busyWas = false;
         if (mapBusy != s_busyWas) {

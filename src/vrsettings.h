@@ -25,7 +25,13 @@ struct Row {
     const char* label;  // as the panel says it
     int fallback;       // the mod's own value with no line
     std::vector<int> steps;  // the values a click goes through in turn; {0, 1} a switch
+    int page = 0;            // the panel's page it's on (kPages)
+    bool own = false;        // read by vrsettings::Value (vrsettings_draw.h), not by skin.cpp's reader: the key's its own word, none of the mod's others in it
 };
+
+// The panel's pages (the owner, 2026-12-27: "other accessibility items such as the HUD elements").
+inline constexpr const char* kPages[] = {"CONTROLS", "HUD", "COMFORT"};
+inline constexpr int kPageCount = 3;
 
 inline const std::vector<Row>& Rows() {
     static const std::vector<Row> rows = {
@@ -34,8 +40,37 @@ inline const std::vector<Row>& Rows() {
         {"menuwide", "Menus 16:9", 1, {0, 1}},
         {"steadyhands", "Steady hands", 1, {0, 1}},
         {"turnspeed", "Turn speed", 15, {5, 10, 15, 20, 30, 45, 60}},
+        // The game's HUD, part by part (hudparts.h says which of its widgets each is), and whether the parts come by a gesture ([together] wrist_panels).
+        {"panelgesture", "HUD by gesture", 0, {0, 1}, 1, true},
+        {"panelmap", "Minimap", 1, {0, 1}, 1, true},
+        {"panelammo", "Ammo and health", 1, {0, 1}, 1, true},
+        {"panelscore", "Tickets and score", 1, {0, 1}, 1, true},
+        {"panelflags", "Objective icons", 1, {0, 1}, 1, true},
+        {"panelnames", "Names over people", 1, {0, 1}, 1, true},
+        {"panelaimdot", "Crosshair", 1, {0, 1}, 1, true},
+        {"panelhits", "Hit marker", 1, {0, 1}, 1, true},
+        {"panelharm", "Damage direction", 1, {0, 1}, 1, true},
+        {"panelpoints", "Points", 1, {0, 1}, 1, true},
+        {"panelkills", "Kill feed", 1, {0, 1}, 1, true},
+        {"panelsquad", "Squad list", 1, {0, 1}, 1, true},
+        {"panelchat", "Chat", 1, {0, 1}, 1, true},
+        // What dazzles or makes ill. (No line: bf3vr.ini's, FallbackOf.)
+        {"panelflare", "Lens flares", 0, {0, 1}, 2, true},
+        {"panelglare", "Lights' glare", 0, {0, 1}, 2, true},
+        {"panelblur", "Suppression blur", 0, {0, 1}, 2, true},
+        {"horizon", "Vehicles: level horizon", 0, {0, 25, 50, 75, 100}, 2},
+        {"darkedge", "Vehicles: dark edge", 0, {0, 25, 50, 75, 100}, 2},
     };
     return rows;
+}
+
+// The rows on a page, as indices into Rows().
+inline std::vector<int> RowsOn(int page) {
+    std::vector<int> out;
+    for (size_t i = 0; i < Rows().size(); ++i)
+        if (Rows()[i].page == page)
+            out.push_back(static_cast<int>(i));
+    return out;
 }
 
 inline bool IsSwitch(const Row& r) { return r.steps.size() == 2 && r.steps[0] == 0 && r.steps[1] == 1; }
@@ -92,7 +127,7 @@ inline int ValueIn(const std::string& text, const Row& r, size_t limit = weaponw
         else if (IsSwitch(r))
             value = static_cast<int>(n) != 0 ? 1 : 0;
         else
-            value = n > 0.0 ? static_cast<int>(n + 0.5) : none;
+            value = n > 0.0 ? static_cast<int>(n + 0.5) : n == 0.0 && !r.steps.empty() && r.steps[0] == 0 ? 0 : none;  // (0 a value of its own where a step)
     }
     return value;
 }
@@ -135,31 +170,43 @@ struct Box {
 struct Layout {
     Box tab;              // "VR SETTINGS", always there on the flat screen
     Box panel;            // the open panel under it
+    std::vector<Box> pages;  // the pages' names along its top
     std::vector<Box> rows;
     Box close;
 };
-constexpr float kRight = 0.985f, kTop = 0.02f, kTabW = 0.13f, kTabH = 0.045f, kPanelW = 0.30f, kRowH = 0.06f, kGap = 0.008f;
+constexpr float kRight = 0.985f, kTop = 0.02f, kTabW = 0.13f, kTabH = 0.045f, kPanelW = 0.30f, kRowH = 0.05f, kGap = 0.008f;
 
+// rows: how many the page shown has.
 inline Layout LayoutFor(size_t rows) {
     Layout l;
     l.tab = {kRight - kTabW, kTop, kRight, kTop + kTabH};
     const float top = l.tab.v1 + kGap;
-    l.panel = {kRight - kPanelW, top, kRight, top + kGap + (kRowH + kGap) * static_cast<float>(rows + 1)};
-    for (size_t i = 0; i < rows; ++i) {
-        const float v = top + kGap + (kRowH + kGap) * static_cast<float>(i);
-        l.rows.push_back({l.panel.u0 + kGap, v, l.panel.u1 - kGap, v + kRowH});
+    l.panel = {kRight - kPanelW, top, kRight, top + kGap + (kRowH + kGap) * static_cast<float>(rows + 2)};
+    const float wide = (kPanelW - kGap) / kPageCount;
+    for (int i = 0; i < kPageCount; ++i) {
+        const float u = l.panel.u0 + kGap + wide * static_cast<float>(i);
+        l.pages.push_back({u, top + kGap, u + wide - kGap, top + kGap + kRowH});
     }
-    const float v = top + kGap + (kRowH + kGap) * static_cast<float>(rows);
-    l.close = {l.panel.u0 + kGap, v, l.panel.u1 - kGap, v + kRowH};
+    for (size_t i = 0; i <= rows; ++i) {
+        const float v = top + kGap + (kRowH + kGap) * static_cast<float>(i + 1);
+        const Box b = {l.panel.u0 + kGap, v, l.panel.u1 - kGap, v + kRowH};
+        if (i < rows)
+            l.rows.push_back(b);
+        else
+            l.close = b;
+    }
     return l;
 }
 
-enum Hit { kNothing = -3, kTab = -2, kClose = -1 };  // or a row's index
+enum Hit { kPage0 = -10, kNothing = -3, kTab = -2, kClose = -1 };  // or a row's index on its page; kPage0 + i: page i's name
 inline int HitAt(const Layout& l, bool open, float u, float v) {
     if (l.tab.In(u, v))
         return kTab;
     if (!open || !l.panel.In(u, v))
         return kNothing;
+    for (size_t i = 0; i < l.pages.size(); ++i)
+        if (l.pages[i].In(u, v))
+            return kPage0 + static_cast<int>(i);
     for (size_t i = 0; i < l.rows.size(); ++i)
         if (l.rows[i].In(u, v))
             return static_cast<int>(i);
@@ -176,7 +223,8 @@ struct Did {
     bool take = false;  // the game doesn't get this press or release
     bool toggleOpen = false;
     bool close = false;
-    int row = -1;  // a row clicked: set it to its next value
+    int row = -1;  // a row clicked (its index on the page): set it to its next value
+    int page = -1;  // a page's name clicked
 };
 inline Did Step(Press& p, bool down, const Layout& l, bool open, bool shown, float u, float v) {
     Did d;
@@ -189,6 +237,8 @@ inline Did Step(Press& p, bool down, const Layout& l, bool open, bool shown, flo
             d.close = true;
         else if (hit >= 0)
             d.row = hit;
+        else if (hit >= kPage0 && hit < kPage0 + kPageCount)
+            d.page = hit - kPage0;
     }
     d.take = p.mine && (down || p.down);
     if (!down && p.down)
