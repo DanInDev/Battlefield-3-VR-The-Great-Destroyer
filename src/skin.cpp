@@ -5937,8 +5937,8 @@ void SeatBody(uint8_t* data, UINT size) {
     }
     const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));
     ++s.verdicts[static_cast<int>(p.verdict)];
-    if (p.verdict == Verdict::kMoved || p.verdict == Verdict::kAtItsEye)
-        t_seatView = p.view;
+    if ((p.verdict == Verdict::kMoved || p.verdict == Verdict::kAtItsEye) && cockpit::ArmsFollow(mountseat::Cockpit()) && g_cockpitArms.load(std::memory_order_relaxed))
+        t_seatView = p.view;  // (only where the arms follow the hands: a gun's seat and the cockpit off read the draws as ever)
     // The eye the gunner's own draws after this view are drawn from (each pass's draws follow its own views): where SeatFoldDraw folds the body of this
     // pass, kept only while its last gunner view was placed (a view of it left as the game made it takes it away: seatbody.h FoldEyes).
     if (mode == 1)
