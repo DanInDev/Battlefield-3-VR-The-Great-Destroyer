@@ -1,0 +1,28 @@
+title every kit item on the body at a spawn with nothing kept, from its save, none drawn or cycled through (itemcache.h, #129)
+# Each item drawn and put away once, so each has its save. Then lyinghost 0 lets go of every kept draw (gunhost::Clear), so the next life has nothing kept,
+# as a fresh run's first spawn has: what hangs then can only come from the saves. No key is pressed after that.
+bench key 2
+wait 3
+bench key 3
+wait 3
+bench key 5
+wait 3
+bench key 4
+wait 3
+bench key 6
+wait 3
+bench key 1
+wait 4
+bench set "lyinghost 0"
+bench set "lyinghost 1"
+rcon admin.killPlayer {me}
+wait 8
+bench deploy
+log 14 Items: Weapons/M67/M67 made again from its save
+log 14 Chest: the Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade drawn at the left chest in the second: passes left [1-9]
+log 14 Chest: the Weapons/M67/M67 drawn at the right chest in the second: passes left [1-9]
+log 14 Shoulder: the \S+ drawn at the left shoulder in the second: passes left [1-9]
+log 14 Shoulder: the \S+ drawn at the right shoulder in the second: passes left [1-9]
+log 14 Hip: the \S+ drawn at the hip in the second: passes left [1-9]
+never 1 Kit sweep: key
+never 1 Together draw: .*switched

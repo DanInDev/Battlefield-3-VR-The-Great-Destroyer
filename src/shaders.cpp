@@ -16,6 +16,7 @@
 #include "hudmarks.h"
 #include "log.h"
 #include "postpin.h"
+#include "shadercode.h"
 
 namespace {
 
@@ -90,6 +91,7 @@ HRESULT STDMETHODCALLTYPE HookedCreatePixelShader(ID3D11Device* device, const vo
         postpin::NoteShader(*out, c);  // the vignette's shaders (postpin.h)
         if (g_dumpCode)
             SaveCode(c, code, size);
+        shadercode::Note(c, code, size);
     }
     return hr;
 }
@@ -111,7 +113,19 @@ HRESULT STDMETHODCALLTYPE HookedCreateVertexShader(ID3D11Device* device, const v
         }
         if (g_dumpCode)
             SaveCode(c, code, size);
+        shadercode::Note(c, code, size);
     }
+    return hr;
+}
+
+using CreateInputLayoutFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const D3D11_INPUT_ELEMENT_DESC*, UINT, const void*, SIZE_T, ID3D11InputLayout**);
+CreateInputLayoutFn g_origCreateLayout = nullptr;
+
+HRESULT STDMETHODCALLTYPE HookedCreateInputLayout(ID3D11Device* device, const D3D11_INPUT_ELEMENT_DESC* elements, UINT n, const void* code, SIZE_T size,
+                                                  ID3D11InputLayout** out) {
+    const HRESULT hr = g_origCreateLayout(device, elements, n, code, size, out);
+    if (SUCCEEDED(hr) && out && *out)
+        shadercode::MarkLayout(*out, elements, n);
     return hr;
 }
 
@@ -179,6 +193,12 @@ namespace shaders {
 void InstallTextureHook(void* createTexture2D) {
     if (!createTexture2D || MH_CreateHook(createTexture2D, &HookedCreateTexture2D, reinterpret_cast<void**>(&g_origCreateTexture)) != MH_OK)
         Log("Shaders: CreateTexture2D could not be hooked");
+}
+
+void InstallLayoutHook(void* createInputLayout) {
+    if (!createInputLayout ||
+        MH_CreateHook(createInputLayout, &HookedCreateInputLayout, reinterpret_cast<void**>(&g_origCreateLayout)) != MH_OK)
+        Log("Shaders: CreateInputLayout could not be hooked (no item of the kit can be saved)");
 }
 
 ID3D11Texture2D* ScopeSheet() {

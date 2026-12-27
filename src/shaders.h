@@ -15,6 +15,8 @@ namespace shaders {
 bool InstallHook(void* createPixelShader);
 // And on its CreateVertexShader.
 void InstallVertexHook(void* createVertexShader);
+// And on its CreateInputLayout: each layout's elements kept on it (shadercode.h), for an item's save.
+void InstallLayoutHook(void* createInputLayout);
 // And on its CreateTexture2D, for the game's sheet of scope markings: every sight's lines, numbers and chevrons, bound only while one's zoomed, so it's taken as the game makes it.
 void InstallTextureHook(void* createTexture2D);
 // That sheet, a reference for the caller; null till it's made.

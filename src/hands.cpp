@@ -57,6 +57,7 @@
 #include "holster.h"
 #include "javelin.h"
 #include "hostrules.h"
+#include "itemcache.h"
 #include "itemrows.h"
 #include "kitsweep.h"
 #include "razorhold.h"

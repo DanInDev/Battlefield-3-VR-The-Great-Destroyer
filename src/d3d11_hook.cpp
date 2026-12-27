@@ -10,6 +10,7 @@
 #include "depth3d.h"
 #include "effects.h"
 #include "gputime.h"
+#include "itemcache.h"
 #include "launchreport.h"
 #include "log.h"
 #include "pad.h"
@@ -44,6 +45,7 @@ HRESULT PresentWork(IDXGISwapChain* swap, UINT syncInterval, UINT flags, Present
     skin::InstallTableHooks(swap);  // the second way of the draw hooks, once, when the first couldn't take them (skin.cpp)
     crash::KeepOnTop();
     vr::OnPresent(swap);
+    itemcache::OnPresent(swap);
     gputime::FrameEnd();
     // How long the game's own Present takes once ours is done: handing frames to the headset
     // seemed to stall the game (about 18 ms a frame against 8 ms without), so time where.
@@ -189,10 +191,11 @@ struct ContextFunctions {
     void* createPixelShader;  // the device's (shaders.cpp)
     void* createVertexShader;
     void* createTexture2D;
+    void* createInputLayout;
 };
 
 // ID3D11Device vtable slots.
-constexpr int kCreatePixelShaderSlot = 15, kCreateVertexShaderSlot = 12, kCreateTexture2DSlot = 5;
+constexpr int kCreatePixelShaderSlot = 15, kCreateVertexShaderSlot = 12, kCreateTexture2DSlot = 5, kCreateInputLayoutSlot = 11;
 
 void TakeDraws(void** table, int which, effects::DrawFunctions& d) {
     d.draw[which] = table[kDrawSlot];
@@ -265,6 +268,7 @@ bool FindSwapChainVtable(void**& vtable, ContextFunctions& contexts) {
         contexts.createPixelShader = (*reinterpret_cast<void***>(device))[kCreatePixelShaderSlot];
         contexts.createVertexShader = (*reinterpret_cast<void***>(device))[kCreateVertexShaderSlot];
         contexts.createTexture2D = (*reinterpret_cast<void***>(device))[kCreateTexture2DSlot];
+        contexts.createInputLayout = (*reinterpret_cast<void***>(device))[kCreateInputLayoutSlot];
         ID3D11DeviceContext* deferred = nullptr;
         if (SUCCEEDED(device->CreateDeferredContext(0, &deferred))) {
             void** table = *reinterpret_cast<void***>(deferred);
@@ -317,10 +321,13 @@ bool Install() {
     bool statsHooked = perfinfo::Install();
     // The other draw calls, for the gun's effects (effects.cpp). Not fatal if it fails.
     effects::InstallHooks(contexts.draws);
+    itemcache::Install();  // (before the first shader: it keeps their bytecode)
     // The game's pixel shaders by their bytecode, to know the lens flare's from run to run (shaders.cpp).
     shaders::InstallHook(contexts.createPixelShader);
     shaders::InstallVertexHook(contexts.createVertexShader);
     shaders::InstallTextureHook(contexts.createTexture2D);
+    if (config::Get().togetherSavedItems)
+        shaders::InstallLayoutHook(contexts.createInputLayout);
     // UpdateSubresource, the copies and the command lists, so the vignette's pin knows every write of its buffers (postpin.cpp). Not fatal if it fails.
     // Only where the pin can be in use at all ([stereo] pin_effects: by default a picture drawn wider than 100 degrees): at the picture's base width none of these is hooked.
     if (config::Get().pinEffects)

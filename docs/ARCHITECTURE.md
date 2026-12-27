@@ -99,6 +99,7 @@ The glance HUD (vr/glance-huds) is the newest full example; copy its shape.
 | `bodyzones.h`, `togetherdraw.*`, `holster.h` | `weapon/holsters.*`, `weapon/sling_primary.*`, `weapon/body_rig.*` | ported (#56, #57) |
 | `grenadehands.h` | `weapon/grenade_hands.*`, `ui/held_grenade.*` | rules ported (#60); drawing (#54) open |
 | `gunhost.*` | `stereo/extra_mesh.*` | hosting at body places (#61) |
+| `itemcache.*`, `gunhostdisk.h` + `gunhost_disk.inl`, `shadercode.*` | none | each kit item saved once put away, on the body from the next run's first spawn (#129; `docs/research/saved-items.md`) |
 | `kitsweep.h` (`hands_hangs.inl` KitSweepStep, skin's `SweepMute`) | `stereo/extra_mesh.*` (the item captured its first time out, its root hidden) | every kit item kept at a life's start, hidden, so each body place is drawn from the first spawn (2026-12-21); off by default since 2026-12-27 (#129): an item hangs there once it has been drawn |
 | `kitsweep.h` (`hands_hangs.inl` KitSweepStep, skin's `SweepMute`) | `stereo/extra_mesh.*` (the item captured its first time out, its root hidden) | every kit item kept at a life's start, hidden, so each body place is drawn from the first spawn (2026-12-21); off by default since 2026-12-27 (#129): an item hangs there once it has been drawn |
 | free hands' flight to the hand | `weapon/free_hands.*`, `weapon/magazine_flight.*` | #67: the same flight back to the sling |
