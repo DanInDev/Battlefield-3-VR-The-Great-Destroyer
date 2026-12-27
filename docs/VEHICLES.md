@@ -77,6 +77,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Passengers (`tools/scenarios/passenger.txt`): a Growler's and a RHIB's third seat, a Venom's and a Ka-60's fourth and fifth | By the server's word on each round (`bfvr.sync shots on`, then `shots`) a burst's first round lands within about 2 degrees of where the hand points: dead ahead, 20 right and 10 down, 20 left (the Venom's fourth seat: only 20 right and dead ahead, the others went into the sky). The rounds after it climb 5 to 10 with the kick. The Growler driven round by VR_Stand: the seat's camera within 2 degrees of the hand. With the look known on foot hidden from it (throwaway builds): found, proved and written 1.3 s after sitting down, about 4 s where only copies of it were let be found first. The Humvee's and the Vodnik's passengers were not tried |
 | The driver's own body (#161) | Before: hands, sleeves and belt at the same pixels in both eyes, the wheel's hub about 33 of 900 apart. Now the hands are 36 to 42 apart, driving as well. Pictures at speed: a Growler 16, an AH-1Z 8, an F-16 8, the hands and legs in their places in all of them. (The log's 32.0 mm moves only say that the frame's camera was used; the pictures say it sits right.) Standing still, the head 85 degrees aside or 25 cm out: no stretched sleeve. A Venom's pilot in flight, 8 pictures, the same; a RHIB's standing only. Four views of the body a frame are moved in every seat that shows one (jeep, boat, helicopters, jet, roof and bow guns), none in the closed sights (M1, T-90, LAV-AD, AAV, TOW, Mi-28's gunner) |
 | The wheel where it's drawn (#162) | Measured from both eyes' pictures, a ring fitted to the rim. The hub from the driver's eye, right, below and ahead in cm: Growler 8, 47, 29; VDV buggy 1, 32, 28; RHIB 0, 60, 20; Humvee 0, 41, 19; Vodnik 1, 53, 37 (the one guess before: 0, 35, 42). The simulated right hand alone on the drawn rim's lower right, moved a quarter turn along it: taken in all five; four steered 0.66 to 0.67, where 0.67 is right, the Vodnik's log was read only to 0.54, still turning. (The hand's path came from the same table: the pictures are what shows the table right.) An AAV's, the DPV's and the loaders' keep the guess |
+| Your own arms (#163) | Both arms at the simulated hands in four poses, whole to the shoulders, the lap and legs the game's own: a Growler, an AH-1Z's and an F-16's pilot, both eyes, the same number of draws for each. The pilots of every helicopter and jet share one other body (a flight suit), drawn the same way. In motion: a Growler at speed and an AH-1Z in the air, 8 pictures each, in place in all. A hand that holds a wheel is drawn on its rim, closed. `cockpitarms 0` gives the game's own arms |
 | TOW (`tools/scenarios/towgrip.txt`) | the grip turns it both ways, lifts and lowers it; the tube at one place in every picture; a picture shows the missile's sparks after the trigger. The Kornet was not sat in |
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Level horizon, a Mi-28 | 0: the cabin 0 degrees off upright in four pictures, banked 6 to 14. 50: tipped 11, 16, 27 and 29 at banks of 26, 39, 60 and 62 (matched by the picture's edges, roughly). 100: the horizon level by eye in four pictures at banks of 24 to 52; in a dive the dashboard sinks to the bottom of the view |
@@ -90,20 +91,17 @@ The wheel's first few degrees do little: that is the game's own steering curve, 
 
 Still to measure:
 
-1. The jeep's own wheel: where it is from the eye. `WheelConfig::centre` is a guess. Taken with both hands the middle comes
-   from the hands, so only the first one-handed grab depends on it.
-2. An IFV's firing ports, and the bike's bars.
-3. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
-   vehicles, not looked at.
-4. Whether other players see the seated head as before (#24).
-5. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
+1. An IFV's firing ports, and the bike's bars.
+2. Whether other players see the seated head as before (#24).
+3. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
    (`rowsStale`) would show as a shake.
-6. A scene played on a server while he sits (a round's end): by the code it shows as an ordinary view in the seat.
-7. In the headset: rows 206 to 220.
+4. A scene played on a server while he sits (a round's end): by the code it shows as an ordinary view in the seat.
+5. In the headset: rows 206 to 223.
 
 ## Later, in this order
 
-1. **The hands on the drawn controls.** The gloves close on the vehicle's real wheel and stick, once their places are measured.
+1. **The hands on the drawn controls.** Done for the wheels (#162, #163). Still to do: a helicopter's and a jet's stick and throttle, whose places are not
+   measured: there the hands are drawn where you hold them.
 2. **Dials and sights:** the HUD stands in the cabin (#152); still to do: its distance (each eye has its own copy, so it looks far away), and the compass's number.
 3. **Getting in and out by hand:** the door or the grab handle instead of a held key.
 4. **Comfort choices:** a level horizon (#149) and a darkened edge (#150) are built, off unless chosen; what else helps, the headset says.
