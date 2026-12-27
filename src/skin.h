@@ -450,6 +450,7 @@ struct HandTargets {
     // In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body at the controllers, his chest and legs in the seat as the game has
     // them, and a hand not seen the game's own, on the wheel.
     bool cockpit = false;
+    float onStick[2] = {};  // ... each hand's way onto the drawn stick or lever it holds, 0 to 1: that arm may lengthen to reach it (armik::SolveLong)
     // Carried gear the hands don't know up with empty hands on (emptyhands::kGear: the M224 mortar at Guillotine's start): its own first-person draws not
     // drawn as the game draws them (the player's own palette, the first-person stencil), never the game's carry at the view without the hands on it.
     bool hideGear = false;
