@@ -139,6 +139,14 @@ inline const std::vector<Entry>& Catalog() {
              "Your height in metres: the body's places (holsters, sling) fitted to it. 0 = a 1.78 m body."});
         add({"TOGETHER", "together", "first_person_fov", "Arms FOV", Kind::kNumber, "55", 30, 120, 1, true, "\xc2\xb0", {},
              "The field of view multiplayer draws your arms and gun at. 55 as the campaign's; 0 = the world's."});
+        add({"TOGETHER", "together", "lens_flare", "Lens flares", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+             "The sun's and lamps' lens flares in multiplayer. Off: left out of both eyes; the sun itself stays."});
+        add({"TOGETHER", "together", "light_glare", "Lights' and lasers' glare", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+             "The glare of a flashlight or laser sight pointed at you in multiplayer. Off: left out; its light and its dot stay."});
+        add({"TOGETHER", "together", "suppression_blur", "Suppression blur", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+             "The blur the game draws while you're shot at in multiplayer. Off: a clear view."});
+        add({"TOGETHER", "together", "aim_offset", "Aim limit", Kind::kNumber, "60", 5, 85, 5, false, "\xc2\xb0", {},
+             "How far from where you look your shots still follow the gun in multiplayer."});
         // ---- Hosting (the Host page applies them to the server on this PC over RCON) ----
         add({"HOSTING", "host", "soldier_health", "Soldier health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
              "Your server: every soldier's health, in percent of the normal 100 points (VU's vars.soldierHealth). Applied while the Host page "
@@ -148,9 +156,15 @@ inline const std::vector<Entry>& Catalog() {
         add({"HOSTING", "host", "bot_health", "Bot health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
              "Your server: the bots' health, in percent of a soldier's (bfvr-sync 0.2.25 divides their damage by it). 200 = they take twice the "
              "hits. Applied while the Host page is open and the server runs; the bots' difficulty is the Host page's Bots button."});
-        add({"HOSTING", "host", "suppression", "Suppression on VR guns", Kind::kNumber, "1", 0, 1, 0.1, false, "x", {},
+        add({"HOSTING", "host", "suppression", "Suppression on VR guns", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
              "Your server: how much being suppressed widens a VR player's spread and kick (bfvr-sync 0.2.29 tells each VR player's game). "
              "1 = as the game has it, 0 = none. Bots and players without VR keep the game's. The blur is each player's own [together] suppression_blur."});
+        add({"HOSTING", "host", "game_recoil", "Game's own recoil", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
+             "Your server: how much of the game's own recoil moves a VR player's shots, on top of the kick you see on the gun (bfvr-sync 0.2.42). "
+             "0 = none: shots go where the gun points. 1 = as the game has it."});
+        add({"HOSTING", "host", "spread", "Hip spread on VR guns", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
+             "Your server: how far a VR player's bullets scatter when the gun isn't at the eye (bfvr-sync 0.2.42). 0 = as down its sights, "
+             "1 = the game's hip fire."});
         return e;
     }();
     return entries;

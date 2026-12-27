@@ -9478,7 +9478,7 @@ void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {
     // aim the hand's at all (the controller's aim on, head tracking on: else the game aims with the head and nothing turns it to the point).
     const bool aimable = config::Get().controllerAim && config::Get().headTracking;
     const float facing[3] = {-headPose[2], -headPose[6], -headPose[10]};  // (the head's forward in the room: its -z)
-    const float limit = config::Get().maxAimOffsetDeg;
+    const float limit = config::AimLimitDeg();
     for (int i = 0; i < g_strike.pendingCount && in.backs < knifestrike::kPending; ++i) {
         ground::SweepHit h;
         knifestrike::Back& b = in.back[in.backs++];

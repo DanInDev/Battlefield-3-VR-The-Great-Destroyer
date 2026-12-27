@@ -234,6 +234,9 @@ const Settings& Get() {
     static Settings s;
     return s;
 }
+float AimLimitDeg() {
+    return Get().maxAimOffsetDeg;
+}
 }  // namespace config
 namespace logx {
 void Write(const char* format, ...) {

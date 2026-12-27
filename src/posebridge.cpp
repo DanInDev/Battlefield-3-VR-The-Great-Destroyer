@@ -344,6 +344,14 @@ void Answer(SOCKET client) {
         static std::atomic<bool> s_said{false};
         if (!s_said.exchange(true))
             Log("Pose bridge: the client Lua asked which parts of the game's HUD to leave out: %s", body.c_str());
+    } else if (std::strncmp(request, "GET /look/flares", 16) == 0) {
+        // Whether this player wants the game's lens flares and its lights' glare drawn (#166): the client Lua takes them out of the game's data (glare.lua).
+        const bool flare = config::Get().togetherLensFlare, glare = config::Get().togetherLightGlare;
+        status = 200;
+        body = std::string("flares ") + (flare ? "1 " : "0 ") + (glare ? "1" : "0");
+        static std::atomic<bool> s_said{false};
+        if (!s_said.exchange(true))
+            Log("Pose bridge: the client Lua asked for the flares: lens flares %s, flashlights' and lasers' glare %s", flare ? "drawn" : "left out", glare ? "drawn" : "left out");
     } else if (std::strncmp(request, "GET /hud/points/", 16) == 0) {
         // The server's points switch (bfvr-sync 0.2.14, issue #68): told on joining, each spawn, every 30 s and at once on a change.
         const char v = request[16];

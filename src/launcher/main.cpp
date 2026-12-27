@@ -786,8 +786,12 @@ hosting::Rules WantedRules() {
     r.recoil = _wtof(value);
     GetPrivateProfileStringW(L"host", L"bot_health", L"100", value, 64, Ini().c_str());
     r.botHealth = _wtoi(value);
-    GetPrivateProfileStringW(L"host", L"suppression", L"1", value, 64, Ini().c_str());
+    GetPrivateProfileStringW(L"host", L"suppression", L"0", value, 64, Ini().c_str());
     r.suppression = _wtof(value);
+    GetPrivateProfileStringW(L"host", L"game_recoil", L"0", value, 64, Ini().c_str());
+    r.gameKick = _wtof(value);
+    GetPrivateProfileStringW(L"host", L"spread", L"0", value, 64, Ini().c_str());
+    r.spread = _wtof(value);
     return hosting::ClampRules(r);
 }
 
@@ -820,7 +824,8 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
             look->health = hosting::ParseHealth(look->rcon.words[4]);
             // The rules held: what differs sent now, the server's answer to each kept (the next look reads them back).
             const hosting::Rules want = WantedRules();
-            const auto commands = hosting::RuleCommands(want, look->health, look->sync.recoil, look->sync.botHealth, look->sync.suppression);
+            const auto commands = hosting::RuleCommands(want, look->health, look->sync.recoil, look->sync.botHealth, look->sync.suppression,
+                                                        look->sync.gameKick, look->sync.spread);
             if (!commands.empty()) {
                 const hosting::Answers set = hosting::Query(kRconPort, admin, commands);
                 for (size_t i = 0; i < commands.size(); ++i) {
@@ -828,9 +833,13 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
                     const bool health = commands[i][0] == "vars.soldierHealth";
                     const bool bots = !health && commands[i].size() > 1 && commands[i][1] == "bothealth";
                     const bool supp = !health && commands[i].size() > 1 && commands[i][1] == "suppression";
+                    const bool kick = !health && commands[i].size() > 1 && commands[i][1] == "gamekick";
+                    const bool spread = !health && commands[i].size() > 1 && commands[i][1] == "spread";
                     const std::string what = health ? hosting::RulesLine(want.health, -1)
                                              : bots ? hosting::RulesLine(-1, -1, want.botHealth)
                                              : supp ? hosting::RulesLine(-1, -1, -1, want.suppression)
+                                             : kick ? hosting::RulesLine(-1, -1, -1, -1, want.gameKick)
+                                             : spread ? hosting::RulesLine(-1, -1, -1, -1, -1, want.spread)
                                                     : hosting::RulesLine(-1, want.recoil);
                     const std::string answer = i < set.words.size() && !set.words[i].empty() ? set.words[i][0] : set.why;
                     look->applied += (look->applied.empty() ? "" : ", ") + what + (ok ? "" : " refused (" + answer + ")");
@@ -840,6 +849,10 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
                         look->sync.botHealth = want.botHealth;
                     else if (ok && supp)
                         look->sync.suppression = want.suppression;
+                    else if (ok && kick)
+                        look->sync.gameKick = want.gameKick;
+                    else if (ok && spread)
+                        look->sync.spread = want.spread;
                     else if (ok)
                         look->sync.recoil = want.recoil;
                 }
@@ -882,7 +895,8 @@ void ShowHost(HWND dialog, const HostLook& look) {
         Show(dialog, IDC_H_STATE, L"Not set up on this PC: server\\vu-server.ps1 setup -KeyPath <server.key> (docs/TOGETHER.md)", Tone::kNormal);
     else if (look.rcon.ok) {
         // (Its second line: the rules it's held to, [host] in Settings, as the server says them, and what this look changed.)
-        const std::string rules = hosting::RulesLine(look.health, look.sync.recoil, look.sync.botHealth, look.sync.suppression);
+        const std::string rules = hosting::RulesLine(look.health, look.sync.recoil, look.sync.botHealth, look.sync.suppression, look.sync.gameKick,
+                                                     look.sync.spread);
         std::string second = rules.empty() && look.applied.empty() ? "" : "\r\n" + rules;
         if (!look.applied.empty())
             second += (rules.empty() ? "" : dot) + "set now: " + look.applied;

@@ -1178,7 +1178,7 @@ void J7() {
     {
         const std::string runtime = ReadText("src\\xr_runtime.cpp"), aim = ReadText("src\\aim.cpp");
         Check(Has(runtime, "        aim::NoteSource(!useHand    ? aim::Source::kHead\n") &&
-                  Has(runtime, "                        aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));") &&
+                  Has(runtime, "                        aimRightDeg, aimUpDeg, config::AimLimitDeg(), aimClamped, !(g_cutscene || seated));") &&
                   Has(aim, "Sourced LastSource() {") &&
                   Has(skin, "    if (on && inHands) {\n        tube = JavelinTubeIn(g_javelinTube.off == javelin::TubeOff::kPastLimit, now);\n"
                             "        byTube = javelin::TubeNext(g_javelinTube, javelin::TubeNow(tube), now);\n    } else {\n        g_javelinTube = javelin::Tube{};") &&

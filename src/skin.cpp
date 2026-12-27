@@ -4496,7 +4496,7 @@ void ReadWeaponSelection() {
 
     input::SetZoomHold(zoomHold != 0);
     overlay::SetDofRoute(dofRoute != 0);
-    overlay::SetSuppressionBlur(config::Get().togetherSuppressionBlur);
+    overlay::SetSuppressionBlur(!togetherMode || config::Get().togetherSuppressionBlur);
     overlay::SetCensus(fxCensus != 0);
     overlay::SetReaders(fxReaders != 0);
     overlay::SetHold(fxHold != 0);

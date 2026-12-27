@@ -1493,7 +1493,7 @@ const recoil::Output& Step(const In& in) {
             for (int i = 0; i < 3; ++i)
                 v[i] = in.heldPose[i * 4] * kicked[0] + in.heldPose[i * 4 + 1] * kicked[1] + in.heldPose[i * 4 + 2] * kicked[2];
             const float yawOff = std::atan2(v[0], -v[2]) / kDegree, pitchOff = std::asin(std::fmax(std::fmin(v[1], 1.0f), -1.0f)) / kDegree;
-            const float limit = config::Get().maxAimOffsetDeg, off = std::fmax(std::fabs(yawOff), std::fabs(pitchOff));
+            const float limit = config::AimLimitDeg(), off = std::fmax(std::fabs(yawOff), std::fabs(pitchOff));
             if (std::isfinite(off) && off > limit) {
                 s_clampAt = now;
                 Log("Recoil: the aim clamped at %.0f degrees from the head: the drawn gun %.0f degrees off it", limit, off);

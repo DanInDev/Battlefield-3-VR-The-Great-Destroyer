@@ -1,4 +1,4 @@
-// bfvr-sync's leveldata.lua, autoreload.lua and suppression.lua (#139) run in VU's own Lua (client\vubin\lua.dll) against a made-up game whose data is
+// bfvr-sync's leveldata.lua, autoreload.lua, suppression.lua and gunfeel.lua (#139, #167) run in VU's own Lua (client\vubin\lua.dll) against a made-up game whose data is
 // freed as a level ends: a reference still alive then, whoever holds it, is what crashed the server and the client (veniceext.dll+72E1F4). SKIPs
 // without VU on this PC. The made-up game is only as true as its order of events: Level:Destroy, the data freed, Level:LoadResources, the partitions,
 // Level:Loaded; and a round of the same map either loads its data anew or keeps it.
@@ -67,11 +67,19 @@ local function sway()
     local d = { minAngleModifier = 1.5, maxAngleModifier = 0, increasePerShotModifier = 0.1, decreasePerSecondModifier = 1 }
     return { dispersionMod = d, recoilMagnitudeMod = 1, recoilAngleMod = 1.5, lagYawMod = 0, lagPitchMod = 0 }
 end
+local function scatter(a) return { minAngle = a, maxAngle = a * 2, increasePerShot = a / 10, decreasePerSecond = 5 } end
+local function stance()
+    local function kick(u) return { recoilAmplitudeMax = u * 10, recoilAmplitudeIncPerShot = u, horizontalRecoilAmplitudeIncPerShotMin = -u,
+        horizontalRecoilAmplitudeIncPerShotMax = u, horizontalRecoilAmplitudeMax = u * 3, recoilAmplitudeDecreaseFactor = 9 } end
+    return { noZoom = { recoil = kick(0.4), baseValue = scatter(2.5), moving = scatter(3), jumping = scatter(5) },
+             zoom = { recoil = kick(0.2), baseValue = scatter(0.2), moving = scatter(1) } }
+end
 local function load(p, name)
     local shot = { type = 'FiringFunctionData', instanceGuid = p .. 'f', fireLogic = { alwaysAutoReload = true } }
     local firing = { type = 'WeaponFiringData', instanceGuid = p .. 'w', primaryFire = shot }
     local gun = { type = 'SoldierWeaponData', instanceGuid = p .. 'g', weaponFiring = firing }
-    local s = { type = 'GunSwayData', instanceGuid = p .. 's', suppressionModifierUnzoomed = sway(), suppressionModifierZoomed = sway() }
+    local s = { type = 'GunSwayData', instanceGuid = p .. 's', suppressionModifierUnzoomed = sway(), suppressionModifierZoomed = sway(),
+        stand = stance(), crouch = stance(), prone = stance() }
     heap[p] = { [p .. 'f'] = shot, [p .. 'w'] = firing, [p .. 'g'] = gun, [p .. 's'] = s }
     local list = {}
     for _, d in pairs(heap[p]) do list[#list + 1] = ref(d) end
@@ -107,6 +115,20 @@ const Case kCases[] = {
     {"7a a rule changed there is written once the same map's next round is there, no resources loaded in between",
      "begin('A', {'m16'}); finish(true); A.Set(false); S.wanted = 0; S.Step(true); fire('Level:Loaded'); S.Step(true); sweep(); "
      "return faults == 0 and S.failed == 0 and heap.m16.m16f.fireLogic.alwaysAutoReload == true and heap.m16.m16s.suppressionModifierZoomed.dispersionMod.minAngleModifier == 0"},
+    {"9 the game's own recoil and hip spread out of a VR player's guns (#167): the climb 0, the hip's scatter the sights', the jump's left",
+     "begin('A', {'m16'}); F.wanted.kick, F.wanted.spread = 0, 0; F.Step(true); local s = heap.m16.m16s.stand; local n = s.noZoom; "
+     "return faults == 0 and F.failed == 0 and n.recoil.recoilAmplitudeIncPerShot == 0 and s.zoom.recoil.horizontalRecoilAmplitudeIncPerShotMax == 0 and "
+     "n.recoil.recoilAmplitudeDecreaseFactor == 9 and n.baseValue.minAngle == 0.2 and n.moving.maxAngle == 2 and n.jumping.minAngle == 5 and "
+     "heap.m16.m16s.prone.noZoom.baseValue.minAngle == 0.2 or F.Report()"},
+    {"9a half of each, then the game's again to the bit, and nothing for a player without VR",
+     "begin('A', {'m16'}); local s = heap.m16.m16s.stand; F.wanted.kick, F.wanted.spread = 0.5, 0.5; F.Step(false); local plain = s.noZoom.recoil.recoilAmplitudeIncPerShot; "
+     "F.Step(true); local half, wide = s.noZoom.recoil.recoilAmplitudeIncPerShot, s.noZoom.baseValue.minAngle; F.wanted.kick, F.wanted.spread = 1, 1; F.Step(true); "
+     "return plain == 0.4 and half == 0.2 and math.abs(wide - 1.35) < 1e-9 and s.noZoom.recoil.recoilAmplitudeIncPerShot == 0.4 and s.noZoom.baseValue.minAngle == 2.5 "
+     "and s.zoom.baseValue.minAngle == 0.2 or F.Report()"},
+    {"9b the next map's guns too, and the same map's next round, nothing held",
+     "begin('A', {'m16'}); F.wanted.kick, F.wanted.spread = 0, 0; F.Step(true); finish(); begin('B', {'ak'}); local next = heap.ak.aks.stand.noZoom.recoil.recoilAmplitudeIncPerShot; "
+     "finish(true); begin('B'); F.wanted.kick = 1; F.Step(true); sweep(); "
+     "return faults == 0 and next == 0 and F.failed == 0 and heap.ak.aks.stand.noZoom.recoil.recoilAmplitudeIncPerShot == 0.4 or F.Report()"},
     {"8 ten rounds of two maps", "for i = 1, 10 do begin(i % 2 == 0 and 'A' or 'B', {'m16', 'm4'}); finish() end; sweep(); return faults == 0 and L.drops == 10 or faults"},
 };
 
@@ -115,7 +137,8 @@ const Case kCases[] = {
 int main() {
     const std::string mod = "server\\mods\\bfvr-sync\\ext\\";
     const std::string level = ReadText((mod + "Shared\\leveldata.lua").c_str()), reload = ReadText((mod + "Shared\\autoreload.lua").c_str()),
-                      suppression = ReadText((mod + "Client\\suppression.lua").c_str());
+                      suppression = ReadText((mod + "Client\\suppression.lua").c_str()),
+                      feel = ReadText((mod + "Client\\gunfeel.lua").c_str());
     const auto last = [](const std::string& text) {
         const size_t at = text.rfind("require('__shared/leveldata').Listen()");
         return at != std::string::npos && text.find("Subscribe(", at) == std::string::npos && text.find("\nrequire(", at + 1) == std::string::npos;
@@ -169,8 +192,8 @@ int main() {
         void* state = newState();
         libs(state);
         const std::string chunk = std::string(kGame) + "function source_leveldata()\n" + level + "\nend\nfunction source_autoreload()\n" + reload +
-                                  "\nend\nfunction source_suppression()\n" + suppression +
-                                  "\nend\nA, S, L = require('__shared/autoreload'), require('suppression'), require('__shared/leveldata')\n" +
+                                  "\nend\nfunction source_suppression()\n" + suppression + "\nend\nfunction source_gunfeel()\n" + feel +
+                                  "\nend\nA, S, L, F = require('__shared/autoreload'), require('suppression'), require('__shared/leveldata'), require('gunfeel')\n" +
                                   (listen ? "L.Listen()\n" : "") + "return tostring((function()\n" + c.lua + "\nend)())";
         const bool ran = load(state, chunk.data(), chunk.size(), "=leveldata", nullptr) == 0 && call(state, 0, 1, 0, 0, nullptr) == 0;
         const char* said = text(state, -1, nullptr);

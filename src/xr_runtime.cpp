@@ -3297,7 +3297,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             // view, like a shoulder that can't swing a rifle behind the player.
             float headYaw = 0.0f, headPitch = 0.0f;
             LookAngles(facing, headYaw, headPitch);
-            float limit = config::Get().maxAimOffsetDeg * kPi / 180.0f;
+            float limit = config::AimLimitDeg() * kPi / 180.0f;
             float offset = yaw - headYaw;
             if (offset > kPi)
                 offset -= 2 * kPi;
@@ -3354,7 +3354,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                         : knifeLeft ? aim::Source::kKnifeLeft
                         : steered   ? aim::Source::kTwoHands
                                     : aim::Source::kRightController,
-                        aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));
+                        aimRightDeg, aimUpDeg, config::AimLimitDeg(), aimClamped, !(g_cutscene || seated));
         mountseat::View seatView;
         // In a vehicle's cockpit (cockpit.h) the look aims nothing either: the vehicle's camera is the seat, the head put on it, no mouse sent.
         static bool s_rode = false;
