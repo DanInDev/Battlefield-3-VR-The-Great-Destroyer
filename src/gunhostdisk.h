@@ -29,22 +29,22 @@ struct Tag {
     int place = -1;
     float palm[3] = {};
 };
-// What tells one save of an item from another: its draws and textures, and where its bones were.
+// What tells one save of an item from another: its draws and textures.
 struct Mark {
     uint64_t draws = 0;     // a hash of its draws, both passes, and its textures' sizes
     uint64_t textures = 0;  // bytes
-    float bones = 0.0f;     // the sum of its bones' distances on its frame, metres
 };
-// Whether what is kept now is worth writing over the save: other draws or bigger textures, or its parts a hand's breadth elsewhere (saved mid-reload).
+// Whether what is kept now is worth writing over the save: other draws, its textures no smaller (the game streams them in).
 inline bool Better(const Mark& saved, const Mark& now) {
-    const float moved = now.bones > saved.bones ? now.bones - saved.bones : saved.bones - now.bones;
-    return now.draws != saved.draws ? now.textures >= saved.textures || saved.textures == 0 : moved > 0.1f;
+    return now.draws != saved.draws && now.textures >= saved.textures;
 }
 
 class Save;  // one under way
 // kind's kept draws gathered (references only): null and why when something of it can't be saved.
 std::shared_ptr<Save> BeginSave(uint32_t kind, const Codes& codes, const Tag& tag, const char*& why);
 Mark MarkOf(const Save& save);
+// Its draws left out: a part that shows what the game draws as it goes (a reflection of the scene).
+int LeftOut(const Save& save);
 // On the thread of the immediate context, once a frame. False once there is nothing left for it to do.
 bool StepSave(ID3D11DeviceContext* immediate, Save& save);
 // On the caller's own thread: writes what's mapped (waiting for StepSave between), into path by way of path + ".tmp". False: not written, why.

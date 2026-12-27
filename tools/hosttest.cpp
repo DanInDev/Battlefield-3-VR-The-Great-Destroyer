@@ -1402,12 +1402,27 @@ void DiskChecks(Gpu& g, unsigned long long t) {
     KeepFrame(g.imm, g, fr, lay, t + 3000);
     int steps2 = 0;
     const bool same = SaveNow(g, bad, again, why, steps2) && again.draws == mark.draws && !gunhost::Better(mark, again);
-    gunhost::Mark moved = mark, grown = mark, shrunk = mark;
-    moved.bones += 0.2f;
+    gunhost::Mark grown = mark, shrunk = mark;
     grown.draws ^= 1, grown.textures += 1;
     shrunk.draws ^= 1, shrunk.textures -= 1;
-    Check(same && gunhost::Better(mark, moved) && gunhost::Better(mark, grown) && !gunhost::Better(mark, shrunk),
-          "w30 the same item kept again isn't worth writing again; its parts moved, or bigger textures, are; smaller textures aren't");
+    Check(same && gunhost::Better(mark, grown) && !gunhost::Better(mark, shrunk),
+          "w30 the same item kept again isn't worth writing again; with bigger textures it is, with smaller ones not");
+    // The same with a picture the game draws into in the slot its shader reads: that draw is live, and with no other colour draw nothing is saved.
+    {
+        gunhost::Clear();
+        ID3D11Texture2D* live = nullptr;
+        ID3D11ShaderResourceView* liveView = nullptr;
+        const D3D11_TEXTURE2D_DESC d{4, 4, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
+        g.device->CreateTexture2D(&d, nullptr, &live);
+        g.device->CreateShaderResourceView(live, nullptr, &liveView);
+        std::swap(g.srv, liveView);
+        KeepFrame(g.imm, g, fr, lay, t + 6000);
+        std::swap(g.srv, liveView);
+        int steps3 = 0;
+        const bool made = SaveNow(g, bad, again, why, steps3);
+        CheckF(!made && std::strcmp(why, "no colour draw kept of it") == 0, "w30 a draw that reads a picture the game draws into is left out (%s)", why);
+        SafeRelease(liveView), SafeRelease(live);
+    }
     gunhost::Clear();
 
     // The later run: another device, nothing of the first's left but the file.

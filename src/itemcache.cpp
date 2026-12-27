@@ -27,6 +27,7 @@
 namespace {
 
 constexpr uint64_t kMostBytes = 1ull << 30;       // all the saves together: past it the ones written longest ago go
+constexpr int kMostSaves = 4;                      // of one item in a run (a gun whose draws come and go: never written at every put-away)
 constexpr unsigned long long kAgainMs = 10000;    // a save let go of since (idle, lyinghost 0) read again no sooner than this after the last time
 
 struct Job {
@@ -43,6 +44,7 @@ struct Entry {
     bool haveMark = false;
     unsigned long long keptAt = 0;  // the kind's newest note when it was last looked at for a save: nothing new since, nothing to look at
     unsigned long long readAt = 0;
+    int saves = 0;  // this run
 };
 
 std::wstring g_folder;  // empty: off
@@ -156,7 +158,9 @@ void DoSave(const Job& job) {
     {
         std::lock_guard lock(g_mutex);
         const Entry& e = g_entries[job.name];
-        if (e.haveMark && e.kind == job.kind && !gunhost::Better(e.mark, mark))
+        // (Once a run whatever it is, unless its textures have got smaller: one put away half through a reload is put right the next time played.)
+        const bool first = e.saves == 0 && mark.textures >= e.mark.textures;
+        if (e.saves >= kMostSaves || (e.haveMark && e.kind == job.kind && !first && !gunhost::Better(e.mark, mark)))
             return;
         g_save = save;
     }
@@ -166,14 +170,15 @@ void DoSave(const Job& job) {
         Log("Items: %s not saved: %s", job.name.c_str(), why);
         return;
     }
-    Log("Items: %s saved for the next run: %d colour and %d depth draws, %.1f MB of textures, in %llu ms (its draws held %.1f ms)", job.name.c_str(), info.colour,
-        info.depth, mark.textures / 1048576.0, GetTickCount64() - began, heldMs);
+    Log("Items: %s saved for the next run: %d colour and %d depth draws, %.1f MB of textures, %d live draws left out, in %llu ms (its draws held %.1f ms)", job.name.c_str(), info.colour,
+        info.depth, mark.textures / 1048576.0, gunhost::LeftOut(*save), GetTickCount64() - began, heldMs);
     {
         std::lock_guard lock(g_mutex);
         Entry& e = g_entries[job.name];
         e.state = Entry::kHave;
         e.tag = job.tag, e.kind = job.kind, e.mark = mark;
         e.haveMark = true;
+        ++e.saves;
     }
     Trim();
 }

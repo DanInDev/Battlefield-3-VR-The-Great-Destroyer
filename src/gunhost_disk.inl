@@ -148,6 +148,8 @@ public:
     std::vector<DiskDraw> draws;
     std::vector<DiskSub> subs;
 
+    int live = 0;  // its draws left out (ReadsLive)
+
     std::atomic<int> phase{kCopy};
     size_t at = 0, until = 0;               // the resources of this step
     std::vector<ID3D11Resource*> staging;   // ... their copies the processor can read
@@ -166,6 +168,7 @@ public:
         maps.clear();
         mapped = 0;
     }
+    static inline char said[256] = "";  // (one save at a time)
     int AddResource(ID3D11Resource* r, const char*& why) {
         for (size_t i = 0; i < source.size(); ++i)
             if (source[i] == r)
@@ -178,10 +181,7 @@ public:
             static_cast<ID3D11Buffer*>(r)->GetDesc(&b);
             d.width = b.ByteWidth;
             d.bind = b.BindFlags & (D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_CONSTANT_BUFFER);
-            if (b.BindFlags & ~d.bind & ~static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE)) {
-                why = "a buffer the graphics card writes";
-                return -1;
-            }
+            // (One the card may write too, the M1911's: what's kept is the mod's own copy of it as it was at the draw.)
         } else if (dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
             D3D11_TEXTURE2D_DESC t{};
             static_cast<ID3D11Texture2D*>(r)->GetDesc(&t);
@@ -319,8 +319,14 @@ public:
         }
         for (int i = 0; i < kPsSrvs; ++i) {
             o.psSrv[i] = -1;
-            if (s.psSrv[i] && (psReads >> i & 1u) && (o.psSrv[i] = AddView(s.psSrv[i], why)) < 0)
+            if (s.psSrv[i] && (psReads >> i & 1u) && (o.psSrv[i] = AddView(s.psSrv[i], why)) < 0) {
+                D3D11_SHADER_RESOURCE_VIEW_DESC v{};
+                s.psSrv[i]->GetDesc(&v);
+                std::snprintf(said, sizeof(said), "%s (draw %u/%u %s, pixel shader slot %d, format %d, dimension %d, reads %08x, targets %u)", why, d.count, d.start,
+                              s.pass.colour ? "colour" : "depth", i, static_cast<int>(v.Format), static_cast<int>(v.ViewDimension), psReads, s.pass.targets);
+                why = said;
                 return false;
+            }
             if (o.psSrv[i] >= 0)
                 hash.Add(&resources[static_cast<size_t>(views[static_cast<size_t>(o.psSrv[i])].resource)], sizeof(DiskResource));
         }
@@ -349,17 +355,36 @@ public:
                 each.rs->GetDesc(&u.rs);
             std::memcpy(u.rel, each.rel, sizeof(u.rel));
             std::memcpy(u.tail, each.tail, sizeof(u.tail));
-            if (s.pass.colour)
-                for (int b = 0; b < kBones; ++b) {
-                    const float* m = each.rel + b * 12;
-                    const float far2 = m[3] * m[3] + m[7] * m[7] + m[11] * m[11];
-                    if (std::isfinite(far2) && far2 < 4.0f)  // (a bone folded away or far off isn't a part's place)
-                        head.mark.bones += std::sqrt(far2);
-                }
         }
         return true;
     }
 };
+
+int LeftOut(const Save& save) {
+    return save.live;
+}
+
+// A draw whose pixel shader reads a picture the game draws as it goes (the M1911's 144 indices drawn over the lit picture, the reflections round the
+// player in a cube map: 2026-12-27): left out of the save, so that part shows once the game has drawn the gun.
+static bool ReadsLive(const Draw& d, const Codes& code) {
+    std::vector<uint8_t> ps;
+    if (!d.state.ps || !code.ps(d.state.ps, ps))
+        return false;
+    bool all = false;
+    const uint32_t reads = shadercode::TextureSlots(ps.data(), ps.size(), all);
+    bool live = false;
+    for (int i = 0; i < kPsSrvs && !all; ++i) {
+        if (!d.state.psSrv[i] || !(reads >> i & 1u))
+            continue;
+        ID3D11Resource* r = nullptr;
+        d.state.psSrv[i]->GetResource(&r);
+        bool ok = false;
+        const D3D11_TEXTURE2D_DESC t = TextureDesc(r, ok);
+        live = live || (ok && (t.BindFlags & (D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_UNORDERED_ACCESS)) != 0);
+        SafeRelease(r);
+    }
+    return live;
+}
 
 std::shared_ptr<Save> BeginSave(uint32_t kind, const Codes& codes, const Tag& tag, const char*& why) {
     why = "";
@@ -384,6 +409,10 @@ std::shared_ptr<Save> BeginSave(uint32_t kind, const Codes& codes, const Tag& ta
             todo.push_back(d.get());
     std::sort(todo.begin(), todo.end(), [](const Draw* a, const Draw* b) { return a->start != b->start ? a->start < b->start : a->count < b->count; });
     for (const Draw* d : todo) {
+        if (ReadsLive(*d, codes)) {
+            ++save->live;
+            continue;
+        }
         if (!save->AddDraw(*d, codes, hash, why))
             return nullptr;
         colour = colour || d->state.pass.colour;
