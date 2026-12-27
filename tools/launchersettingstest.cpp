@@ -7,6 +7,8 @@
 //   s6 the value as the list shows it (0 as what it stands for in each setting)
 //   s7 the catalog: no key twice, each default one its own check accepts, each key read by src/config.cpp (directory and [host]: by the launcher)
 //   s8 the shipped release/settings/bf3vr.ini: every catalog key it holds passes the page's check, and saving it unchanged changes no byte
+//   s9 one standard (the owner, 2026-12-27: "I am defining the current standard"): the page's defaults are the shipped file's values, and those of the file the
+//      mod writes when it has none (src/config.cpp's kDefaultIni)
 // Run from the repository's root (the gate does): s7 and s8 SKIP without the files. The exit code is the failures.
 
 #include <cstdio>
@@ -191,6 +193,43 @@ int main() {
             }
             Check(held >= 10 && bad == 0, "s8", std::to_string(held) + " of the catalog's keys in the shipped file, each accepted by the page");
             Check(saved == shipped, "s8", "each set to its own value: the file byte for byte as shipped");
+        }
+    }
+    // s9
+    {
+        std::string shipped, config;
+        if (!ReadFile("release\\settings\\bf3vr.ini", shipped) || !ReadFile("src\\config.cpp", config)) {
+            std::printf("s9  SKIP  release\\settings\\bf3vr.ini or src\\config.cpp not found\n");
+        } else {
+            // (kDefaultIni's text: the string literals from its name to its last line)
+            std::string own;
+            const size_t from = config.find("kDefaultIni[] ="), to = config.find("std::wstring g_path;");
+            bool in = false;
+            for (size_t i = from; from != std::string::npos && i < to && to != std::string::npos; ++i) {
+                if (config[i] == '"')
+                    in = !in;
+                else if (in && config[i] == '\\' && i + 1 < to)
+                    own += config[++i] == 'n' ? '\n' : config[i];
+                else if (in)
+                    own += config[i];
+            }
+            int same = 0, bad = 0;
+            const auto compare = [&](const std::string& text, const char* which) {
+                for (const Entry& e : Catalog()) {
+                    std::string value, a, b, why;
+                    if (std::string(e.key) == "directory" || !Get(text, e.section, e.key, value))
+                        continue;
+                    if (Normalize(e, value, a, why) && Normalize(e, e.fallback, b, why) && a == b)
+                        ++same;
+                    else
+                        ++bad, std::printf("    [%s] %s: the page's default %s, %s has %s\n", e.section, e.key, e.fallback, which, value.c_str());
+                }
+            };
+            compare(shipped, "the shipped file");
+            const int inShipped = same;
+            compare(own, "the mod's own file");
+            Check(bad == 0 && inShipped >= 25 && same - inShipped >= 20, "s9",
+                  "one standard: " + std::to_string(inShipped) + " defaults as shipped, " + std::to_string(same - inShipped) + " as the mod writes them");
         }
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);

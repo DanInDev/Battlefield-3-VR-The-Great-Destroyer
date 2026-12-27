@@ -21,8 +21,8 @@ About 45 minutes on our server, Metro Rush with bots; most open issues hang on t
 | 13 | 132, 133 | The menu and its laser |
 | 14 | 206, 221 | Last, on a vehicle map: driving, and your own body in the seat |
 
-**Two settings hide what some rows ask about** (both off by default): `[together] wrist_panels=1` for the wrist map (53, 67, 68, 86, 117), and
-`[vehicles] cockpit=1` for the cabin around you (206, 221 to 224). Row numbers are never used again: 33, 34, 135 and 170 are gone.
+**One setting hides what some rows ask about:** `[vehicles] cockpit=1` for the cabin around you (206, 221 to 224; off by default). The wrist map and the rest of the
+HUD by gesture (`[together] wrist_panels`) are on by default since 2026-12-27. Row numbers are never used again: 33, 34, 135 and 170 are gone.
 
 ## Every row
 

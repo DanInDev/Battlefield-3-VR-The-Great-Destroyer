@@ -41,7 +41,7 @@ inline const std::vector<Row>& Rows() {
         {"steadyhands", "Steady hands", 1, {0, 1}},
         {"turnspeed", "Turn speed", 15, {5, 10, 15, 20, 30, 45, 60}},
         // The game's HUD, part by part (hudparts.h says which of its widgets each is), and whether the parts come by a gesture ([together] wrist_panels).
-        {"panelgesture", "HUD by gesture", 0, {0, 1}, 1, true},
+        {"panelgesture", "HUD by gesture", 1, {0, 1}, 1, true},
         {"panelmap", "Minimap", 1, {0, 1}, 1, true},
         {"panelammo", "Ammo and health", 1, {0, 1}, 1, true},
         {"panelscore", "Tickets and score", 1, {0, 1}, 1, true},
