@@ -472,6 +472,7 @@ int g_viewByBufferNext = 0;
 ID3D11Resource* g_worldViewBuffers[4] = {};
 int g_worldViewNext = 0;
 thread_local ID3D11Resource* t_uploadResource = nullptr;  // the upload being looked at
+thread_local int t_seatView = -1;  // ... which eye's view it is, a body's view in a seat as SeatBody placed it (-1: not one)
 std::atomic<uint32_t> g_viewBound{0}, g_viewLatest{0}, g_viewDiffered{0};
 // weapon.txt "trace": the next 120 gun colour draws, each with the eye the hands were placed from
 // and the game's own gun body as drawn: while walking, a view a frame off shows as the gap between
@@ -1153,6 +1154,9 @@ void NoteFirstPersonView(const float* m, UINT size, UINT offset) {
             eye = g_eyeOrder[k];
         else if (views::Active() && n >= 2 && n % 2 == 0)
             eye = k < n / 2 ? 0 : 1;  // no order learned: the first half
+        // (In a seat the frame's other views stand metres off the body's, so their places along the right tell nothing: both eyes' read as the right's.)
+        if (t_seatView >= 0)
+            eye = t_seatView;
         if (g_eyeTrace.load(std::memory_order_relaxed) > 0) {
             --g_eyeTrace;
             Log("Eye trace: frame %u, upload %u of %u last frame -> eye %d (%s), %+.1f mm along the first's right, "
@@ -5842,6 +5846,7 @@ bool SeatArmsWanted() {
 
 // A small upload of size bytes (352: per-view constants; 80: a view-projection in the world), before the FOV fix and before anything else reads it.
 void SeatBody(uint8_t* data, UINT size) {
+    t_seatView = -1;
     const int mode = SeatArmsMode();
     if (!mode || !views::Active() || camera::BodyTurnWanted())
         return;
@@ -5923,6 +5928,8 @@ void SeatBody(uint8_t* data, UINT size) {
     }
     const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));
     ++s.verdicts[static_cast<int>(p.verdict)];
+    if (p.verdict == Verdict::kMoved || p.verdict == Verdict::kAtItsEye)
+        t_seatView = p.view;
     // The eye the gunner's own draws after this view are drawn from (each pass's draws follow its own views): where SeatFoldDraw folds the body of this
     // pass, kept only while its last gunner view was placed (a view of it left as the game made it takes it away: seatbody.h FoldEyes).
     if (mode == 1)
@@ -6068,7 +6075,9 @@ void HandleUpload(const PendingMap& p) {
                 LockBody(data, p.size);
             // In a vehicle's seat the player controls, with weapon.txt "seatarms": the gunner's own arms' views at each eye's own place (SeatBody).
             if ((p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) && SeatArmsWanted())
-                SeatBody(data, p.size);
+                SeatBody(data, p.size);  // (its answer: t_seatView)
+            else
+                t_seatView = -1;
             // At any field of view: a scripted picture's body comes at the picture's already, the FOV fix finding nothing in it.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) {
                 float* view = reinterpret_cast<float*>(data) + (p.size == viewturn::kPerViewBytes ? 44 : 0);
@@ -6076,6 +6085,10 @@ void HandleUpload(const PendingMap& p) {
                     NearerPlane(view, 8, 12, 1);
             }
             t_uploadResource = p.resource;
+            // (A seat's body views come at the picture's own field of view, which the FOV fix's match passes by: noted here, or the hands would be drawn by
+            // the last view from on foot, #163.)
+            if (t_seatView >= 0 && p.size == viewturn::kPerViewBytes)
+                NoteFirstPersonView(reinterpret_cast<const float*>(data) + 44, p.size, 176);
             RescaleProjections(data, p.size, kSmall);
             t_uploadResource = nullptr;
             if (p.size == sizeof(t_viewConstants.bytes)) {
