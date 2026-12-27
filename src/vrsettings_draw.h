@@ -14,5 +14,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
 bool GameGetsPress(bool down);
 // A row of the panel's own (Row::own) as it is now: weapon.txt's line, else bf3vr.ini's or the row's. Read again twice a second. Any thread.
 bool On(const char* key);
+// ... its number ("pointssecs"); fallback for a key that's no row.
+int Value(const char* key, int fallback);
 
 }  // namespace vrsettings

@@ -191,6 +191,24 @@ void Points() {
         n = c.Column(3700, col);
         Check(n == 5 && col[4].text == "SUPPRESSION ASSIST +25" && col[4].alpha == 0.0f, "a sixth: the oldest gone, the next one out");
         Check(c.Column(3400 + Score::kShow, col) == 0 && c.Big() == "+325", "the column gone with the sum (%s)", c.Big().c_str());
+        {
+            // (The owner, 2026-12-27: up at least twice the 2 s they had, the VR settings' seconds; a later sum never takes a line away early.)
+            Score t;
+            t.Add(100, 1000, 63);
+            Check(Score::kShow >= 4000 && t.Level(1000 + 3500) == 1.0f && t.Level(1000 + Score::kShow) == 0.0f, "up %d ms by default", static_cast<int>(Score::kShow));
+            t.Add(10, 4000, 70);
+            n = t.Column(4300, col);
+            Check(n == 2 && t.Big() == "+10" && t.Level(4010) == 1.0f && col[0].text == "RESUPPLY +10" && col[1].text == "REVIVE +100",
+                  "a new sum 3 s on: %s, the earlier line still under it, not faded in again", t.Big().c_str());
+            t.Add(10, 6000, 70);
+            n = t.Column(6300, col);
+            Check(n == 2 && col[0].text == "RESUPPLY +10" && col[1].text == "RESUPPLY +10", "the first line's time over: gone at the next sum; the same reason in a new sum its own line");
+            Score u;
+            u.SetShow(10000), u.Add(100, 1000);
+            Check(u.Level(10500) == 1.0f && u.Level(11000) == 0.0f, "set to 10 s");
+            u.SetShow(0), u.Add(100, 20000);
+            Check(u.Level(20500) == 1.0f && u.Level(21000) == 0.0f, "never under a second");
+        }
         Score fresh;
         fresh.Add(100, 10);
         n = fresh.Column(200, col);

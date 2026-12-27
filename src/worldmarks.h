@@ -295,9 +295,12 @@ inline const char* Reason(int stat) {
 // line of its own ("HEADSHOT 110", "SUPPRESSION ASSIST 25"), the newest on top flying in from the side, the older pushed down a line; the oldest past
 // kLines slides out fading. A kill's points and its word are one line (they come within kPair of each other, either first); a reason told again
 // soon after adds to its line (two resupplies: RESUPPLY 20).
+// How long (the owner, 2026-12-27: at least twice as long as the 2 s they had, set in the VR settings): kShow after the last of them, or SetShow's. A
+// new sum starts kJoin after the last, as before, but the lines still in their time stay under it: each is seen that long, whatever comes after.
 class Score {
 public:
-    static constexpr uint64_t kShow = 2000, kFade = 400, kJoin = 1500;
+    static constexpr uint64_t kShow = 4000, kFade = 400, kJoin = 1500;
+    static constexpr uint64_t kShowLeast = 1000, kShowMost = 20000;
     static constexpr int kLines = 4;
     static constexpr uint64_t kFly = 180, kPair = 300;
     struct Line {
@@ -305,6 +308,7 @@ public:
         int points = 0;
         bool kill = false;
         uint64_t at = 0;    // when it came (merges don't move it)
+        uint64_t seen = 0;  // when it last changed: up for the show time from here
     };
     // A line's place in the column now: slot 0 the newest's (under the sum), fractions while they move; fly 0 still coming in from the side, 1 in
     // place; alpha its own (the column's as a whole is Level's).
@@ -312,6 +316,7 @@ public:
         std::string text;
         float slot = 0.0f, fly = 1.0f, alpha = 1.0f;
     };
+    void SetShow(uint64_t ms) { show_ = ms < kShowLeast ? kShowLeast : ms > kShowMost ? kShowMost : ms; }
     void Add(int points, uint64_t now, int stat = -1) {
         if (points == 0 || points < -10000 || points > 10000)
             return;
@@ -322,11 +327,11 @@ public:
             reason_ = why;
         Line* last = count_ ? &lines_[0] : nullptr;
         if (!*why && last && now - last->at <= kPair && (last->words.empty() || last->kill))
-            last->points += points;  // (a kill's points with its word, either first, and a headshot's bonus with them)
-        else if (*why && last && last->words == why && !last->kill)
-            last->points += points;
+            last->points += points, last->seen = now;  // (a kill's points with its word, either first, and a headshot's bonus with them)
+        else if (*why && last && last->at >= sumAt_ && last->words == why && !last->kill)  // (never onto an earlier sum's line)
+            last->points += points, last->seen = now;
         else
-            Push({why, points, false, now});
+            Push({why, points, false, now, now});
     }
     void Kill(bool head, uint64_t now) {
         Open(now);
@@ -336,13 +341,14 @@ public:
         if (last && now - last->at <= kPair && last->words.empty()) {
             last->words = head ? "HEADSHOT" : "KILL";
             last->kill = true;
+            last->seen = now;
         } else {
-            Push({head ? "HEADSHOT" : "KILL", 0, true, now});
+            Push({head ? "HEADSHOT" : "KILL", 0, true, now, now});
         }
     }
     // The column now: up to kLines + 1 lines (the last one sliding out), newest first.
     int Column(uint64_t now, Placed (&out)[kLines + 1]) const {
-        if (!at_ || now - at_ >= kShow)
+        if (!at_ || now - at_ >= show_)
             return 0;
         auto ease = [](float t) { return t <= 0.0f ? 0.0f : t >= 1.0f ? 1.0f : 1.0f - (1.0f - t) * (1.0f - t); };
         const float push = count_ ? ease(static_cast<float>(now - lines_[0].at) / kFly) : 1.0f;
@@ -361,9 +367,9 @@ public:
         return n;
     }
     float Level(uint64_t now) const {
-        if (!at_ || (points_ == 0 && kills_ == 0) || now - at_ >= kShow)
+        if (!at_ || (points_ == 0 && kills_ == 0) || now - at_ >= show_)
             return 0.0f;
-        const float in = static_cast<float>(now - from_) / 80.0f, out = static_cast<float>(kShow - (now - at_)) / kFade;
+        const float in = static_cast<float>(now - from_) / 80.0f, out = static_cast<float>(show_ - (now - at_)) / kFade;
         const float l = in < out ? in : out;
         return l > 1.0f ? 1.0f : l;
     }
@@ -378,8 +384,14 @@ public:
 
 private:
     void Open(uint64_t now) {
-        if (!at_ || now - at_ >= kJoin)
-            points_ = kills_ = 0, head_ = false, from_ = now, reason_.clear(), count_ = 0;
+        if (!at_ || now - at_ >= kJoin) {
+            if (!at_ || now - at_ >= show_)
+                from_ = now;  // (nothing up: faded in; else it's up already)
+            points_ = kills_ = 0, head_ = false, reason_.clear();
+            while (count_ && now - lines_[count_ - 1].seen >= show_)  // (the oldest last)
+                --count_;
+            sumAt_ = now;
+        }
         at_ = now;
     }
     void Push(const Line& l) {
@@ -393,7 +405,7 @@ private:
     int points_ = 0, kills_ = 0;
     bool head_ = false;
     std::string reason_;
-    uint64_t at_ = 0, from_ = 0;
+    uint64_t at_ = 0, from_ = 0, sumAt_ = 0, show_ = kShow;
 };
 
 // A gun the hands don't fully know, said where the points go as it comes into the hands (#107, the owner: "it is fairly unclear which weapons work

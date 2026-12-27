@@ -26,7 +26,7 @@ struct Row {
     int fallback;       // the mod's own value with no line
     std::vector<int> steps;  // the values a click goes through in turn; {0, 1} a switch
     int page = 0;            // the panel's page it's on (kPages)
-    bool own = false;        // read by vrsettings::Value (vrsettings_draw.h), not by skin.cpp's reader: the key's its own word, none of the mod's others in it
+    bool own = false;        // read by vrsettings::On or Value (vrsettings_draw.h), not by skin.cpp's reader: the key's its own word, none of the mod's others in it
 };
 
 // The panel's pages (the owner, 2026-12-27: "other accessibility items such as the HUD elements").
@@ -51,6 +51,7 @@ inline const std::vector<Row>& Rows() {
         {"panelhits", "Hit marker", 1, {0, 1}, 1, true},
         {"panelharm", "Damage direction", 1, {0, 1}, 1, true},
         {"panelpoints", "Points", 1, {0, 1}, 1, true},
+        {"pointssecs", "Points: seconds shown", 4, {2, 3, 4, 5, 6, 8, 10, 15}, 1, true},  // (worldmarks.h Score::kShow)
         {"panelkills", "Kill feed", 1, {0, 1}, 1, true},
         {"panelsquad", "Squad list", 1, {0, 1}, 1, true},
         {"panelchat", "Chat", 1, {0, 1}, 1, true},
@@ -174,7 +175,7 @@ struct Layout {
     std::vector<Box> rows;
     Box close;
 };
-constexpr float kRight = 0.985f, kTop = 0.02f, kTabW = 0.13f, kTabH = 0.045f, kPanelW = 0.30f, kRowH = 0.05f, kGap = 0.008f;
+constexpr float kRight = 0.985f, kTop = 0.02f, kTabW = 0.13f, kTabH = 0.045f, kPanelW = 0.30f, kRowH = 0.046f, kGap = 0.008f;
 
 // rows: how many the page shown has.
 inline Layout LayoutFor(size_t rows) {

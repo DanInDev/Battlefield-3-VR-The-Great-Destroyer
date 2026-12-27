@@ -334,6 +334,9 @@ void Blit(const Strip& s, int dx, int y, float alpha) {
     }
 }
 
+// How long the points stay, the VR settings' (weapon.txt "pointssecs"): taken as each comes.
+uint64_t ShowMs() { return static_cast<uint64_t>(vrsettings::Value("pointssecs", static_cast<int>(Score::kShow / 1000))) * 1000; }
+
 void DrawScore(const Frame& f) {
     float level = 0.0f;
     std::string big, under;
@@ -515,14 +518,14 @@ bool Answer(const char* request, int& status, std::string& body) {
         } else if (std::strncmp(what, "kill/", 5) == 0) {
             ok = ParsePoint(what + 5, pos, &word);
             if (ok)
-                g_score.Kill(word == 'h', now);
+                g_score.SetShow(ShowMs()), g_score.Kill(word == 'h', now);
             if (ok && vrsettings::On("panelhits"))
                 g_hits.Add(pos, true, now);
         } else if (std::strncmp(what, "points/", 7) == 0) {
             int points = 0, stat = -1;
             ok = std::sscanf(Decoded(what + 7).c_str(), "%d_%d", &points, &stat) >= 1;
             if (ok)
-                g_score.Add(points, now, stat);
+                g_score.SetShow(ShowMs()), g_score.Add(points, now, stat);
         } else if (std::strncmp(what, "prompt/", 7) == 0) {
             Prompt p;
             ok = ParsePrompt(what + 7, p);
