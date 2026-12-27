@@ -8942,6 +8942,12 @@ void PublishAim(const skin::HandTargets& t, const XrPosef& head, const XrPosef& 
     const float* gunPose = g_profile.pose == gunprofile::Pose::kLauncher ? t.launcherPose : t.gunPose;
     const float upDegrees = g_profile.pose == gunprofile::Pose::kNone ? skin::RifleUp() : g_profile.up;
     const float rightDegrees = g_profile.pose == gunprofile::Pose::kNone ? 0.0f : g_profile.right;  // (the AT4's sights' line right of its tube)
+    // (The shots' line: the drawn gun's, less the part of its kick the server leaves out of them, recoilrun::AimShare.)
+    const auto AlongGun = [&] {
+        const float share = recoilrun::AimShare();
+        const XrQuaternionf drawn = RifleLine(gunPose, headTurn, upDegrees, rightDegrees);
+        return share >= 1.0f ? drawn : Slerp(RifleLine(AsHeld(t, gunPose), headTurn, upDegrees, rightDegrees), drawn, share);
+    };
     XrQuaternionf want = head.orientation;
     bool own = true;
     switch (now.holder) {
@@ -8950,12 +8956,12 @@ void PublishAim(const skin::HandTargets& t, const XrPosef& head, const XrPosef& 
             own = false;  // the old way: the right controller's aim (steered: AimOrientation), the head without it
             want = !g_rightSeen ? head.orientation : g_aimTurned ? g_aimTurn : aim.orientation;
         } else if (t.gun) {
-            want = RifleLine(gunPose, headTurn, upDegrees, rightDegrees);
+            want = AlongGun();
         }
         break;
     case Holder::kBarrel:
         if (t.gun)
-            want = RifleLine(gunPose, headTurn, upDegrees, rightDegrees);
+            want = AlongGun();
         break;
     case Holder::kGlide:
         want = Slerp(g_glideAimFrom, RifleLine(GlideTarget(now.trigger == 0 ? 0 : 1), headTurn, upDegrees, rightDegrees), now.glide);
@@ -12314,7 +12320,9 @@ void Update(const XrPosef& head) {
                     const XrQuaternionf base = g_aimTurned ? g_aimTurn : aim.orientation;
                     const float from[4] = {base.x, base.y, base.z, base.w};
                     float turned[4];
-                    recoil::Fold(from, k.q, up, right, turned);
+                    float share[4];  // (as much of the kick as the server has move the shots)
+                    recoil::QPart(k.q, recoilrun::AimShare(), share);
+                    recoil::Fold(from, share, up, right, turned);
                     g_aimTurn = XrQuaternionf{turned[0], turned[1], turned[2], turned[3]};
                     g_aimTurned = true;
                 }

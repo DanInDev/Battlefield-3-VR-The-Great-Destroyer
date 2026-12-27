@@ -1083,6 +1083,7 @@ bool On() {
 
 namespace {
 std::atomic<float> g_serverScale{1.0f};
+std::atomic<float> g_aimShare{1.0f};  // SetAimShare
 std::atomic<float> g_modSize{1.0f}, g_modSide{1.0f};
 std::atomic<ULONGLONG> g_modsAt{0};  // when last told: every 30 s on a server that does; not for 75 s, none (another server, one without it)
 constexpr ULONGLONG kModsKept = 75000;
@@ -1107,6 +1108,18 @@ void SetGunMods(float size, float side) {
 
 float ServerScale() {
     return g_serverScale.load();
+}
+
+void SetAimShare(float share) {
+    if (!(share >= 0.0f && share <= 1.0f))
+        return;
+    const float was = g_aimShare.exchange(share);
+    if (std::fabs(was - share) > 0.004f)
+        Log("Recoil: the server has %.0f%% of the drawn kick move the shots (was %.0f%%)", share * 100.0f, was * 100.0f);
+}
+
+float AimShare() {
+    return g_aimShare.load(std::memory_order_relaxed);
 }
 
 void Clear() {

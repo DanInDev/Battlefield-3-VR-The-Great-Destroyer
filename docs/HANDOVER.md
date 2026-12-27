@@ -11,8 +11,7 @@ headset test's results).
 - **Our own server only:** unlisted, passworded, VU. Never a public server, never official multiplayer. Never print or read the
   server key or passwords; the join link (`invite.txt`) is never shown.
 - **Nothing while Battlefield 6 or EasyAntiCheat games run** (the EA app's own `EACefSubProcess` is not EasyAntiCheat).
-- **The owner's input comes first:** no click, key or new game window within 30 s of their mouse or keyboard (the bench tool
-  waits by itself). Ask before taking the PC over for long.
+- **The bench may run at any time**, with no wait for the owner to be idle ([SAFETY.md](SAFETY.md), rule 9). Ask before taking the PC over for long.
 - **Screenshots and dumps never go into the repository.**
 - **Done means checked:** the monitor (bench) for what it can show, a row in HEADSET-CHECKS.md for what only the headset can.
   Say what wasn't checked.
@@ -74,8 +73,7 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
   paths and escapes became tabs, backspaces and vertical tabs in .md, .ps1 and .lua files. Use the edit tools for any text with a
   backslash; after bulk edits check files for control characters.
 - **Bench clicks:** positions are fractions of the client window, measured per window shape (square before, 16:9 menus now: the
-  soldier card 338/1296, 390/759; DEPLOY 1336/1920, 771/1080). The click guard counts the bench's own last click as input: wait
-  ~25 s after a deploy before the next unchained click.
+  soldier card 338/1296, 390/759; DEPLOY 1336/1920, 771/1080).
 - **Bench without a headset:** no OpenXR session, so no controllers: hands aren't placed, bursts (`burstnow`) save nothing,
   `input::Sync`/`FeelGame` don't run. Use `streamview 0` + `shot` (both eyes in the window), the made-up poses (`fake ...`) on the
   stand-in, and log lines that run outside `Sync`.

@@ -29,7 +29,7 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
    and the expected line), see it fail, then make it pass.
 3. `tools\gate.ps1` must be green.
 4. Run the issue's monitor check live and keep the raw output. On the bench: `tools\together-bench.ps1 install` first
-   (this build), and the owner's 30 s rule holds (the bench waits by itself; never work around it). Put back every
+   (this build); it needs no wait for the owner to be idle (docs/SAFETY.md, rule 9). Put back every
    `weapon.txt` / `depth3d.txt` line and every `rcon` setting you changed; `stand off` at the end.
 5. Start the `verifier` agent with the issue number and the branch. Fix what it rejects, then send the same verifier the
    fix's commit range to re-check (SendMessage), not a fresh one; a second rejection of the same point counts as a failed attempt.

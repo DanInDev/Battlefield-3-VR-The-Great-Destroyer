@@ -63,8 +63,8 @@ What a step needs decides when it can run:
 
 - **desk**: code, tests, docs; no game, no server, no focus. Runs any time, even while the owner plays (builds load the CPU
   for a minute or two; the gate builds into `build-gate\`).
-- **bench**: our server and the VU client on this PC, the game window in front: only when the owner is away and has said
-  the PC's focus may be taken that time (CLAUDE.md "Tool pitfalls").
+- **bench**: our server and the VU client on this PC, the game window in front. Runs any time, the owner there or not
+  ([SAFETY.md](SAFETY.md), rule 9).
 - **headset**: the owner in the headset: collected as rows in `docs/HEADSET-CHECKS.md`.
 - **owner**: a decision only the owner makes.
 

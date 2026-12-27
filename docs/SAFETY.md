@@ -47,9 +47,10 @@ together work's ground rules (`docs/HANDOVER.md`).
 
 ## The owner's PC
 
-9. **The owner's input comes first:** no click, key or new game window within 30 s of their mouse or keyboard (the bench
-   waits by itself; never work around it). Ask before taking the PC over for long. A game or client the owner started is
-   never touched.
+9. **The bench may run at any time**, the owner at the PC or not: it opens its game window, clicks, presses keys and takes the
+   focus without waiting for them to be idle, and the owner stops it if it's in the way (the owner, 2026-12-06, written here
+   on their word 2026-12-27; it replaces the 30 s wait). Ask before taking the PC over for long. A game or client the owner
+   started is never touched.
 10. Don't open the owner's own programs for tests (Notepad restored their own unsaved tabs once); use a window of our own.
 11. Install tools from official sources only. Keep a note of everything copied into the game folder; EA app **Repair**
     restores the original files.

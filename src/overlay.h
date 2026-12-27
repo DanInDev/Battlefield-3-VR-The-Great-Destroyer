@@ -70,8 +70,10 @@ void SetFilm(bool on);
 // weapon.txt "dofroute 0": the depth of field's two composites routed by their viewport alone, as before (on by default: by their pixel shaders, each
 // view's own over its own eye only).
 void SetDofRoute(bool on);
-// bf3vr.ini [together] suppression_blur 0 (#126): the game's suppression blur (eyefx kClearMiddle) left out of both eyes. On by default.
-void SetSuppressionBlur(bool on);
+// The game's suppression blur (eyefx kClearMiddle, #126) in both eyes. SetSuppressionBlur: whether this player takes the server's share of it
+// ([together] suppression_blur; server false: the campaign, the game's whole). SetServerBlur: that share, 0 none (till a server says) to 1 the game's.
+void SetSuppressionBlur(bool on, bool server);
+void SetServerBlur(float share);
 // "fxcensus 0": no screen effects' census lines (on by default; nothing changes by them).
 void SetCensus(bool on);
 // "fxreaders 1": an effect on the window with an eye's viewport that reads its view's picture drawn as that view's own pass (off by default).
