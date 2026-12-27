@@ -3489,6 +3489,13 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* vg = std::strstr(line, "vehiclegrab")) {  // (#165: a vehicle got into by taking hold of it; "vehiclegrab 0" X only)
+            int on = 1;
+            sscanf_s(vg + 11, "%d", &on);
+            input::SetVehicleGrab(on != 0);
+            line = next;
+            continue;
+        }
         if (const char* kg = std::strstr(line, "kitgrab")) {  // (#23: a dropped kit taken by the hand; "kitgrab 0" X held only)
             int on = 1;
             sscanf_s(kg + 7, "%d", &on);

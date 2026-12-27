@@ -40,6 +40,11 @@ bool KitInRoom(float (&out)[3]);
 // Each frame the eyes are drawn in together mode, wrist panels on or off (wristdraw::Present): the kit prompt's place put into the controllers'
 // space from the head's pose there and the frame's cameras (views.h). Render thread.
 void NoteKitPlace(const wristglance::Pose& head, const views::BuiltCameras& cams);
+// #165: which hand is at the body of the vehicle the prompt names ("V"), as the client Lua last said (its GET /mark/door/, answered with the free hands' places
+// in the world). False with no vehicle named, or nothing said for 400 ms. Any thread.
+bool VehicleAtHand(bool (&at)[2]);
+// Each frame, beside NoteKitPlace: the free hands' places in the world from their places in the room (free: not free, or unseen, none). Render thread.
+void NoteFreeHands(const wristglance::Pose& head, const views::BuiltCameras& cams, const wristglance::V3 (&hands)[2], const bool (&free)[2]);
 // Anything to draw this frame. Render thread.
 bool Wanted(float brow);
 void Draw(const Frame& frame);
