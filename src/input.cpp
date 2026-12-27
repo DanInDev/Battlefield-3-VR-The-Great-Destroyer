@@ -3732,8 +3732,8 @@ bool g_noFireHandTold = false;
 // rightPull how far each trigger is pulled (0-1); whether the button's to be down. Sync's buttons give it the controllers' triggers; FireAlone a
 // film round's, with nobody in the headset.
 // Together mode's right B (its own press is free: "B crouches no more"; inputrules.h StepB): held 0.7 s it switches the flat screen and the
-// headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own), once a hold; a tap throws a
-// grenade (the game's G, issue #40), not on the flat screen. The campaign's B as it was.
+// headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own), once a hold. (No tap throws
+// a grenade: the pin always, #124.) The campaign's B as it was.
 std::atomic<bool> g_viewToggleWanted{false};
 std::atomic<bool> g_reloadTapWanted{false};  // (TapGameReload: together mode's reload by hand, issue #4)
 

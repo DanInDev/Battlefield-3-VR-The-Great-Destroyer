@@ -1,6 +1,6 @@
 # Roadmap: the next runs, in order
 
-Written 2026-12-05 after the second headset test, to replace HANDOVER.md's "Order of work" table (left as history). The issues
+The only list of what comes next. The issues
 hold the detail; this says the order and what each step needs, so a session can pick up the next one without re-reading
 everything. Update it when a step is done. How the code is laid out: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -59,6 +59,17 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | 44 | #79 | Map the sidearms |
 | 45 | #29 | No draw passes the own-palette test |
 
+**Since then (#136 to #167, not ranked by the owner; this order is Claude's till they say otherwise):**
+
+| Group | Issues | Where it stands |
+| --- | --- | --- |
+| Shooting | #167, #126, #125, #166 | in `vu/main`, waits for the headset (rows 225, 226) |
+| Crashes | #137, #138, #139, #143, #144, #156 | #144 fixed; the others seen, causes not all known |
+| Guns in the hands | #136 | in `vu/main`, waits for the headset |
+| Vehicles, moving and fighting | #140, #141, #142, #145, #146, #148, #151, #155, #157 to #160 | in `vu/main`, waits for the headset (rows 206 to 220) |
+| Vehicles, the look and comfort | #147, #149, #150, #152, #153, #161 to #163 | in `vu/main`, waits for the headset |
+| Vehicles, still open | #154, #164, #165 | #154's cause not known; #164 to verify; #165 never tried |
+
 What a step needs decides when it can run:
 
 - **desk**: code, tests, docs; no game, no server, no focus. Runs any time, even while the owner plays (builds load the CPU
@@ -67,6 +78,10 @@ What a step needs decides when it can run:
   ([SAFETY.md](SAFETY.md), rule 9).
 - **headset**: the owner in the headset: collected as rows in `docs/HEADSET-CHECKS.md`.
 - **owner**: a decision only the owner makes.
+
+# History: the older order (2026-12-05 to 2026-12-16)
+
+Kept for each step's lead; the list above decides.
 
 ## 0. Waiting to land
 

@@ -9,16 +9,17 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
 
 - `docs/ROADMAP.md` for what to do next (in order, and what each step needs: desk, bench, headset, owner), and
   `docs/ARCHITECTURE.md` for how the code is laid out (the parts by file, the pattern a feature follows, BF4-VR's matching files).
-- `docs/HANDOVER.md` first: the together work's state, where everything is, how the pieces talk, what was learned, the
-  order of work. Then `docs/TOGETHER.md` (hosting, the test bench) and `docs/HEADSET-CHECKS.md` (what waits for the headset).
+- `docs/HANDOVER.md` for how the together pieces talk and what was learned; `docs/TOGETHER.md` (hosting, the test bench) and `docs/HEADSET-CHECKS.md` (what waits for the headset).
 - `README.md` the together package for players; `README-CAMPAIGN.md` and `CHANGELOG.md` the original campaign mod's.
 - `docs/research/` the engine and weapon notes (one file per gun or system); `CMakeLists.txt`'s comment above each test
   says what it checks.
 - `docs/MULTIPLAYER.md` the dedicated server, the VR directory and the milestones (M1 is #70); `docs/LAUNCHER.md` the BF3 VR
   launcher (`src/launcher/`, #69).
-- **Every weapon as the real one:** #71 tracks it (the general mechanics #72; the guns by class #73-#77; attachments #78;
-  sidearms #79; gadgets #80), each item with a status (⬜ 📄 🔍 🛠️ 🥽 ⛔) edited as it moves and ticked only at 🥽. The
-  verified half goes into `docs/research/mp-weapons.md`. BF4-VR's `docs/tasks/all-weapons.md` is the model (five properties per gun).
+- **Every weapon as the real one:** the mapping issues carry it (the general mechanics #72; the guns by class #73-#77; attachments #78;
+  sidearms #79; every gun with every attachment #96; gadgets #97). The verified half goes into `docs/research/mp-weapons.md`; which gun works how is
+  `docs/WEAPONS.md`, where its rounds go `docs/research/shot-lines.md`. BF4-VR's `docs/tasks/all-weapons.md` is the model (five properties per gun).
+- **One home per topic**, the others link to it: rules `docs/SAFETY.md`; order of work `docs/ROADMAP.md`; controls the README's table; defaults
+  `release/settings/bf3vr.ini`; hosting, RCON words and the bench `docs/TOGETHER.md`. `tools/docscheck.ps1` (in the gate) finds dead links and doubled rows.
 - `docs/SAFETY.md` is binding: the campaign and VU servers running bfvr-sync only (ours, or another host's that invited us
   or listed it in our VR directory; widened by the owner 2026-12-06), never official multiplayer; nothing while Battlefield 6 /
   EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
