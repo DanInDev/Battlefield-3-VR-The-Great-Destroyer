@@ -261,6 +261,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set tag 1.0001` (default), `set tag 1` | the scale the poses are written with: 1.0001 tags them for the VR mod to keep through the game's animation (`remotepose.cpp`); 1 leaves simulation frames to the animation (the A/B for the bench) |
 | `set mark <bone>`, `set mark off` | research: a marker translation (12.3456 -7.6543 3.1416) written into that bone of VR_Stand in every pass, for the VR mod's `posescan` |
 | `set mags on\|off` | (0.2.44, default on) the drawn gun's magazine carried in the VR player's hand while they reload, gone while it's out and in neither hand. Fakes: `mag`, `magout`; `rightfist`, `rightopen` the free right hand with the gun on the sling. `set bones on` lists the bones under the gun too |
+| `set settle on\|off` | (0.2.44, default on) after a spawn or a change of gun a VR player's arms wait for the gun to sit still in the hand before they're posed; the report says `hands wait` |
 | `set closeRate <n>` (default 60) | poses a second, at most, with another VR player within 12 m; never more than the server steps, so 30 unless it runs with `vu-server.ps1 -Hz 60` |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |

@@ -122,6 +122,19 @@ parts.mags = false local off = posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }) parts.
     {"o10 the same pose twenty frames on: the magazine stays put (nothing adds up)",
      R"lua(local s = posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }) local _, a = s.world(161) for i = 1, 20 do posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }, s) end
 local _, b = s.world(161) return near(a, b, 0.001) or Q.length(Q.sub(a, b)))lua"},
+    {"o14 a spawn: the arms left to the game till the gun sits still in the hand 0.2 s, not before 1.2 s, then posed",
+     R"lua(local s, w = newSoldier(), {} local at
+for ms = 0, 2000, 10 do s.now[155].transAndScale.y = ms < 1500 and 1.0 + ms * 0.0003 or 1.45 if S.mayPose(s, w, 'a', false, ms) and not at then at = ms end end
+return at and at >= 1690 and at <= 1730 or tostring(at))lua"},
+    {"o15 a change of gun waits again; the knife or M67 at the palm, and the same gun back after it, don't",
+     R"lua(local s, w = newSoldier(), {} for ms = -600, 1000, 10 do S.mayPose(s, w, 'a', false, ms) end
+local settled, knife, back = S.mayPose(s, w, 'a', false, 1010), S.mayPose(s, w, 'k', true, 1020), S.mayPose(s, w, 'a', false, 1030)
+local other = S.mayPose(s, w, 'b', false, 1040) local later = S.mayPose(s, w, 'b', false, 1400) later = S.mayPose(s, w, 'b', false, 1610)
+return settled and knife and back and not other and later or 'got ' .. tostring(settled) .. tostring(knife) .. tostring(back) .. tostring(other) .. tostring(later))lua"},
+    {"o16 a gun never still: posed after 2.5 s all the same; a new life waits again",
+     R"lua(local s, w = newSoldier(), {} local at
+for ms = 0, 3000, 10 do s.now[155].transAndScale.y = 1.3 + (ms // 10 % 2) * 0.02 if S.mayPose(s, w, 'a', false, ms) and not at then at = ms end end
+local again = S.mayPose(newSoldier(), w, 'a', false, 3010) return at == 2510 and not again or tostring(at))lua"},
     {"o11 how often: 30 a second alone; near, as the server steps, at most 60; kept to 14 m once near",
      R"lua(return P.Rate(30, 60, nil, 60) == 30 and P.Rate(30, 60, 5, 30) == 30 and P.Rate(30, 60, 5, 60) == 60 and P.Rate(30, 60, 5, 120) == 60 and P.Rate(30, 60, 5, nil) == 30 and P.Rate('30', '45', 5, 60) == 45
 	and P.Rate(30, 60, 13, 60, false) == 30 and P.Rate(30, 60, 13, 60, true) == 60 and P.Rate(30, 60, 15, 60, true) == 30)lua"},
@@ -142,7 +155,7 @@ int main() {
     SetDllDirectoryA(folder.c_str());
     HMODULE lua = LoadLibraryA((folder + "\\lua.dll").c_str());
     if (!lua) {
-        printf("SKIP  o1-o13 VU's lua.dll isn't on this PC\n");
+        printf("SKIP  o1-o16 VU's lua.dll isn't on this PC\n");
         return 0;
     }
     auto newState = reinterpret_cast<void*(__cdecl*)()>(GetProcAddress(lua, "?luaL_newstate@@YAPAUlua_State@@XZ"));

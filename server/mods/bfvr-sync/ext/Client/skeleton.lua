@@ -1034,6 +1034,54 @@ local function magazine(soldier, ragdoll, m, gun, hand)
 	return moved
 end
 
+-- Whether the hands may be posed (#9). How the hand holds this gun is read once, as the posing begins: from then on the VR mod keeps our bones through
+-- the animation (remotepose.cpp), and it is never seen again. So a soldier posed from its spawn's first frame, or one that changed gun, had the gun
+-- floating beside the hand, 10-15 cm off, for the rest of its life (bench, 2026-12-27). After either the arms are left to the game's own draw
+-- animation till the gun sits still in the hand: not before kLetGo (the VR mod puts ours back for 250 ms more; kNewLife at a spawn), at the latest after kLongest.
+-- state: kept per soldier shown; gun: a word for what it holds, nil unknown; item: the knife or the M67 at the palm (heldPlace: needs no hold read).
+local kLetGo, kNewLife, kStill, kLongest = 350, 1200, 200, 2500 -- ms (a new soldier stands still with its gun low before it's raised)
+function S.mayPose(soldier, state, gun, item, now)
+	if state.soldier ~= soldier.instanceId then
+		state.soldier, state.gun, state.since, state.least = soldier.instanceId, gun, now, kNewLife
+		state.stillAt, state.hold = nil, nil
+	elseif gun ~= nil and gun ~= state.gun and not item then
+		state.gun, state.since, state.least = gun, now, kLetGo
+		state.stillAt, state.hold = nil, nil
+	end
+	if state.since == nil then
+		return true
+	end
+	local waited = now - state.since
+	if waited > kLongest then
+		state.since = nil
+		return true
+	end
+	if waited < state.least or not loadHierarchy() then
+		return false
+	end
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil then
+		return false
+	end
+	local ht, hr = rawWorld(ragdoll, S.ids.righthand)
+	local gt, gr = rawWorld(ragdoll, S.ids.weapon)
+	if ht == nil or gt == nil then
+		return false
+	end
+	local back = Q.conj(hr)
+	local t, r = Q.rotate(back, Q.sub(gt, ht)), Q.mul(back, gr)
+	local h = state.hold
+	if h == nil or Q.length(Q.sub(t, h.t)) > 0.004 or math.abs(Q.dot(r, h.r) + r.w * h.r.w) < 0.9998 then
+		state.hold, state.stillAt = { t = t, r = r }, now -- (moved against the hand: over 4 mm or 2.3 degrees since it was last still)
+		return false
+	end
+	if now - state.stillAt < kStill then
+		return false
+	end
+	state.since, state.hold, state.stillAt = nil, nil, nil
+	return true
+end
+
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
 -- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
 -- Slerp-free blend of two turns by k, the shorter way, made unit (close enough for a frame's step).

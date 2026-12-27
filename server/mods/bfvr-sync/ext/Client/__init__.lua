@@ -28,7 +28,7 @@ local Launcher = require('launcher') -- (#78: the launcher under the rifle by ha
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, closeRate = 60, mags = true, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
+	rate = 30, closeRate = 60, mags = true, settle = true, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, answeredAt = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0, rate = 30, rateAt = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -699,6 +699,17 @@ local function probeSummary()
 end
 
 local headOnly = { head = true, lean = false, left = false, right = false }
+-- While the hands wait for the gun to sit still in them (S.mayPose): the head and the lean go on.
+local handsWait = { head = true, lean = true, left = false, right = false, fingers = false }
+-- What another soldier holds, as a word that changes with it; nil when it can't be read.
+local function gunWord(soldier)
+	local ok, word = pcall(function()
+		local c = soldier.weaponsComponent
+		local w = c ~= nil and c.currentWeapon or nil
+		return w ~= nil and (tostring(c.currentWeaponSlot) .. w.name) or nil
+	end)
+	return ok and word or nil
+end
 -- In a seat (issue #24): the head alone, the hands left to the seat's animation (the wheel, the gun), its turn held tighter (a neck in a
 -- seat belt, the shoulders held by the seat): yaw, pitch, roll limits in radians.
 local seated = { head = true, lean = false, left = false, right = false, fingers = false, seat = true }
@@ -878,7 +889,18 @@ local function poseIn(deltaTime, pass)
 						c.roll = math.max(-kSeatRoll, math.min(kSeatRoll, s.roll))
 						what = 'seat:' .. S.apply(soldier, c, seated)
 					else
-						what = S.apply(soldier, s, partsAt(d))
+						local p = partsAt(d)
+						entry.wait = entry.wait or {}
+						local f = s.flags or 0
+						local item = math.floor(f / 256) % 2 == 1 or math.floor(f / 512) % 2 == 1
+						if first then
+							entry.may = S.mayPose(soldier, entry.wait, gunWord(soldier), item, now)
+						end
+						if not entry.may and p ~= headOnly and config.settle ~= false then
+							handsWait.head, handsWait.lean, handsWait.torso, handsWait.calm = config.head, config.lean, config.torso, config.calm
+							p = handsWait
+						end
+						what = (p == handsWait and 'hands wait+' or '') .. S.apply(soldier, s, p)
 						if name == 'VR_Stand' then
 							noteOrder('W')
 						end

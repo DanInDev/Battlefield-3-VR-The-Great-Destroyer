@@ -1,6 +1,14 @@
 # What another VR player sees of you, from beside you (2026-12-27, #9)
 
-Read from the code and from the running client's memory; checked with `tools/othersposetest.cpp`. Not yet seen in the game (the bench was in use).
+Read from the code and from the running client's memory; checked with `tools/othersposetest.cpp` and on the sim bench with the stand-in, M240 and M1911
+(2026-12-27). Not yet in a headset, nor with two players.
+
+## Found on the bench: the gun beside the hand after every spawn and change of gun
+
+How the hand holds the gun was read once, as the posing began, and never again: the VR mod keeps our bones through the animation (`remotepose.cpp`, #66), so
+the Lua reads its own back. Posed from a spawn's first frame, or with another gun drawn since, the gun floated 10-15 cm off the hand for the rest of that life.
+Now (`S.mayPose`) the arms are left to the game's own draw animation till the gun has sat still in the hand 0.2 s: not before 0.35 s after a change of gun,
+1.2 s after a spawn, 2.5 s at the latest. The head and lean go on meanwhile. The knife and the M67 at the palm need no wait. `set settle off` for before.
 
 ## What is shown
 
@@ -21,8 +29,8 @@ Read from the code and from the running client's memory; checked with `tools/oth
 The soldier's own skeleton (`VeniceAntSke01`, 213 bones) carries the gun's parts after the arms. Names read from the client: 155 `Wep_Root`, 156 `Wep_Extra1`,
 157 `Wep_Trigger`, 158 `Wep_Slide`, 159-160 `Wep_Grenade1/2`, 161 `Wep_Mag`, 162 `Wep_Mag_Ammo`, 163-165 `Wep_Physic1-3`, 166-170 `Wep_Belt1-5`,
 171-173 `Wep_Bipod1-3`, 176-177 `Wep_Extra2/3`. The Lua already moves 155 and the drawn gun follows, so 161 should take the magazine with it: no mesh of ours
-and nothing new on the network but three flags. To confirm on the bench: that the drawn third-person gun is skinned to 161 on each gun, and that 161 hangs
-directly under 155 (else the report's pose says `no mag bone`). Its place in the fist is `S.magAt` in `skeleton.lua`, a guess until seen.
+and nothing new on the network but three flags. Confirmed on the bench: 161 hangs under 155 (162 under 161), and the M240's box goes with it into the fist, the right
+way up, and out of sight when it's in neither hand. Other guns not looked at. Its place in the fist is `S.magAt` in `skeleton.lua`.
 
 The same way is open for the slide or bolt (158: one number more on the pose line) and the belts.
 
