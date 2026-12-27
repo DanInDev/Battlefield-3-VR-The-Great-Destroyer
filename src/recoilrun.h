@@ -43,6 +43,10 @@ bool On();     // no "off" line in build\recoil.txt
 // every gun's kick and drift scaled by it on top of recoil.txt's own (0 none .. 3; 1 until a server says otherwise). Any thread.
 void SetServerScale(float scale);
 float ServerScale();
+// How much of the drawn kick moves the shots (bfvr.sync recoilaim, [host] recoil_aim; /feel/<x>/<y>): 1 they go where the kicked barrel points, 0 where the
+// hands hold it. 1 until a server says otherwise. Any thread.
+void SetAimShare(float share);
+float AimShare();
 // What the attachments on the gun in hand do to its recoil, as the server's mod reads them from the game's data (bfvr-sync 0.2.37, #78): its size, its sideways part.
 void SetGunMods(float size, float side);
 void Clear();  // a new life (hands::HeldChambered(true)), free hands toggled (hands::Toggle): the kick gone at once

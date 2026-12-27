@@ -49,7 +49,7 @@ struct Settings {
     bool vehicleInvertPitch = false;
     int vehicleDarkEdge = 0;      // dark_edge: how dark the view's edge gets while the vehicle turns, percent (cockpit::StepEdgeDark)
     int vehicleLevelHorizon = 0;  // level_horizon: how much of the vehicle's pitch and roll the picture leaves out, percent (cockpit::Steady)
-    bool togetherSuppressionBlur = false;  // [together] suppression_blur: 1 the game's suppression blur drawn (#126; off since the owner's match of 2026-12-27)
+    bool togetherSuppressionBlur = true;  // [together] suppression_blur: 1 as much of the game's suppression blur as the server has (none by default), 0 never (#126)
     // [together] aim_offset (#167): max_aim_offset's place on a server: how far from the head's facing the shots still follow the gun, degrees.
     float togetherAimOffsetDeg = 60.0f;
     // [together] lens_flare, light_glare (#166): the sun's and lamps' lens flares, and the glare of a flashlight or laser sight, as the game draws them.

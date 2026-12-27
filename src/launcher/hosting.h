@@ -165,6 +165,8 @@ struct Sync {
     double suppression = -1;  // suppression's effect on a VR player's gun, x0-1 (bfvr-sync 0.2.29, #126); -1 not said (older)
     double gameKick = -1;     // what is left of the game's own recoil on a VR player's gun, x0-1 (bfvr-sync 0.2.42, #167); -1 not said (older)
     double spread = -1;       // and of its hip spread
+    double aimShare = -1;     // how much of the drawn kick moves the shots, x0-1 (bfvr-sync 0.2.43); -1 not said (older)
+    double blur = -1;         // how much of the suppression's blur is drawn, x0-1 (the same)
 };
 
 inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
@@ -204,6 +206,11 @@ inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
             const double v = std::strtod(value.c_str(), &end);
             if (end && *end == '\0' && v >= 0 && v <= 1)
                 s.suppression = v;
+        } else if (key == "recoilaim" || key == "suppressblur") {
+            char* end = nullptr;
+            const double v = std::strtod(value.c_str(), &end);
+            if (end && *end == '\0' && v >= 0 && v <= 1)
+                (key == "recoilaim" ? s.aimShare : s.blur) = v;
         } else if (key == "gamekick" || key == "spread") {
             char* end = nullptr;
             const double v = std::strtod(value.c_str(), &end);
@@ -225,16 +232,18 @@ struct Rules {
     int health = 100;     // percent
     double recoil = 1.0;  // x
     int botHealth = 100;  // percent
-    double suppression = 0.0;  // x, 0-1: what suppression does to a VR player's gun (#126: each VR client scales its own guns' suppression modifiers)
+    double suppression = 0.2;  // x, 0-1: the scatter suppression gives a VR player's gun, every gun alike (#126; 1: a degree, fully suppressed)
     double gameKick = 0.0;     // x, 0-1: the game's own recoil left under the mod's drawn kick (#167)
     double spread = 0.0;       // x, 0-1: the hip's spread, from the sights' (0) to the game's hip fire (1) (#167)
+    double aimShare = 1.0;     // x, 0-1: how much of the kick drawn on the gun moves the shots (1: they go where the kicked barrel points)
+    double blur = 0.0;         // x, 0-1: how much of the suppression's blur is drawn
 };
 
 inline Rules ClampRules(Rules r) {
     r.health = r.health < kHealthLow ? kHealthLow : r.health > kHealthHigh ? kHealthHigh : r.health;
     r.recoil = !(r.recoil >= 0) ? 1.0 : r.recoil > kRecoilHigh ? kRecoilHigh : r.recoil;
     r.botHealth = r.botHealth < kHealthLow ? kHealthLow : r.botHealth > kHealthHigh ? kHealthHigh : r.botHealth;
-    for (double* x : {&r.suppression, &r.gameKick, &r.spread})
+    for (double* x : {&r.suppression, &r.gameKick, &r.spread, &r.aimShare, &r.blur})
         *x = !(*x >= 0) ? 0.0 : *x > 1.0 ? 1.0 : *x;
     return r;
 }
@@ -262,7 +271,8 @@ inline std::string Multiplier(double v) {
 // The commands that bring the live server to the rules: only what differs, and only what the server said (a health it didn't answer, or a
 // bfvr-sync too old to say its recoil, is left alone).
 inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int liveHealth, double liveRecoil, int liveBotHealth = -1,
-                                                          double liveSuppression = -1, double liveGameKick = -1, double liveSpread = -1) {
+                                                          double liveSuppression = -1, double liveGameKick = -1, double liveSpread = -1,
+                                                          double liveAimShare = -1, double liveBlur = -1) {
     std::vector<std::vector<std::string>> out;
     const Rules w = ClampRules(want);
     if (liveHealth >= 0 && liveHealth != w.health)
@@ -280,11 +290,14 @@ inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int
     share("suppression", w.suppression, liveSuppression);
     share("gamekick", w.gameKick, liveGameKick);
     share("spread", w.spread, liveSpread);
+    share("recoilaim", w.aimShare, liveAimShare);
+    share("suppressblur", w.blur, liveBlur);
     return out;
 }
 
 // The page's rules: "soldier health 150%  ·  recoil x0.5  ·  bot health 200%", what the server says (-1: not known, left out).
-inline std::string RulesLine(int health, double recoil, int botHealth = -1, double suppression = -1, double gameKick = -1, double spread = -1) {
+inline std::string RulesLine(int health, double recoil, int botHealth = -1, double suppression = -1, double gameKick = -1, double spread = -1,
+                             double aimShare = -1, double blur = -1) {
     std::string line;
     if (health >= 0)
         line = "soldier health " + std::to_string(health) + "%";
@@ -298,6 +311,10 @@ inline std::string RulesLine(int health, double recoil, int botHealth = -1, doub
         line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("game's recoil x") + Multiplier(gameKick);
     if (spread >= 0)
         line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("spread x") + Multiplier(spread);
+    if (aimShare >= 0)
+        line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("recoil on shots x") + Multiplier(aimShare);
+    if (blur >= 0)
+        line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("suppression blur x") + Multiplier(blur);
     return line;
 }
 

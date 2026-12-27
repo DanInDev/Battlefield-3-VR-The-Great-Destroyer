@@ -18,6 +18,8 @@ local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
 local GunFeel = require('gunfeel')
+require('shotcheck') -- (a bench check)
+local GunSway = require('__shared/gunsway')
 local Glare = require('glare')
 local Lives = require('lives') -- (#72: a revive's guns are the ones that went down)
 local GunLights = require('gunlights')
@@ -1075,7 +1077,11 @@ local function tellGunMods()
 	end
 end
 local serverRecoil = nil
+local serverFeel = nil -- { how much of the drawn kick moves the shots, how much of the suppression's blur is drawn } (0.2.43)
 local function tellRecoil()
+	if serverFeel ~= nil then
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', string.format('/feel/%.2f/%.2f', serverFeel[1], serverFeel[2]))), function(response) end)
+	end
 	if serverRecoil ~= nil then
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/recoil/' .. string.format('%.2f', serverRecoil))), function(response) end)
 	end
@@ -1131,6 +1137,13 @@ NetEvents:Subscribe('bfvr:sync:suppression', function(value)
 		suppressionStep(true)
 	end
 end)
+NetEvents:Subscribe('bfvr:sync:feel', function(aim, blur)
+	aim, blur = tonumber(aim), tonumber(blur)
+	if aim ~= nil and blur ~= nil and aim >= 0 and aim <= 1 and blur >= 0 and blur <= 1 then
+		serverFeel = { aim, blur }
+		tellRecoil()
+	end
+end)
 NetEvents:Subscribe('bfvr:sync:gunfeel', function(kick, spread)
 	kick, spread = tonumber(kick), tonumber(spread)
 	if kick ~= nil and spread ~= nil and kick >= 0 and kick <= 1 and spread >= 0 and spread <= 1 then
@@ -1140,6 +1153,17 @@ NetEvents:Subscribe('bfvr:sync:gunfeel', function(kick, spread)
 end)
 Events:Subscribe('Engine:Update', function(deltaTime)
 	suppressionStep(false)
+end)
+-- (the live sway of this player's own gun, as the server does it to its copy)
+Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
+	local me = PlayerManager:GetLocalPlayer()
+	if me ~= nil and me.soldier ~= nil and me.attachedControllable == nil and bridge.at > 0 and SharedUtils:GetTimeMS() - bridge.at < 5000 then
+		GunSway.StepOne(me, GunFeel.wanted.kick, GunFeel.wanted.spread, Suppression.wanted)
+	end
+end)
+NetEvents:Subscribe('bfvr:sync:swaytest', function(disp, level)
+	GunSway.test.disp, GunSway.test.level = tonumber(disp), tonumber(level)
+	NetEvents:Send('bfvr:sync:gunfeelReport', 'client\'s ' .. GunSway.Report())
 end)
 
 -- What the attachments on the gun in hand do to its recoil (the server's gunmods.lua, #78): told to the VR mod as it changes.

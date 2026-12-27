@@ -1,0 +1,39 @@
+# gunline.ps1: does every gun shoot where it points (#167)? Each is given to the simulated soldier, held in both hands, and fired; how far its rounds leave
+# from one line, as the player's own client flies them (the hits are the client's) and as the server does. Needs the sim bench
+# (tools\together-bench.ps1 start -Sim), the soldier alive on open ground, the game's window in front. The guns: weaponrun.ps1's list.
+#
+#   tools\gunline.ps1 [-Only M16A4,'Mk11 Mod 0'] [-Skip 0] [-Count 99] [-Recoil 0] [-Player name]
+#
+# -Recoil: the mod's drawn kick while it runs (0: only what the game adds is left to see). One line a gun: rounds, the furthest from the string's first
+# round in degrees, up and to the side, client then server. A shotgun's pellets are its pattern.
+param([string]$Player = '', [string[]]$Only = @(), [int]$Skip = 0, [int]$Count = 99, [string]$Recoil = '0')
+$b = Join-Path $PSScriptRoot 'together-bench.ps1'
+$text = Get-Content (Join-Path $PSScriptRoot 'weaponrun.ps1') -Raw
+$guns = [regex]::Matches($text, "@\('([^']+)', '(Weapons/[^']+)', (\d)\)") | ForEach-Object { , @($_.Groups[1].Value, $_.Groups[2].Value, $_.Groups[3].Value) }
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Only.Count) { $guns = @($guns | Where-Object { $Only -contains $_[0] }) } else { $guns = @($guns | Where-Object { $_[2] -eq '0' } | Select-Object -Skip $Skip -First $Count) }
+if (-not $Player) { $Player = [regex]::Match("$(& $b status -Sim)", 'player: (\S+)').Groups[1].Value }
+function Spread([string]$t, [string]$pattern) {
+	$m = [regex]::Matches($t, $pattern)
+	if (-not $m.Count) { return 'no rounds' }
+	$r0 = [double]$m[0].Groups[1].Value; $u0 = [double]$m[0].Groups[2].Value; $side = 0; $up = 0
+	foreach ($x in $m) {
+		$d = [double]$x.Groups[1].Value - $r0; if ($d -gt 180) { $d -= 360 }; if ($d -lt -180) { $d += 360 }
+		$side = [math]::Max($side, [math]::Abs($d)); $up = [math]::Max($up, [math]::Abs([double]$x.Groups[2].Value - $u0))
+	}
+	'{0} rounds, up {1:n2} side {2:n2}' -f $m.Count, $up, $side
+}
+$null = & $b rcon bfvr.sync recoil $Recoil
+foreach ($g in $guns) {
+	$gave = "$(& $b rcon bfvr.sync give $Player $g[1] $g[2])"
+	$null = & $b sim -Sim '0 head 0 0 0 0 0 0' '0 right trigger 0' '0 left squeeze 0' '0 right squeeze 0' '0 left -0.30 -0.45 -0.25 0 0 0' '0 right 0.10 -0.50 -0.12 0 -20 0 over 0.1' '0.7 right squeeze 1 over 0.05' '0.9 right 0.085 -0.20 -0.05 0 0 0 over 0.2' '1.2 left 0.093 -0.18 -0.43 0 0 0 over 0.2' '1.5 left squeeze 1' '1.8 say ready'
+	Start-Sleep -Milliseconds 1800
+	$null = & $b rcon bfvr.sync shots on
+	$null = & $b sim -Sim '0.1 right trigger 1' '0.5 right trigger 0' '0.75 right trigger 1' '0.85 right trigger 0' '1.1 right trigger 1' '1.2 right trigger 0' '1.3 say shot'
+	Start-Sleep -Milliseconds 1700
+	$t = "$(& $b rcon bfvr.sync shots)"
+	$cut = $t.IndexOf('client: ')
+	$server = if ($cut -ge 0) { $t.Substring(0, $cut) } else { $t }; $client = if ($cut -ge 0) { $t.Substring($cut) } else { '' }
+	'{0,-12} client {1,-34} server {2}{3}' -f $g[0], (Spread $client '(-?[\d.]+)/(-?[\d.]+)'), (Spread $server 'flew (-?[\d.]+) right (-?[\d.]+) up'), $(if ($gave -notmatch 'now holds') { "  ($gave)" })
+}
+$null = & $b rcon bfvr.sync recoil 1
