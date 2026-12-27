@@ -372,10 +372,18 @@ std::atomic<UINT> g_weaponShifted{0}, g_weaponFar{0};
 
 // The player's own gun: bone 0 sits in the body's space, other soldiers' copies of it far out in
 // the world.
+// In a seat the arms' space's origin slides under the vehicle, the driver up to some 9 m from it: there it's as near his eye in that space (#163: the depth
+// and the sleeves of the arms, past the 5 m, stayed on the wheel as dark ghosts). g_seatEyeUntil: GetTickCount64 till which that eye counts, 0 on foot.
+std::atomic<float> g_seatEye[3] = {};
+std::atomic<ULONGLONG> g_seatEyeUntil{0};
 bool PlayersOwn(const std::vector<uint8_t>& bones) {
     if (bones.size() < 48)
         return false;
     const auto* first = reinterpret_cast<const float*>(bones.data());
+    if (const ULONGLONG until = g_seatEyeUntil.load(std::memory_order_relaxed); until && GetTickCount64() < until)
+        return std::fabs(first[3] - g_seatEye[0].load(std::memory_order_relaxed)) < kFirstPersonReach &&
+               std::fabs(first[7] - g_seatEye[1].load(std::memory_order_relaxed)) < kFirstPersonReach &&
+               std::fabs(first[11] - g_seatEye[2].load(std::memory_order_relaxed)) < kFirstPersonReach;
     return std::fabs(first[3]) < kFirstPersonReach && std::fabs(first[7]) < kFirstPersonReach &&
            std::fabs(first[11]) < kFirstPersonReach;
 }
@@ -6087,8 +6095,12 @@ void HandleUpload(const PendingMap& p) {
             t_uploadResource = p.resource;
             // (A seat's body views come at the picture's own field of view, which the FOV fix's match passes by: noted here, or the hands would be drawn by
             // the last view from on foot, #163.)
-            if (t_seatView >= 0 && p.size == viewturn::kPerViewBytes)
+            if (t_seatView >= 0 && p.size == viewturn::kPerViewBytes) {
                 NoteFirstPersonView(reinterpret_cast<const float*>(data) + 44, p.size, 176);
+                for (int i = 0; i < 3; ++i)
+                    g_seatEye[i].store(reinterpret_cast<const float*>(data)[80 + i], std::memory_order_relaxed);
+                g_seatEyeUntil.store(GetTickCount64() + 100, std::memory_order_relaxed);
+            }
             RescaleProjections(data, p.size, kSmall);
             t_uploadResource = nullptr;
             if (p.size == sizeof(t_viewConstants.bytes)) {
