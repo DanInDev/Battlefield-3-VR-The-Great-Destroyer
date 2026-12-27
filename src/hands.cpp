@@ -8469,16 +8469,13 @@ void KnifeRightGlove(skin::HandTargets& t) {
     t.rightGlove = skin::kRightOwn;
 }
 
-// How far each hand is onto the control it holds in a cockpit, 0 to 1 (CockpitGloves), eased as it takes it and lets go.
-float g_cockpitOn[2] = {};
-
 // Empty hands (EmptyHandsStep: the knife up, no gun in hand), free hands asleep: the right glove the player's own at the right controller (the free
 // glove's place, g_rightFree), its fingers from the right controller alone, smoothed as FreeHands does them while awake (KnifeRightGlove's free hand).
 void EmptyRightGlove(skin::HandTargets& t) {
     std::memcpy(t.rightGlovePose, g_rightFree, sizeof(t.rightGlovePose));
-    g_indexBy[1] += (std::fmax(TriggerOf(1), 0.7f * g_cockpitOn[1]) - g_indexBy[1]) * 0.35f;
+    g_indexBy[1] += (TriggerOf(1) - g_indexBy[1]) * 0.35f;
     g_gripBy[1] += (SqueezeOf(1) - g_gripBy[1]) * 0.35f;
-    g_thumbBy[1] += (std::fmax(ThumbOf(1) ? 1.0f : 0.0f, 0.7f * g_cockpitOn[1]) - g_thumbBy[1]) * 0.35f;
+    g_thumbBy[1] += ((ThumbOf(1) ? 1.0f : 0.0f) - g_thumbBy[1]) * 0.35f;
     float width = 1.0f, slim = 1.0f;
     freetune::RightWidth(width, slim);
     handpose::PoseRight(RightFreeFingers(slim), width, t.rightFingers);
@@ -9781,6 +9778,9 @@ bool KnifeBridgeOff() {
            (mode == static_cast<int>(knifehand::Mode::kTest) || (mode == static_cast<int>(knifehand::Mode::kOn) && kniferows::HoldReady()));
 }
 
+// How far each hand is onto the control it holds in a cockpit, 0 to 1 (CockpitGloves), eased as it takes it and lets go.
+float g_cockpitOn[2] = {};
+
 // The glove (in the room) of a hand that holds the wheel, moved so that its palm lies on the drawn rim (palm: the palm in the glove's own space).
 void OntoRim(const cockpit::Ride& ride, int side, const float* palm, float* glove) {
     g_cockpitOn[side] += ((input::CockpitHolds(side) ? 1.0f : 0.0f) - g_cockpitOn[side]) * 0.25f;
@@ -9847,6 +9847,13 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
         Compose(fromHead, glove, g_rightFree);
         if (Finite(g_rightFree, 12))
             EmptyRightGlove(t);
+        if (const float closed = 0.7f * g_cockpitOn[1]; t.rightGlove == skin::kRightOwn && closed > 0.01f) {  // (as the left's on a control)
+            g_indexBy[1] = std::fmax(g_indexBy[1], closed);
+            g_thumbBy[1] = std::fmax(g_thumbBy[1], closed);
+            float width = 1.0f, slim = 1.0f;
+            freetune::RightWidth(width, slim);
+            handpose::PoseRight(RightFreeFingers(slim), width, t.rightFingers);
+        }
     }
     if (!t.left && t.rightGlove != skin::kRightOwn)
         return false;

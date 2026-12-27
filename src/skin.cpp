@@ -5855,7 +5855,6 @@ bool SeatArmsWanted() {
 
 // A small upload of size bytes (352: per-view constants; 80: a view-projection in the world), before the FOV fix and before anything else reads it.
 void SeatBody(uint8_t* data, UINT size) {
-    t_seatView = -1;
     const int mode = SeatArmsMode();
     if (!mode || !views::Active() || camera::BodyTurnWanted())
         return;
@@ -6082,11 +6081,10 @@ void HandleUpload(const PendingMap& p) {
             // In a scripted picture the body's own views turned with the head, before anything else reads them.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes)
                 LockBody(data, p.size);
+            t_seatView = -1;  // (SeatBody's answer, next)
             // In a vehicle's seat the player controls, with weapon.txt "seatarms": the gunner's own arms' views at each eye's own place (SeatBody).
             if ((p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) && SeatArmsWanted())
-                SeatBody(data, p.size);  // (its answer: t_seatView)
-            else
-                t_seatView = -1;
+                SeatBody(data, p.size);
             // At any field of view: a scripted picture's body comes at the picture's already, the FOV fix finding nothing in it.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) {
                 float* view = reinterpret_cast<float*>(data) + (p.size == viewturn::kPerViewBytes ? 44 : 0);
@@ -10607,12 +10605,15 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
             std::memcpy(fold[1], mid, sizeof(fold[1]));
         // (The knife drawn in the right hand, the left not seen: the game's own left hand of its knife pose is no hand of the player's: folded away too. So
         // with empty hands.)
-        const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || (t.emptyHands && !t.cockpit);
+        const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;
         if (!t.left && leftFolds)
             std::memcpy(fold[0], mid, sizeof(fold[0]));
         for (size_t k = 0; draw.roles[k] && k < kPaletteBones; ++k) {
             float* bone = bones + k * 12;
             const int armPart = draw.forearm && k < draw.forearmCount ? draw.forearm[k] : -1;
+            // (In a cockpit the body's bones, and a left arm whose hand isn't seen, stay as the game has them on the seat and the wheel: #163.)
+            if (t.cockpit && (draw.roles[k] == 'c' || (!t.left && (draw.roles[k] == 'L' || draw.roles[k] == 'l'))))
+                continue;
             switch (draw.roles[k]) {
             case 'L':
                 // The whole hand placed as one, each bone bent as its finger is held. (Blending the
@@ -10710,8 +10711,7 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                     Collapse(bone, fold[1]);
                 break;
             case 'c':
-                if (!t.cockpit)
-                    Collapse(bone, mid);
+                Collapse(bone, mid);
                 break;
             }
         }
