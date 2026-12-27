@@ -68,6 +68,31 @@ void UseKey() {
     Report("e2", "E never stays down: let go of out of the seat, after a second press, with the word gone off", left && again && word, "%d %d %d", left, again, word);
 }
 
+void VehicleKey() {
+    constexpr unsigned kUp = 0xC8, kE = 0x12, kJ = 0x24;
+    bool held = false;
+    const auto tap = [&](unsigned use, unsigned vehicle, bool seat, bool alone) {
+        const bool down = seatuse::WithVehicle(held, true, use, vehicle, seat, alone), was = held, up = seatuse::WithVehicle(held, false, use, vehicle, seat, alone);
+        return down && was && up && !held ? 1 : !down && !was && !up && !held ? 0 : -1;
+    };
+    const int moved = tap(kUp, kE, false, false), other = tap(kE, kJ, false, false), none = tap(0, kE, false, false);
+    Report("v1", "use on Up, the key for vehicles left on E: beside a pickup both go down and up; the other one moved, or use with no key: the same", moved == 1 && other == 1 && none == 1,
+           "%d %d %d", moved, other, none);
+    const int same = tap(kE, kE, false, false), without = tap(kUp, 0, false, false), seat = tap(kUp, kE, true, false), click = tap(kUp, kJ, false, true);
+    seatuse::g_on.store(false);
+    const int off = tap(kUp, kE, false, false);
+    seatuse::g_on.store(seatuse::kOnByDefault);
+    Report("v2", "nothing more on one key for both, with none for vehicles, in a seat (WithE's), for a click where reload has that key too, with seatuse 0",
+           !same && !without && !seat && !click && !off, "%d %d %d %d %d", same, without, seat, click, off);
+    seatuse::WithVehicle(held, true, kUp, kE, false, false);
+    const bool inside = seatuse::WithVehicle(held, false, kUp, kE, true, false) && !held;
+    seatuse::WithVehicle(held, true, kUp, kE, false, false);
+    seatuse::g_on.store(false);
+    const bool word = seatuse::WithVehicle(held, false, kE, kE, false, true) && !held;
+    seatuse::g_on.store(seatuse::kOnByDefault);
+    Report("v3", "it never stays down: let go of in the seat it opened, and with the word, the keys and the click changed meanwhile", inside && word, "%d %d", inside, word);
+}
+
 void File() {
     const auto read = [](const char* text) { return seatmouse::Setting(text, std::strlen(text)); };
     const float own = read("GstInput.MouseSensitivity 0.462209\r\nGstInput.MouseSensitivityVehicle 0.050000\r\nGstInput.Scheme0Sensitivity 1.0\r\n"), first = read("GstInput.MouseSensitivityVehicle 1.482558\n");
@@ -217,7 +242,8 @@ void Sources() {
     }
     const auto has = [](const std::string& where, const char* what) { return where.find(what) != std::string::npos; };
     const size_t press = input.find("void Press(const Mapping& m, bool down) {"), e = input.find("seatuse::WithE(s_seatE, down, KeyNow(kScanE).dik, mountseat::InVehicle() || crewrun::Drone())", press), end = input.find("\n}\n", press);
-    const bool use = press != std::string::npos && e != std::string::npos && e < end && has(input, "SendKey(kLogQteE, down)");
+    const bool use = press != std::string::npos && e != std::string::npos && e < end && has(input, "SendKey(kLogQteE, down)") && has(input.substr(press, end - press), "seatuse::WithVehicle(s_vehicle, down, use, vehicle, mountseat::InVehicle() || crewrun::Drone(), shared && !g_useByButton)") &&
+                     has(input.substr(press, end - press), "SendKey(kLogVehicle, true);") && has(input, "    sent.down = false;\n    if (ModHoldsKey(sent.as.dik))\n        return;\n    sent.down = true;\n    SendKey(kLogVehicle, false);") && has(input, "case kLogVehicle: return keybind::kChangeVehicle;");
     const bool file = has(keys, "seatinputs::ReadProfile(text.data(), read ? text.size() : 0);"), word = has(skin, "seatinputs::ReadWords(text);") && has(skin, "seatinputs::ReadWords(nullptr);");
     const bool start = has(jet, "const double begun = seatmouse::Start(), start[2] = {kYawStart * begun, kPitchStart * begun};") && has(roof, "s.rows[i].perCount = kPerCount[i] * static_cast<float>(seatmouse::Start());") &&
                        has(roof, "s.rows[1].perCount = (word ? kPerCount[1] : kPitchBefore) * static_cast<float>(seatmouse::Start());");
@@ -228,6 +254,7 @@ void Sources() {
 
 int main() {
     UseKey();
+    VehicleKey();
     File();
     Begins();
     Slow();

@@ -4,6 +4,15 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-27: BF3 VR 0.2.2-prealpha, one fix: into vehicles with your own keys (stage: pre-alpha, experimental)
+
+Only for players who changed their keys in the game's controls. Everything else is as it was in 0.2.1.
+
+- **You get into vehicles with changed keys too.** The game has one key for using things and another for getting into a vehicle, both on E until
+  you move them. With "use" on another key the mod pressed only that one, and beside Operation Swordbreaker's pickup with the gun on it nothing
+  happened. Now it presses both, wherever you have them. If yours has no key for vehicles at all, the launcher gives it one as you start and
+  tells you which, as it does for crouch and prone.
+
 ## 2026-12-26: BF3 VR 0.2.1-prealpha, a hotfix: the black right eye, the dead stick, no key for crouching, no more black edges, and the tank's inside (stage: pre-alpha, experimental)
 
 What players found on the first day of the Kwanzaa update, put right, and what they asked for. Everything else is as it was in 0.2.0.

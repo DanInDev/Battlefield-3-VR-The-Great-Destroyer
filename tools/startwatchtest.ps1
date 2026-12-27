@@ -386,6 +386,12 @@ try {
     $full = (KeyLines 'ConceptCrouch' 0 45) + (KeyLines 'ConceptProne' 0 82); $none = "GstRender.FullscreenEnabled 1`n"
     Check 'w8c' ((GsKeysApply $full)[0] -ceq $full -and -not (GsKeysApply $full)[1].Count -and (GsKeysApply $none)[0] -ceq $none -and -not (GsKeysApply $none)[1].Count) (
         'nothing touched with a key for each, nor in a file with no key bindings')
+    # (getting into a vehicle, an action beside use on foot: on use's key where the game itself has both, else a spare letter)
+    $both = GsKeysApply ((KeyLines 'ConceptInteract' 0 18) + (KeyLines 'ConceptChangeVehicle' 0 255)); $moved = GsKeysApply ((KeyLines 'ConceptInteract' 0 200) + (KeyLines 'ConceptChangeVehicle' 0 255))
+    $lost = GsKeysApply ((KeyLines 'ConceptInteract' 0 255) + (KeyLines 'ConceptChangeVehicle' 0 18)); $other = GsKeysApply ((KeyLines 'ConceptMeleeAttack' 0 18) + (KeyLines 'ConceptInteract' 0 255) + (KeyLines 'ConceptChangeVehicle' 0 255))
+    Check 'w8e' ($both[0] -ceq ((KeyLines 'ConceptInteract' 0 18) + (KeyLines 'ConceptChangeVehicle' 0 18)) -and $moved[0] -ceq ((KeyLines 'ConceptInteract' 0 200) + (KeyLines 'ConceptChangeVehicle' 0 18)) -and
+                 $lost[0] -ceq ((KeyLines 'ConceptInteract' 0 18) + (KeyLines 'ConceptChangeVehicle' 0 18)) -and $other[0] -ceq ((KeyLines 'ConceptMeleeAttack' 0 18) + (KeyLines 'ConceptInteract' 0 22) + (KeyLines 'ConceptChangeVehicle' 0 22))) (
+        'no key for vehicles: {0} beside use on E, {1} beside use on Up; no key for use: {2} beside the vehicles'' E; neither, with E taken: {3}' -f ($both[1] -join ', '), ($moved[1] -join ', '), ($lost[1] -join ', '), ($other[1] -join ', '))
     $source = [IO.File]::ReadAllText((Join-Path $root 'src\keybind.h'))
     $off = @($gsKeys | Where-Object { $source -notmatch ('\{"' + $_[0] + '", -1, 0x' + $_[1].ToString('X2') + ', "' + [regex]::Escape($_[2]) + '"\}') -or -not $gsKeyNames.ContainsKey($_[1]) })
     Check 'w8d' (-not $off.Count -and -not @($gsSpare | Where-Object { -not (GsSendable $_) -or -not $gsKeyNames.ContainsKey($_) }).Count) ('the actions and keys are src\keybind.h''s ({0} of {1} differ)' -f $off.Count, $gsKeys.Count)

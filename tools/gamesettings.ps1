@@ -65,7 +65,7 @@ $gsKeys = @(@('ConceptCrouch', 0x2D, 'crouch'), @('ConceptProne', 0x2C, 'prone')
             @('ConceptThrowGrenade', 0x22, 'throw a grenade'), @('ConceptSelectInventoryItem1', 0x02, 'the first weapon'),
             @('ConceptSelectInventoryItem2', 0x03, 'the second weapon'), @('ConceptSelectInventoryItem5', 0x05, 'the launcher'),
             @('ConceptSelectInventoryItem4', 0x04, 'the claymore (slot 4)'), @('ConceptSelectInventoryItem7', 0x07, 'the knife (slot 7)'),
-            @('ConceptCycleFireMode', 0x2F, 'change the fire mode'))
+            @('ConceptCycleFireMode', 0x2F, 'change the fire mode'), @('ConceptChangeVehicle', 0x12, 'get into a vehicle'))
 $gsKeyNames = @{ 0x2D = 'X'; 0x2C = 'Z'; 0x39 = 'Space'; 0x12 = 'E'; 0x13 = 'R'; 0x1D = 'Left Ctrl'; 0x2A = 'Left Shift'; 0x22 = 'G'; 0x02 = '1'; 0x03 = '2'
                  0x04 = '3'; 0x05 = '4'; 0x07 = '6'; 0x2F = 'V'; 0x16 = 'U'; 0x17 = 'I'; 0x18 = 'O'; 0x19 = 'P'; 0x23 = 'H'; 0x24 = 'J'; 0x25 = 'K'; 0x26 = 'L'; 0x30 = 'B'; 0x31 = 'N' }
 $gsSpare = @(0x16, 0x17, 0x18, 0x19, 0x23, 0x24, 0x25, 0x26, 0x30, 0x31)
@@ -88,17 +88,19 @@ function GsKeysApply([string]$text) {
         $all[$c][$s][$m.Groups[3].Value] = [int]$m.Groups[4].Value
     }
     if (-not @($all.Keys | Where-Object { $_ -like 'infantry.*' }).Count) { return , @($text, $given) }
+    # Which actions are on each key. Use and getting into a vehicle share E in the game itself: either of them may take the key the other has.
+    $share = @{ 'infantry.ConceptInteract' = 'infantry.ConceptChangeVehicle'; 'infantry.ConceptChangeVehicle' = 'infantry.ConceptInteract' }
     $used = @{}
     foreach ($c in $all.Keys) {
-        foreach ($slot in $all[$c].Values) { if ($slot['type'] -eq 0 -and $slot['button'] -gt 0 -and $slot['button'] -lt 255) { $used[[int]$slot['button']] = $true } }
+        foreach ($slot in $all[$c].Values) { if ($slot['type'] -eq 0 -and $slot['button'] -gt 0 -and $slot['button'] -lt 255) { $used[[int]$slot['button']] = @($used[[int]$slot['button']]) + $c } }
     }
-    foreach ($k in $gsKeys) { if (-not $all.ContainsKey('infantry.' + $k[0])) { $used[[int]$k[1]] = $true } }
+    foreach ($k in $gsKeys) { if (-not $all.ContainsKey('infantry.' + $k[0])) { $used[[int]$k[1]] = @($used[[int]$k[1]]) + ('infantry.' + $k[0]) } }
     foreach ($k in $gsKeys) {
         $c = 'infantry.' + $k[0]
         if (-not $all.ContainsKey($c)) { continue }
         $slots = $all[$c]
         if (@($slots.Values | Where-Object { $_['type'] -eq 0 -and (GsSendable $_['button']) }).Count) { continue }
-        $key = @(@($k[1]) + $gsSpare | Where-Object { -not $used.ContainsKey([int]$_) } | Select-Object -First 1)
+        $key = @(@($k[1]) + $gsSpare | Where-Object { -not @($used[[int]$_] | Where-Object { $_ -and $_ -ne $share[$c] }).Count } | Select-Object -First 1)
         if (-not $key.Count) { continue }
         $key = [int]$key[0]
         # An empty place of the action's (the game writes 255 there, or 0 for a key), else a new one after its last.
@@ -118,7 +120,7 @@ function GsKeysApply([string]$text) {
             $new = $before + (@("axis 0", "button $key", "negate 0", "type 0" | ForEach-Object { "$name$n.$_$end" }) -join '')
             $text = $text.Insert($last.Index + $last.Length, $new)
         }
-        $used[$key] = $true
+        $used[$key] = @($used[$key]) + $c
         $given.Add(('{0} ({1})' -f $k[2], $gsKeyNames[$key]))
     }
     return , @($text, $given)

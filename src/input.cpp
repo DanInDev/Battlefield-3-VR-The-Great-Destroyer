@@ -576,6 +576,8 @@ constexpr WORD kScanX = 0x2D, kScanZ = 0x2C;  // (the game's crouch toggle and i
 // The grips' presses of the quick-time actions proper (qte.h: InteractDrag's E, JumpClimb's Space, CrouchDuck's Z) are names of their own: the game
 // binds them apart from play's use, jump and prone, on its own default keys (keybind.h), the same keys unless a player moved play's.
 constexpr WORD kLogQteE = 0x100 | kScanE, kLogQteSpace = 0x100 | kScanSpace, kLogQteZ = 0x100 | kScanZ;
+// In and out of a vehicle on foot: the game's E too, an action apart from use (seatuse.h WithVehicle).
+constexpr WORD kLogVehicle = 0x180 | kScanE;
 // Going Hunting's jet seats (jetseat.h, mountseat::Jet): the vehicle's own keys as the game's PC map has them (VeniceGunnerInputConcepts, the run of
 // 2026-12-18: X its flares, C the pod's camera, 1, 2 and 3 its weapons), names of their own (BindingOf none: sent as these very keys, never as the
 // soldier's actions' keys, which a player may have moved, nor as the stick's crouch's X).
@@ -981,6 +983,7 @@ int BindingOf(WORD scan) {
     case kLogQteE: return keybind::kQteInteractDrag;
     case kLogQteSpace: return keybind::kQteJumpClimb;
     case kLogQteZ: return keybind::kQteCrouchDuck;
+    case kLogVehicle: return keybind::kChangeVehicle;
     default: return -1;
     }
 }
@@ -1334,6 +1337,22 @@ const char* MappingWho(const Mapping& m) {
                                    : "a button";
 }
 
+// Whether the use button itself is down (Sync's mapping loop), not a grip's click or a quick-time press going through its mapping.
+bool g_useByButton = false;
+
+// The key for vehicles let go of, if it went down (a quick-time guard may have held it back), and never out from under another of the mod's names on the same
+// key: a quick-time E a grip holds comes up with the grip.
+void LetGoOfVehicleKey() {
+    SentAs& sent = g_sentAs[kLogVehicle & 0x1FF];
+    if (!sent.down)
+        return;
+    sent.down = false;
+    if (ModHoldsKey(sent.as.dik))
+        return;
+    sent.down = true;
+    SendKey(kLogVehicle, false);
+}
+
 void Press(const Mapping& m, bool down) {
     const Sender who(g_sender ? g_sender : MappingWho(m));
     if (m.output == Output::Key)
@@ -1343,6 +1362,24 @@ void Press(const Mapping& m, bool down) {
     static bool s_seatE = false;
     if (m.action == &g_use && seatuse::WithE(s_seatE, down, KeyNow(kScanE).dik, mountseat::InVehicle() || crewrun::Drone()))
         SendKey(kLogQteE, down), seatinputs::SayE();  // (a vehicle goes by its own key for use, not the one on foot: seatuse.h)
+    static bool s_vehicle = false;
+    if (m.action != &g_use)
+        return;
+    const bool shared = keybind::VehicleKeyShared(*keybind::Current());
+    const uint8_t use = KeyNow(kScanE).dik, vehicle = KeyNow(kLogVehicle).dik;
+    if (!seatuse::WithVehicle(s_vehicle, down, use, vehicle, mountseat::InVehicle() || crewrun::Drone(), shared && !g_useByButton))
+        return;
+    if (!down) {
+        LetGoOfVehicleKey();
+        return;
+    }
+    SendKey(kLogVehicle, true);
+    static bool s_said = false;
+    char a[40], b[40];
+    if (!s_said)
+        Log("Input: a vehicle has a key of its own in the game's controls, %s: pressed along with use (%s) on foot%s", keybind::KeyName(vehicle, a, sizeof(a)),
+            keybind::KeyName(use, b, sizeof(b)), shared ? ", by the button alone (another action is on it too)" : "");
+    s_said = true;
 }
 
 ULONGLONG g_rLetGoAt = 0;  // when R was last let go here (0 never): the game's reload just done (GameReloadSince)
@@ -6163,6 +6200,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         }
         // (A hand's use of a prompt on the interact key where the game's own use isn't as read: the use button's own E held a moment, the player's key
         // for use: TapPromptKey. After Y held's rule above, which never sees it.)
+        if (m.action == &g_use)
+            g_useByButton = down;
         const bool useTap = m.action == &g_use && GetTickCount64() < g_useTapUntil;
         const char* const useWho = g_useTapByClick ? "a free hand's click (the grip as the use key)" : "a hand's use of a prompt";
         if (useTap)

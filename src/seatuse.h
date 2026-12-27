@@ -29,4 +29,18 @@ inline bool WithE(bool& held, bool down, unsigned key, bool seat) {
     return was;
 }
 
+// On foot, getting into a vehicle (a pickup with a gun on it, a tank) is an action of its own in the game's controls, ConceptChangeVehicle, on E as use is until the
+// player moves one of them. With use alone moved, to the Up arrow, the mod pressed that beside Swordbreaker's pickup and the game never let him in (a player on
+// 0.2.1, 2026-12-27). So on foot the key for vehicles goes down and up with use's where they differ. use, vehicle: the keys (0 none). alone: the vehicle's key is on
+// another action on foot too, and this is a grip's squeeze: it would reload or walk each time, so there only the button itself presses it.
+inline bool WithVehicle(bool& held, bool down, unsigned use, unsigned vehicle, bool seat, bool alone) {
+    if (down) {
+        const bool goes = !seat && !alone && vehicle && vehicle != use && g_on.load(std::memory_order_relaxed);
+        held = held || goes;
+        return goes;
+    }
+    const bool was = held;
+    held = false;
+    return was;
+}
 }  // namespace seatuse

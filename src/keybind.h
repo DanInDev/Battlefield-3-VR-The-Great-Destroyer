@@ -42,6 +42,7 @@ enum Key : uint8_t {
     kSlot4, kSlot7,                  // 3, 6: the claymore's slot and the knife's, B's (slotkeys.h)
     kFireMode,                       // V: the gun's fire mode, B tapped (fireselect.h)
     kWeaponLight,                    // T: the gun's light and laser (lightbutton.h)
+    kChangeVehicle,                  // E: in and out of a vehicle, on foot an action of its own beside use (seatuse.h WithVehicle)
     kQteInteractDrag,                // E   \  the quick-time actions proper (the grips' presses: qte.h): the game's own defaults, never in the
     kQteFastMelee,                   // F    | player's settings (a line for one is followed all the same)
     kQteJumpClimb,                   // Space|
@@ -76,6 +77,7 @@ constexpr KeyInfo kKeys[kKeyCount] = {
     {"ConceptSelectInventoryItem7", -1, 0x07, "the knife (slot 7)"},
     {"ConceptCycleFireMode", -1, 0x2F, "change the fire mode"},
     {"ConceptToggleWeaponLight", -1, 0x14, "the gun's light and laser"},
+    {"ConceptChangeVehicle", -1, 0x12, "get into a vehicle"},
     {"ConceptQuicktimeInteractDrag", -1, 0x12, "a quick-time E"},
     {"ConceptQuicktimeFastMelee", -1, 0x21, "a quick-time F"},
     {"ConceptQuicktimeJumpClimb", -1, 0x39, "a quick-time Space"},
@@ -88,7 +90,7 @@ constexpr const char* kConcepts[] = {
     "ConceptReload", "ConceptSprint", "ConceptThrowGrenade", "ConceptSelectInventoryItem1", "ConceptSelectInventoryItem2",
     "ConceptSelectInventoryItem5", "ConceptSelectInventoryItem4", "ConceptSelectInventoryItem7", "ConceptCycleFireMode", "ConceptQuicktimeInteractDrag",
     "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
-    "ConceptQuicktimeCrouchDuck", "ConceptToggleWeaponLight", "ConceptFire", "ConceptZoom",
+    "ConceptQuicktimeCrouchDuck", "ConceptToggleWeaponLight", "ConceptChangeVehicle", "ConceptFire", "ConceptZoom",
 };
 constexpr int kConceptCount = static_cast<int>(sizeof(kConcepts) / sizeof(kConcepts[0]));
 constexpr int kFire = kConceptCount - 2, kZoom = kConceptCount - 1;
@@ -527,7 +529,7 @@ inline int Describe(const Table& t, char* text, size_t size, uint32_t quiet = 0,
     // Two of the mod's keys (not the quick-time ones, which share play's by default) on one key.
     for (int k = 0; k < kQteInteractDrag; ++k)
         for (int j = k + 1; j < kQteInteractDrag; ++j)
-            if (t.key[k].dik && t.key[k].dik == t.key[j].dik && sent(k) && sent(j) && !(quiet >> k & 1) && !(quiet >> j & 1)) {
+            if (!(k == kInteract && j == kChangeVehicle) && t.key[k].dik && t.key[k].dik == t.key[j].dik && sent(k) && sent(j) && !(quiet >> k & 1) && !(quiet >> j & 1)) {
                 add("%s%s and %s are both on %s", said ? "; " : "", kKeys[k].action, kKeys[j].action, KeyName(t.key[k].dik, a, sizeof(a)));
                 ++said;
             }
@@ -540,6 +542,15 @@ inline int Describe(const Table& t, char* text, size_t size, uint32_t quiet = 0,
         ++said;
     }
     return said;
+}
+
+// Whether the key for vehicles is one of the mod's other keys on foot too (never use, which shares E with it by default).
+inline bool VehicleKeyShared(const Table& t) {
+    const uint8_t dik = t.key[kChangeVehicle].dik;
+    for (int k = 0; k < kQteInteractDrag; ++k)
+        if (dik && k != kInteract && k != kChangeVehicle && t.key[k].dik == dik)
+            return true;
+    return false;
 }
 
 }  // namespace keybind
