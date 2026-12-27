@@ -546,6 +546,37 @@ inline WheelConfig WheelOf(int index) {
         c.centre = kWheels[index].centre, c.rake = kWheels[index].rake, c.rim = kWheels[index].rim, c.measured = true;
     return c;
 }
+// The drawn stick and collective or throttle of a pilot's seat (#164), each its grip's middle from the pilot's eye, from both eyes' pictures (2026-12-27; the
+// AH-1Z's have the game's own hands on them: StickHand). They barely move when flown.
+struct StickPlace {
+    const char* part;
+    V stick, lever;
+};
+inline constexpr StickPlace kSticks[] = {
+    {"f18", {0.00f, -0.53f, -0.08f}, {-0.29f, -0.62f, 0.07f}},
+    {"mi28", {0.00f, -0.59f, -0.17f}, {-0.25f, -0.58f, -0.08f}},
+    {"su-35", {}, {-0.45f, -0.41f, -0.10f}},  // (its model has no stick)
+    {"venom", {0.00f, -0.45f, -0.45f}, {}},   // (the lever beside the pilot is on the right, the other seat's)
+    {"ka-60", {-0.03f, -0.39f, -0.34f}, {-0.31f, -0.78f, -0.23f}},
+    {"z-11", {0.05f, -0.49f, -0.47f}, {-0.20f, -0.82f, -0.37f}},  // (its lever to some 5 cm: it's in the dark)
+    {"ah6", {0.00f, -0.52f, -0.27f}, {-0.24f, -0.78f, -0.23f}},
+};
+inline int StickIndex(const char* name) {
+    for (int i = 0; name && i < static_cast<int>(std::size(kSticks)); ++i)
+        if (Has(name, kSticks[i].part))
+            return i;
+    return -1;
+}
+// The drawn control of a side (0 the lever, 1 the stick) of the aircraft of that index; false: not measured.
+inline bool StickAt(int index, int side, V& at) {
+    if (index < 0 || index >= static_cast<int>(std::size(kSticks)))
+        return false;
+    const V& place = side == 1 ? kSticks[index].stick : kSticks[index].lever;
+    if (place.y == 0.0f)
+        return false;  // (none drawn there)
+    at = place;
+    return true;
+}
 struct Wheel {
     V centre;
     bool held[2] = {};
