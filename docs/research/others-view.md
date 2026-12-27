@@ -31,7 +31,7 @@ The same way is open for the slide or bolt (158: one number more on the pose lin
 - Poses are shown about 50 to 90 ms late: the gap between two, plus three times its unevenness, plus 8 ms.
 - "30 a second" was 24 at 72 fps, since the first frame *after* 1/30 s sent it. The frame *nearest* now does: 36 at 72 fps, 30 at 90 and 120.
 - Our server steps 30 times a second by default, and faster poses would only arrive in pairs. With another VR player within 12 m the client sends as often as
-  the server steps, at most 60: that needs `server\\vu-server.ps1 start -Hz 60`. What a 60 Hz server does to the rest of the game is not tried.
+  the server steps, at most 60: that needs `server\vu-server.ps1 start -Hz 60`. What a 60 Hz server does to the rest of the game is not tried.
 - Past 12 m others get 30 a second, past 30 m 10, past 100 m 3 (`src/relayrules.h`).
 
 ## Next, in order of what it adds

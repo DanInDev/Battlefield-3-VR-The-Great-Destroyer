@@ -123,7 +123,7 @@ parts.mags = false local off = posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }) parts.
      R"lua(local s = posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }) local _, a = s.world(161) for i = 1, 20 do posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }, s) end
 local _, b = s.world(161) return near(a, b, 0.001) or Q.length(Q.sub(a, b)))lua"},
     {"o11 how often: 30 a second alone; near, as the server steps, at most 60; kept to 14 m once near",
-     R"lua(return P.Rate(30, 60, nil, 60) == 30 and P.Rate(30, 60, 5, 30) == 30 and P.Rate(30, 60, 5, 60) == 60 and P.Rate(30, 60, 5, 120) == 60 and P.Rate(30, 60, 5, nil) == 30
+     R"lua(return P.Rate(30, 60, nil, 60) == 30 and P.Rate(30, 60, 5, 30) == 30 and P.Rate(30, 60, 5, 60) == 60 and P.Rate(30, 60, 5, 120) == 60 and P.Rate(30, 60, 5, nil) == 30 and P.Rate('30', '45', 5, 60) == 45
 	and P.Rate(30, 60, 13, 60, false) == 30 and P.Rate(30, 60, 13, 60, true) == 60 and P.Rate(30, 60, 15, 60, true) == 30)lua"},
     {"o12 the frame nearest the time: 72 fps gives 36 a second (24 before), 90 and 120 give 30, 20 gives each frame",
      R"lua(local function sent(fps, rate) local n, since = 0, 0 for i = 1, fps * 10 do since = since + 1 / fps if P.Due(since, 1 / fps, rate) then n, since = n + 1, 0 end end return n / 10 end

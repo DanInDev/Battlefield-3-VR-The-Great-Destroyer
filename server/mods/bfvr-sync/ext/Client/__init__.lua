@@ -341,7 +341,7 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 			end
 		end
 		local ok, tick = pcall(function() return SharedUtils:GetTickrate() end)
-		relay.rate = PoseSend.Rate(config.rate, config.closeRate, nearest, ok and tick or nil, relay.rate > config.rate)
+		relay.rate = PoseSend.Rate(config.rate, config.closeRate, nearest, ok and tick or nil, relay.rate > (tonumber(config.rate) or 30))
 	end
 	if not config.send or not PoseSend.Due(relay.since, deltaTime, relay.rate) then
 		return

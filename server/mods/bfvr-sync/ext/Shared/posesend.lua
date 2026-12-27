@@ -7,6 +7,7 @@ P.apart = 14 -- m: ... till this far again, so that two players at the line don'
 -- Poses a second: `base`, or with another VR player close by as many as the server steps (tick), at most `most`: more than its steps would only
 -- arrive in pairs. nearest: the nearest other VR player (m) or nil. fast: whether it's the faster rate now.
 function P.Rate(base, most, nearest, tick, fast)
+	base, most = tonumber(base) or 30, tonumber(most) or 60 -- (typed over RCON: words)
 	if nearest == nil or nearest > (fast and P.apart or P.close) then
 		return base
 	end
