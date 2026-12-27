@@ -649,6 +649,7 @@ std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
 std::atomic<bool> g_gunNearCut{false};  // weapon.txt "gunnearcut 1": what's in the hands cut off 6 cm in front of the eye again, as the game has it
 std::atomic<bool> g_cockpitArms{true};  // weapon.txt "cockpitarms" (CockpitArmsOn)
+std::atomic<float> g_cockpitGap[2] = {-1.0f, -1.0f};  // CockpitHandGap
 std::atomic<int> g_seatFold{0};  // weapon.txt "seatfold 1": the soldier's own body folded onto each eye in a gun's seat (SeatFoldDraw; off without its line)
 std::atomic<float> g_scopePower{3.44f};  // the ACOG: the game's own zoom, FOV 17.2 against the unzoomed 55  // weapon.txt "scopepower 0": the rifle's scope not magnifying, as the game draws it; another number, that power
 // The ACOG's eyepiece in its own model, and its radius (weapon.txt "scopelens x y z r").
@@ -10556,6 +10557,25 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
             LearnArms(draw, bones, gunInverse, false);
         } else {
             KeepForLater(draw, bones, view);
+        }
+        // In a cockpit: how far each hand of the player's is from the game's own on its control (its palm's bone, before it's moved: CockpitHandGap).
+        if (t.cockpit && &draw == &kArmDraws[0]) {
+            static constexpr int kPalms[2] = {1, 32};
+            static constexpr float kPalmAt[2][3] = {{0.515f, 1.129f, 0.162f}, {-0.519f, 1.119f, 0.166f}};  // the palms' middles in the gloves' own space
+            for (int side = 0; side < 2; ++side) {
+                if (side == 0 ? !t.left : t.rightGlove != skin::kRightOwn)
+                    continue;
+                const float* game = bones + kPalms[side] * 12;
+                const float* own = side == 0 ? t.leftPose : t.rightGlovePose;
+                float sum = 0.0f;
+                for (int i = 0; i < 3; ++i) {
+                    float d = game[i * 4 + 3] - own[i * 4 + 3];
+                    for (int j = 0; j < 3; ++j)
+                        d += (game[i * 4 + j] - own[i * 4 + j]) * kPalmAt[side][j];
+                    sum += d * d;
+                }
+                g_cockpitGap[side].store(std::sqrt(sum), std::memory_order_relaxed);
+            }
         }
         Learned& learned = g_learned[draw.key];
         // Where each side's arm folds: the middle of its forearm, inside the forearm drawn whole
@@ -20528,6 +20548,8 @@ void M320CaseOnRound(float* out) {
         std::memcpy(inverse, kM320RoundToCase, sizeof(inverse));
     std::memcpy(out, inverse, sizeof(inverse));
 }
+
+float CockpitHandGap(int side) { return g_cockpitGap[side == 1 ? 1 : 0].load(std::memory_order_relaxed); }
 
 bool CockpitArmsOn() { return g_cockpitArms.load(std::memory_order_relaxed); }
 
