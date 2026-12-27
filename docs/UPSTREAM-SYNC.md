@@ -70,8 +70,8 @@ Found on the bench, by running the same scenarios on the build before the merge:
 ### Checked on the bench (our server, the simulated headset, 2026-12-27)
 
 Pass: `pkpbelt` `type88belt` `lsatbelt` `m60belt` `870shells` `pistolmag` `m416mag` `longmags` `holsters` `magbutton` `grenade-pin` `wristmap` `worldmarks`
-`saveditems`, and on Caspian Border `climbin` `jeepdrive` `seatswitch` `roofgun`. **Not settled**: `tankgrip` stopped at "the right hand takes the controls" as the run
-was broken off, so it is to be run again, with `towgrip` `roofscreen` `heligun` `doorgun`. `longmags` right after `worldmarks` fails: that one leaves the gun on the sling.
+`saveditems`, and on Caspian Border `climbin` `jeepdrive` `seatswitch` `roofgun`. **Not settled**: `tankgrip` lost the keyboard to another window 3 s after sitting down (the
+log's `Focus:` line), so what came after says nothing; it is to be run again, with `towgrip` `roofscreen` `heligun` `doorgun`. `longmags` right after `worldmarks` fails: that one leaves the gun on the sling.
 
 ### The original's checks that fail here
 

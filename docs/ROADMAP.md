@@ -36,7 +36,7 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | 21 | #107 | Which weapons work: table and in-game line |
 | 22 | #72 | Guns work as in real life |
 | 23 | #47 | Rail, barrel, underbarrel parts on the held gun |
-| 24 | #49 | Firing states behind the told slots |
+| 24 | #49 | Firing states behind the told slots (closed) |
 | 25 | #34 | Drawn kick and firing buzz |
 | 26 | #23 | Pick up kits and guns by reaching |
 | 27 | #43 | Decide: orange-marker removal hides spotted enemies |
@@ -57,7 +57,7 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | 42 | #77 | Map the shotguns and PDWs |
 | 43 | #78 | Map the attachments |
 | 44 | #79 | Map the sidearms |
-| 45 | #29 | No draw passes the own-palette test |
+| 45 | #29 | No draw passes the own-palette test (closed) |
 
 **Since then (#136 to #167, not ranked by the owner; this order is Claude's till they say otherwise):**
 
