@@ -636,7 +636,7 @@ bool g_knifeOnRay = false;  // "knifehand ray", or a turn given: along the ray a
 float g_knifeHandTurn[3] = {}, g_knifeHandAt[3] = {0.0f, 0.0f, -0.04f};
 bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": the M67 drawn in the hand holding it (#54), as the knife
 float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
-std::atomic<bool> g_kitSweepOn{true};  // weapon.txt "kitsweep": every kit item kept for its body place at a life's start (kitsweep.h)
+std::atomic<bool> g_kitSweepOn{false};  // weapon.txt "kitsweep": every kit item kept for its body place at a life's start (kitsweep.h)
 std::atomic<uint32_t> g_sweepHiddenKind{0};  // ... the item being kept now (its row's count): its draws kept writing nothing, never seen (KeepItemDraw)
 std::atomic<ULONGLONG> g_sweepHiddenAt{0};   // ... said then (SetSweepHidden each frame of the hands' step: a step that stops never leaves it hidden)
 uint32_t SweepHidden() {
@@ -2005,8 +2005,9 @@ void ReadWeaponSelection() {
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
     //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's; "itemgrip 8070 7239" one drawn from 7239), a line a second: each hand's palm bone,
     //                        the item's bone nearest it and that bone's place on the palm (itemrows.h's HandPart rows are written from it; 0 off)
-    //   "kitsweep 0"         no sweep at a life's start: each item hangs at its body place only once the player has drawn it this run (on by default,
-    //                        together holsters only: each item not kept yet selected by its key for a moment, hidden, the primary held meanwhile; kitsweep.h)
+    //   "kitsweep 1"         a sweep at a life's start: each item not kept yet selected by its key for a moment, hidden, the primary held meanwhile (kitsweep.h;
+    //                        together holsters only). Off by default (the owner, 2026-12-27: the cycling is in the way in a round): an item hangs at its body
+    //                        place from its first draw on
     //   "gadgethand 0"       the defibrillator where the game animates it, as before (on by default, together holsters only: a paddle in each VR hand, held
     //                        as the game's own hands hold it; itemrows::kPaddles)
     //   "grenadehand 0"      the M67 where the game animates it, as before (on by default, together holsters only: drawn in the hand holding it, the off
@@ -2191,7 +2192,7 @@ void ReadWeaponSelection() {
     bool knifeRay = false;  // "knifehand ray"
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
-    int kitSweep = 1;       // "kitsweep": the kit swept at a life's start, on unless a line says otherwise
+    int kitSweep = 0;       // "kitsweep": the kit swept at a life's start, off unless a line says otherwise (the owner, 2026-12-27)
     int gadgetHand = 1;     // "gadgethand": a gadget both hands hold in the VR hands, on unless a line says otherwise
     unsigned itemGrip = 0, itemGripStart = 0;  // "itemgrip": off unless a line says otherwise; from index 0 unless it gives a start
     int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
@@ -3215,7 +3216,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* ks = std::strstr(line, "kitsweep")) {  // "kitsweep 0": no sweep at a life's start
+        if (const char* ks = std::strstr(line, "kitsweep")) {  // "kitsweep 1": a sweep at a life's start
             sscanf_s(ks + 8, "%d", &kitSweep);
             line = next;
             continue;

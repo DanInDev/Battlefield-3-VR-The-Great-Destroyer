@@ -13,6 +13,9 @@
 // meanwhile (hands_hangs.inl), then gives the primary back. Kept draws stay through every later life (hands_hangs.inl's g_hangKnown): one sweep a
 // run for each kit, and a life that has everything kept sweeps nothing.
 //
+// Off by default since 2026-12-27 (the owner: having to cycle through the equipment at a spawn "is problematic when you are in-game"): an item shows at its
+// body place from the first time the player pulls it out. weapon.txt "kitsweep 1" brings the sweep back.
+//
 // The rule, engine-free (tools/kitsweeptest.cpp): Step once a frame with what the hands know; it says which key to press now, if any.
 
 #include <algorithm>
