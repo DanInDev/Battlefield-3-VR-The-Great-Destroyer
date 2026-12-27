@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "copybutton.h"
 #include "weaponwords.h"
 
 namespace vrsettings {
@@ -27,11 +28,12 @@ struct Row {
     std::vector<int> steps;  // the values a click goes through in turn; {0, 1} a switch
     int page = 0;            // the panel's page it's on (kPages)
     bool own = false;        // read by vrsettings::On or Value (vrsettings_draw.h), not by skin.cpp's reader: the key's its own word, none of the mod's others in it
+    bool session = false;    // not in weapon.txt: the server's answer (copybutton.h), gone with the game
 };
 
 // The panel's pages (the owner, 2026-12-27: "other accessibility items such as the HUD elements").
-inline constexpr const char* kPages[] = {"CONTROLS", "HUD", "COMFORT"};
-inline constexpr int kPageCount = 3;
+inline constexpr const char* kPages[] = {"CONTROLS", "HUD", "COMFORT", "TEST"};
+inline constexpr int kPageCount = 4;
 
 inline const std::vector<Row>& Rows() {
     static const std::vector<Row> rows = {
@@ -61,6 +63,10 @@ inline const std::vector<Row>& Rows() {
         {"panelblur", "Suppression blur", 1, {0, 1}, 2, true},
         {"horizon", "Vehicles: level horizon", 0, {0, 25, 50, 75, 100}, 2},
         {"darkedge", "Vehicles: dark edge", 0, {0, 25, 50, 75, 100}, 2},
+        // A bot that does what this player does, to see how the others see them (copybutton.h; docs/TOGETHER.md "A bot that copies you").
+        {"panelmirror", "Copy of you", 0, {0, 1, 2}, 3, true, true},
+        {"panelcopyfar", "Copy: metres away", 4, {2, 4, 8, 15, 40}, 3, true},
+        {"panelcopyshoot", "Copy shoots too", 1, {0, 1}, 3, true},
     };
     return rows;
 }
@@ -77,6 +83,8 @@ inline std::vector<int> RowsOn(int page) {
 inline bool IsSwitch(const Row& r) { return r.steps.size() == 2 && r.steps[0] == 0 && r.steps[1] == 1; }
 
 inline std::string Says(const Row& r, int value) {
+    if (r.session)
+        return value >= 0 && value < copybutton::kStates ? copybutton::kSays[value] : "?";
     if (IsSwitch(r))
         return value ? "ON" : "OFF";
     return std::to_string(value);

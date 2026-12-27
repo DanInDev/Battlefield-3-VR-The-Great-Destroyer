@@ -377,6 +377,10 @@ add_executable(leveldatatest tools/leveldatatest.cpp)
 # right hand opens and closes, the gun's magazine goes with the hand that holds it, the poses go out evenly and faster up close.
 add_executable(othersposetest tools/othersposetest.cpp)
 
+# The mirror's body (bfvr-sync's ext/Server/mirrorbody.lua): the stand-in's walk after the player it copies, run in VU's own lua.dll (SKIPs without it):
+# face to face and side by side, through turns, at a speed it guessed wrong, against a wall, over a respawn.
+add_executable(mirrorbodytest tools/mirrorbodytest.cpp)
+
 # Every Lua file of the server mod compiled by VU's own lua.dll (SKIPs without it): a stray "end" passed the gate before this (2026-12-24).
 add_executable(luasyntaxtest tools/luasyntaxtest.cpp)
 
