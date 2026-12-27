@@ -57,7 +57,7 @@ inline const std::vector<Row>& Rows() {
         // What dazzles or makes ill. (No line: bf3vr.ini's, FallbackOf.)
         {"panelflare", "Lens flares", 0, {0, 1}, 2, true},
         {"panelglare", "Lights' glare", 0, {0, 1}, 2, true},
-        {"panelblur", "Suppression blur", 0, {0, 1}, 2, true},
+        {"panelblur", "Suppression blur", 1, {0, 1}, 2, true},
         {"horizon", "Vehicles: level horizon", 0, {0, 25, 50, 75, 100}, 2},
         {"darkedge", "Vehicles: dark edge", 0, {0, 25, 50, 75, 100}, 2},
     };

@@ -25,6 +25,7 @@
 #include "worldmarks_draw.h"
 #include "radar.h"
 #include "poserec.h"
+#include "overlay.h"
 #include "recoilrun.h"
 #include "skin.h"
 #include "throwwire.h"
@@ -330,6 +331,16 @@ void Answer(SOCKET client) {
             recoilrun::SetServerScale(scale);
         status = ok ? 200 : 400;
         body = ok ? "recoil" : "bad";
+    } else if (std::strncmp(request, "GET /feel/", 10) == 0) {
+        // (bfvr-sync 0.2.43, the host's: how much of the drawn kick moves the shots, how much of the suppression's blur is drawn; told as the recoil is)
+        float aim = -1.0f, blur = -1.0f;
+        const bool ok = std::sscanf(request + 10, "%f/%f", &aim, &blur) == 2 && aim >= 0.0f && aim <= 1.0f && blur >= 0.0f && blur <= 1.0f;
+        if (ok) {
+            recoilrun::SetAimShare(aim);
+            overlay::SetServerBlur(blur);
+        }
+        status = ok ? 200 : 400;
+        body = ok ? "feel" : "bad";
     } else if (std::strncmp(request, "GET /gunmods/", 13) == 0) {
         // The attachments' part in the recoil of the gun in hand (bfvr-sync 0.2.37, #78): its size and its sideways part, on a change.
         float mag = 0.0f, side = 0.0f;

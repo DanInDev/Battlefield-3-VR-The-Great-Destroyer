@@ -215,16 +215,24 @@ int main() {
         // (#167) The game's own recoil and hip spread on VR guns: said by bfvr-sync 0.2.42, off unless set, an older mod's not touched.
         const Sync withFeel = ParseSyncStatus(
             {"OK", "humans=1 bots=30 vr=1 version=0.2.42 directory=off recoil=1.00 bothealth=100 suppression=0.00 gamekick=0.25 spread=1.00"});
-        const auto feelSent = RuleCommands(Rules{}, 100, 1.0, 100, 0.0, 0.25, 1.0);
+        const auto feelSent = RuleCommands(Rules{}, 100, 1.0, 100, 0.2, 0.25, 1.0);
         Rules feelWild;
         feelWild.gameKick = -3, feelWild.spread = 7;
-        const auto feelClamped = RuleCommands(feelWild, 100, 1.0, 100, 0.0, 0.25, 0.5);
+        const auto feelClamped = RuleCommands(feelWild, 100, 1.0, 100, 0.2, 0.25, 0.5);
         Check(withFeel.gameKick == 0.25 && withFeel.spread == 1.0 && withSupp.gameKick < 0 && withSupp.spread < 0 && feelSent.size() == 2 &&
                   feelSent[0] == std::vector<std::string>{"bfvr.sync", "gamekick", "0"} && feelSent[1] == std::vector<std::string>{"bfvr.sync", "spread", "0"} &&
-                  RuleCommands(Rules{}, 100, 1.0, 100, 0.0).empty() && RuleCommands(Rules{}, 100, 1.0, 100, 0.0, 0.0, 0.0).empty() && feelClamped.size() == 2 &&
+                  RuleCommands(Rules{}, 100, 1.0, 100, 0.2).empty() && RuleCommands(Rules{}, 100, 1.0, 100, 0.2, 0.0, 0.0).empty() && feelClamped.size() == 2 &&
                   feelClamped[0][2] == "0" && feelClamped[1][2] == "1" &&
                   RulesLine(-1, 1.0, -1, -1, 0.25, 0.0) == "recoil x1  \xc2\xb7  game's recoil x0.25  \xc2\xb7  spread x0",
               "h10d", "the game's own recoil and hip spread read, sent as 0 unless set, clamped; an older mod's not touched (#167)");
+        // (The owner, 2026-12-27: suppression and recoil each set for the server, what they do and what is seen.)
+        const Sync withShares = ParseSyncStatus({"OK", "humans=1 bots=30 vr=1 version=0.2.43 directory=off recoil=1.00 bothealth=100 suppression=0.20 "
+                                                       "gamekick=0.00 spread=0.00 recoilaim=0.50 suppressblur=0.30"});
+        const auto shares = RuleCommands(Rules{}, 100, 1.0, 100, 0.2, 0.0, 0.0, 0.5, 0.3);
+        Check(withShares.aimShare == 0.5 && withShares.blur == 0.3 && withFeel.aimShare < 0 && withFeel.blur < 0 && shares.size() == 2 &&
+                  shares[0] == std::vector<std::string>{"bfvr.sync", "recoilaim", "1"} && shares[1] == std::vector<std::string>{"bfvr.sync", "suppressblur", "0"} &&
+                  RulesLine(-1, -1, -1, 0.2, -1, -1, 1.0, 0.0) == "suppression x0.2  \xc2\xb7  recoil on shots x1  \xc2\xb7  suppression blur x0",
+              "h10e", "recoil on the shots and the suppression's blur read, sent as set; an older mod's not touched");
         Check(read && sent && line, "h10",
               "health 150 and recoil 0.5 read; 100/1.0 live: both sent, as wanted: none, an older mod: health alone, nothing said: none; 5000%/-2 "
               "clamped to 300%/x1; \"" + RulesLine(150, 0.5) + "\"");

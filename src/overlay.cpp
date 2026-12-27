@@ -31,7 +31,9 @@ namespace {
 // view's own drawn over its own eye only, whatever viewport it comes with (the suppression blur's clear middle came with the window's, which was routed
 // right already; the depth of field by distance had never been seen: with an eye's viewport the left eye would have had the right eye's blurred picture).
 std::atomic<bool> g_dofRoute{true};
-std::atomic<bool> g_suppressionBlur{true};  // [together] suppression_blur (SetSuppressionBlur, #126)
+std::atomic<float> g_blurShare{1.0f};   // how much of the suppression blur is drawn now (SetSuppressionBlur, #126)
+std::atomic<float> g_serverBlur{0.0f};  // the server's share of it (SetServerBlur)
+std::atomic<bool> g_blurOn{true}, g_blurByServer{false};  // the player's switch, and whether the server's share counts
 // "fxcensus 0": no screen effects' census. On: once a second at most, a line when an effect drawn by the first view found no match after the second's
 // picture, when something after it read an eye's picture with an eye's viewport, and what was held (nothing changes by it).
 std::atomic<bool> g_census{true};
@@ -1669,9 +1671,26 @@ void SetFilm(bool on) {
     g_film.store(on, std::memory_order_relaxed);
 }
 
-void SetSuppressionBlur(bool on) {
-    if (g_suppressionBlur.exchange(on) != on)
-        Log("Overlay: the suppression blur %s", on ? "drawn as the game draws it" : "left out ([together] suppression_blur 0, #126)");
+// (Worked out again at either's change: the player's switch is read with weapon.txt, the server's share comes over the bridge at any time.)
+static void BlurShareNow() {
+    const float share = !g_blurOn.load(std::memory_order_relaxed)       ? 0.0f
+                        : g_blurByServer.load(std::memory_order_relaxed) ? g_serverBlur.load(std::memory_order_relaxed)
+                                                                         : 1.0f;
+    if (g_blurShare.exchange(share) != share)
+        Log("Overlay: the suppression blur drawn at %.0f%%", share * 100.0f);
+}
+
+void SetSuppressionBlur(bool on, bool server) {
+    g_blurOn.store(on, std::memory_order_relaxed);
+    g_blurByServer.store(server, std::memory_order_relaxed);
+    BlurShareNow();
+}
+
+void SetServerBlur(float share) {
+    if (!(share >= 0.0f && share <= 1.0f))
+        return;
+    g_serverBlur.store(share, std::memory_order_relaxed);
+    BlurShareNow();
 }
 
 void SetDofRoute(bool on) {
@@ -1807,6 +1826,8 @@ void SetHudSkip(const uint64_t (&bits)[4]) {
         Log("Overlay: HUD draws left out: %s", bits[0] | bits[1] | bits[2] | bits[3] ? "some (hudskip)" : "none");
 }
 
+#include "overlay_partblur.inl"
+
 bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& draw, bool indexed, UINT start,
           INT base) {
     if (t_reissuing)
@@ -1856,13 +1877,28 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const UINT eyeSize = static_cast<UINT>(viewport.Height);
     ID3D11PixelShader* const ps = PixelShader(ctx);
     const uint64_t sum = ps ? shaders::ChecksumOf(ps) : 0;
-    // [together] suppression_blur 0 (#126, the owner: being suppressed "can be really bothersome"): the suppression blur's composite left out of both
-    // eyes (true: taken as drawn, the game's draw not made). Its darkening, if the tone map's, stays.
-    if (sum == eyefx::kClearMiddle && !g_suppressionBlur.load(std::memory_order_relaxed)) {
-        static std::atomic<bool> s_said{false};
-        if (!s_said.exchange(true))
-            Log("Overlay: the suppression blur left out ([together] suppression_blur 0, #126)");
-        return true;
+    // The suppression blur (#126, the owner: being suppressed "can be really bothersome"; its size the server's, 2026-12-27): none of it: left out of both eyes
+    // (true: taken as drawn, the game's draw not made). A part: drawn as ever, then the picture from before laid back over it by the rest. Its darkening,
+    // if the tone map's, stays.
+    static thread_local bool s_partly = false;
+    if (sum == eyefx::kClearMiddle && !s_partly) {
+        const float share = g_blurShare.load(std::memory_order_relaxed);
+        static std::atomic<bool> s_seen{false};
+        if (!s_seen.exchange(true))
+            Log("Overlay: the game draws its suppression blur (the first time; %.0f%% of it wanted)", share * 100.0f);
+        if (share <= 0.0f)
+            return true;
+        if (share < 1.0f && partblur::Keep(ctx)) {
+            s_partly = true;
+            if (!Draw(ctx, count, draw, indexed, start, base))
+                draw();
+            s_partly = false;
+            partblur::LayBack(ctx, 1.0f - share);
+            static std::atomic<bool> s_told{false};
+            if (!s_told.exchange(true))
+                Log("Overlay: the suppression blur drawn in part for the first time (%.0f%% of it)", share * 100.0f);
+            return true;
+        }
     }
     const bool dofRoute = g_dofRoute.load(std::memory_order_relaxed);
     // A view's own depth of field composite (eyefx.h), by what it is: the first view's drawn into the left eye between the pictures, the second view's into

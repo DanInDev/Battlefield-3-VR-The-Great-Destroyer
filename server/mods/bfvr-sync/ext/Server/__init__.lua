@@ -323,17 +323,27 @@ end)
 -- it on"): the host decides; on unless 'bfvr.sync points off'. The client Lua tells its bridge (/hud/points/1 or 0); the VR mod leaves that
 -- part of the game's HUD out of the eyes while it's off.
 local points = true
--- Suppression's effect on a VR player's gun (#126): x0 none (the default since 0.2.42, the owner 2026-12-27), x1 as the game has it. Each VR client scales its own guns' suppression
+-- Suppression's effect on a VR player's gun (#126): x0 none, x1 the most: a degree of scatter fully suppressed, every gun alike
+-- (__shared/gunsway.lua); 0.2 the default since 0.2.43 (the owner, 2026-12-27: "only very minor mechnically"). Each VR client scales its own guns' suppression
 -- modifiers (ext/Client/suppression.lua); bots and plain players keep the game's. What each client wrote, as it told it last.
-local suppression = 0.0
+local suppression = 0.2
 local suppressionReports = {}
+local suppressedTold = {} -- how often the game said each human was suppressed (its own event; for 'bfvr.sync swaytest')
+Events:Subscribe('Player:SuppressedEnemy', function(player, enemy)
+	if enemy ~= nil and enemy.onlineId ~= 0 then
+		suppressedTold[enemy.name] = (suppressedTold[enemy.name] or 0) + 1
+	end
+end)
 -- The game's own recoil and hip spread on a VR player's gun (#167; ext/Client/gunfeel.lua): what is left of each, 0 none, 1 the game's.
 local gunFeel = { kick = 0.0, spread = 0.0 }
+-- (the owner, 2026-12-27: suppression and recoil each set for the server, what it does and what is seen) aim: how much of the kick drawn on a VR player's gun
+-- moves their shots (1: they go where the kicked barrel points; 0: where the hands hold it); blur: how much of the suppression's blur is drawn.
+local feel = { aim = 1.0, blur = 0.0 }
 local gunFeelReports = {}
-local GunSway = require('gunsway') -- (the server's own copy of a VR player's rounds)
+local GunSway = require('__shared/gunsway') -- (the server's own copy of a VR player's rounds)
 NetEvents:Subscribe('bfvr:sync:gunfeelReport', function(player, text)
 	if player ~= nil and type(text) == 'string' then
-		gunFeelReports[player.name] = string.sub(text, 1, 300)
+		gunFeelReports[player.name] = string.sub(text, 1, 700)
 	end
 end)
 NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
@@ -343,7 +353,11 @@ NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
 end)
 Events:Subscribe('Player:Left', function(player)
 	gunFeelReports[player.name] = nil
-	GunSway.last[player.id] = nil
+	for key in pairs(GunSway.last) do
+		if string.find(key, '^' .. player.id .. '%a') then
+			GunSway.last[key] = nil
+		end
+	end
 	suppressionReports[player.name] = nil  -- (only who's here: the review of 579ad73)
 end)
 
@@ -357,6 +371,7 @@ Events:Subscribe('Player:Authenticated', function(player)
 	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
 	NetEvents:SendTo('bfvr:sync:suppression', player, suppression)
 	NetEvents:SendTo('bfvr:sync:gunfeel', player, gunFeel.kick, gunFeel.spread)
+	NetEvents:SendTo('bfvr:sync:feel', player, feel.aim, feel.blur)
 end)
 -- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
 Events:Subscribe('Player:Respawn', function(player)
@@ -365,6 +380,7 @@ Events:Subscribe('Player:Respawn', function(player)
 	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
 	NetEvents:SendTo('bfvr:sync:suppression', player, suppression)
 	NetEvents:SendTo('bfvr:sync:gunfeel', player, gunFeel.kick, gunFeel.spread)
+	NetEvents:SendTo('bfvr:sync:feel', player, feel.aim, feel.blur)
 end)
 
 -- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
@@ -496,7 +512,7 @@ local function isVr(player)
 end
 Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
 	if updatePass == UpdatePass.UpdatePass_PreSim or updatePass == UpdatePass.UpdatePass_PostSim then
-		GunSway.Step(gunFeel.kick, gunFeel.spread, isVr)
+		GunSway.Step(gunFeel.kick, gunFeel.spread, suppression, isVr)
 	end
 end)
 
@@ -1144,7 +1160,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.42' -- in step with mod.json (0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.43' -- in step with mod.json (0.2.43: suppression and recoil each set for the server, what they do and what is seen; 0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1355,7 +1371,12 @@ end
 
 -- (a bench test, #160: where the human's rounds land. 'bfvr.sync shots on' installs nothing until asked; 'shots' reads them, 'shots off' stops keeping
 -- them. Each by the round's own flight and by its hole from the human's soldier: degrees right and up of the vehicle he sits in, or of the world on foot.)
-local shots = { on = false, hooked = false, list = {}, errors = 0, last = '' }
+local shots = { on = false, hooked = false, list = {}, errors = 0, last = '', client = {}, hits = 0, lost = 0 } -- hits: what the human's rounds did to anyone (Soldier:Damage); client: the player's own rounds, as its client flies them
+NetEvents:Subscribe('bfvr:sync:shot', function(player, text)
+	if shots.on and type(text) == 'string' and #shots.client < 40 then
+		table.insert(shots.client, string.sub(text, 1, 60))
+	end
+end)
 local function shotLine(entity, hit, giver)
 	local human = firstHuman()
 	if human == nil or human.soldier == nil or giver == nil or giver.giver == nil or giver.giver.name ~= human.name then
@@ -1374,7 +1395,7 @@ local function shotLine(entity, hit, giver)
 			left = v.x * frame.left.x + v.y * frame.left.y + v.z * frame.left.z
 			up = v.x * frame.up.x + v.y * frame.up.y + v.z * frame.up.z
 		end
-		return string.format('%.1f right %.1f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
+		return string.format('%.2f right %.2f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
 	end
 	local from = human.soldier.worldTransform.trans
 	local hole = Vec3(hit.position.x - from.x, hit.position.y - from.y - 1.2, hit.position.z - from.z)
@@ -1385,6 +1406,12 @@ local function hookShots()
 		return
 	end
 	shots.hooked = true
+	Hooks:Install('Soldier:Damage', 100, function(hook, soldier, info, giverInfo)
+		local human = shots.on and firstHuman() or nil
+		if human ~= nil and giverInfo ~= nil and giverInfo.giver ~= nil and giverInfo.giver.name == human.name and info ~= nil and info.damage > 0 then
+			shots.hits, shots.lost = shots.hits + 1, shots.lost + info.damage
+		end
+	end)
 	Hooks:Install('BulletEntity:Collision', 100, function(hook, entity, hit, giverInfo)
 		if not shots.on then
 			return
@@ -1413,8 +1440,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'status' then
 		-- (the launcher's Host page reads this one line, src/launcher/hosting.h ParseSyncStatus: keep its keys)
 		local humans, bots = headcount()
-		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s recoil=%s bothealth=%d suppression=%.2f gamekick=%.2f spread=%.2f', humans, bots, vrCount(),
-			MOD_VERSION, directory.url ~= nil and 'on' or 'off', recoilText(), botHealth, suppression, gunFeel.kick, gunFeel.spread) }
+		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s recoil=%s bothealth=%d suppression=%.2f gamekick=%.2f spread=%.2f recoilaim=%.2f suppressblur=%.2f', humans, bots, vrCount(),
+			MOD_VERSION, directory.url ~= nil and 'on' or 'off', recoilText(), botHealth, suppression, gunFeel.kick, gunFeel.spread, feel.aim, feel.blur) }
 	elseif what == 'gundata' then
 		-- (research, tools/recoil: bfvr.sync gundata <player>: the gun in that player's hands, its firing and sway data as the game has it loaded, in
 		-- guns.tsv's and stances.tsv's words, '?' for a field not read. For the guns the census of the install's files missed: the expansions' ACW-R and
@@ -1526,7 +1553,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		if args[2] ~= nil then
 			local v = tonumber(args[2])
 			if v == nil or v ~= v or v < 0 or v > 1 then
-				return { 'InvalidArguments', 'bfvr.sync suppression <0..1> (1 as the game has it, 0 none: a VR player\'s gun only)' }
+				return { 'InvalidArguments', 'bfvr.sync suppression <0..1> (1 a degree of scatter fully suppressed, 0 none: a VR player\'s gun only)' }
 			end
 			suppression = v
 			NetEvents:Broadcast('bfvr:sync:suppression', suppression)
@@ -1536,6 +1563,17 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			table.insert(out, name .. ': ' .. text)
 		end
 		return out
+	elseif what == 'recoilaim' or what == 'suppressblur' then
+		-- (the launcher's Host page sets them from [host] recoil_aim and suppression_blur; no number: what they are)
+		if args[2] ~= nil then
+			local v = tonumber(args[2])
+			if v == nil or v ~= v or v < 0 or v > 1 then
+				return { 'InvalidArguments', 'bfvr.sync ' .. what .. ' <0..1>' }
+			end
+			feel[what == 'recoilaim' and 'aim' or 'blur'] = v
+			NetEvents:Broadcast('bfvr:sync:feel', feel.aim, feel.blur)
+		end
+		return { 'OK', string.format('recoilaim x%.2f, suppressblur x%.2f', feel.aim, feel.blur) }
 	elseif what == 'gamekick' or what == 'spread' then
 		-- (#167: the launcher's Host page sets them from [host] game_recoil and spread; no number: what they are, and what each client last wrote)
 		if args[2] ~= nil then
@@ -1919,13 +1957,38 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'shots' then
 		if args[2] == 'on' then
 			hookShots()
-			shots.on, shots.list, shots.errors, shots.last = true, {}, 0, ''
+			shots.on, shots.list, shots.errors, shots.last, shots.client = true, {}, 0, '', {}
+			shots.hits, shots.lost = 0, 0
+			NetEvents:Broadcast('bfvr:sync:shots', true)
 			return { 'OK', 'shots kept from now on' }
 		elseif args[2] == 'off' then
 			shots.on = false
+			NetEvents:Broadcast('bfvr:sync:shots', false)
 			return { 'OK', 'shots not kept' }
 		end
-		return { 'OK', string.format('%d shots kept, %d not read %s| %s', #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')) }
+		return { 'OK', string.format('%d hits for %.0f damage; %d shots kept, %d not read %s| %s', shots.hits, shots.lost, #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')), 'client: ' .. table.concat(shots.client, ' ') }
+	elseif what == 'swaytest' then
+		if args[2] == nil then -- (no words: both sides' live numbers, the clients' as they answered the last ask)
+			NetEvents:Broadcast('bfvr:sync:swayask')
+			local said = {}
+			for name, text in pairs(gunFeelReports) do
+				said[#said + 1] = name .. ' (suppressed ' .. (suppressedTold[name] or 0) .. ' times): ' .. text
+			end
+			return { 'OK', GunSway.Report() .. ' || ' .. table.concat(said, ' | ') }
+		end
+		-- (a bench test: 'bfvr.sync swaytest <degrees|x> <level|x> [server|client]': that much scatter forced on the VR players' guns, or that much suppression (0..1); 'x' as it is; a bare - never leaves the bench's rcon)
+		-- (a third word, server or client: on that side's copy of the rounds alone: whose copy does the harm?)
+		local disp, level, side = tonumber(args[2] or ''), tonumber(args[3] or ''), args[4]
+		GunSway.test.disp, GunSway.test.level = side ~= 'client' and disp or nil, side ~= 'client' and level or nil
+		-- (a fourth, the third 'both': the mark past which the game calls a soldier suppressed, lowered; everyone's on this server till it's set back with x)
+		local mark, marks = tonumber(args[5] or ''), 'no human alive'
+		NetEvents:Broadcast('bfvr:sync:swaytest', side ~= 'server' and disp or nil, side ~= 'server' and level or nil, mark)
+		for _, player in pairs(PlayerManager:GetPlayers()) do
+			if player.onlineId ~= 0 and player.soldier ~= nil then
+				marks = GunSway.Mark(player, mark)
+			end
+		end
+		return { 'OK', marks .. '; ' .. GunSway.Report() }
 	elseif what == 'mirror' then
 		if args[2] == 'probe' then
 			-- (research, the mirror's attachments: what VU shows of a player's fitted unlocks; bfvr.sync mirror probe <player>)
@@ -2026,7 +2089,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|status|recoil|bothealth|suppression|gamekick|spread|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|status|recoil|bothealth|suppression|suppressblur|recoilaim|gamekick|spread|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

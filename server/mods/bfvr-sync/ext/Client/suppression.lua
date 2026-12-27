@@ -3,7 +3,10 @@
 -- client's own guns: each gun's GunSwayData suppressionModifierUnzoomed and suppressionModifierZoomed (a GunSwayStanceZoomModifierData each: its
 -- dispersionMod's min angle, max angle, increase per shot and decrease per second, the recoil's magnitude and angle, the lag's yaw and pitch). Read on
 -- the bench (bfvr.sync gundata, 2026-12-22): the L85A2 1.5/0/0.1/1, recoil 1/1.5, lag 0/0; the M9 0/0/0.1/0, 0/1, 0/0. The zeros a gun suppression
--- leaves alone: each value is what full suppression adds, so x0 is none, x1 as the game has it.
+-- leaves alone: each value is what full suppression adds.
+-- Since 0.2.43 a VR player's guns all scatter alike while suppressed (__shared/gunsway.lua: the server's rule x how suppressed x a degree), so the
+-- game's own part, different on each gun, is taken down to TRACE of itself whatever the rule: not to nothing, or how suppressed couldn't be read
+-- any more (gunsway.lua: the live factor against this data's). The rule 0: nothing of either.
 -- Only on a VR player's client (its bridge answering with a pose lately): spread is worked out by each client for its own shots, so a plain VU
 -- player and every bot (the server's data) keep the game's. The VR player's copy of every gun's data is scaled, the guns of others included: theirs
 -- are worked out on their own clients.
@@ -19,6 +22,7 @@ local S = {
 	written = 0, failed = 0, why = nil,
 }
 
+local TRACE = 0.01 -- what is left of the game's own while the rule isn't 0
 local FIELDS = { 'suppressionModifierUnzoomed', 'suppressionModifierZoomed' }
 
 local function read(data)
@@ -96,9 +100,9 @@ Events:Subscribe('Partition:Loaded', function(partition)
 	end
 end)
 
--- The scale wanted now: the rule on a VR player's client, else the game's (1). Written to every gun when it changes.
+-- The scale wanted now: a trace (none by the rule 0) on a VR player's client, else the game's (1). Written to every gun when it changes.
 function S.Step(isVr)
-	local want = isVr and S.wanted or 1.0
+	local want = isVr and (S.wanted > 0 and TRACE or 0) or 1.0
 	if want == S.applied or LevelData.ending then -- (a level ending: written once the next one is there)
 		return
 	end

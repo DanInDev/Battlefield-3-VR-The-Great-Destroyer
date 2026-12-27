@@ -4,6 +4,8 @@ What the VR hands do with each multiplayer gun today, from the bench runs (`docs
 2026-12-20, each reload by hand on our server with the server's count checked). The owner's headset checks (`docs/HEADSET-CHECKS.md`) are
 still to come for most of them.
 
+- **Where the rounds go:** every primary gun shoots where it points (two hands); each gun's numbers, and which server setting does what, in
+  `docs/research/shot-lines.md` (2026-12-27).
 - **In the hands:** every gun is drawn in the VR hands. "Its own fit" guns have a hand-made row (grip, palms, weight, magazine). "Learned"
   ones have a row the mod made from the game's own draws: held right, with their own weight and magazine, their grip not yet judged in the headset.
 - **Reload:** "by hand" is the real one's actions with the controllers (the old magazine out, a fresh one from the belly pouch, home, the
