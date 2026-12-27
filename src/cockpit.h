@@ -503,6 +503,7 @@ struct WheelConfig {
     float lock = 135.0f * kDeg;      // turned this far, the game's whole steering
     float back = 300.0f * kDeg;      // its way back to straight, a second
     bool measured = false;           // the drawn wheel's own: it stays there, wherever on its rim the hands hold it
+    float rim = 0.0f;                // the drawn rim's radius (0: not measured)
 };
 // The drawn wheels, from both eyes' pictures of each driver's seat (2026-12-26, #162: a ring fitted to the rim, to some 5 pixels of 2900, about a
 // centimetre): the middle from the driver's eye, and the rake. Their rims are 16 to 22 cm out.
@@ -510,13 +511,14 @@ struct WheelPlace {
     const char* part;
     V centre;
     float rake;
+    float rim;
 };
 inline constexpr WheelPlace kWheels[] = {
-    {"growler", {0.08f, -0.47f, -0.29f}, 17.0f * kDeg},
-    {"vdv", {0.01f, -0.32f, -0.28f}, 31.0f * kDeg},
-    {"rhib", {0.00f, -0.60f, -0.20f}, 28.0f * kDeg},
-    {"humvee", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg}, {"hmmwv", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg},
-    {"vodnik", {0.01f, -0.53f, -0.37f}, 49.0f * kDeg},
+    {"growler", {0.08f, -0.47f, -0.29f}, 17.0f * kDeg, 0.165f},
+    {"vdv", {0.01f, -0.32f, -0.28f}, 31.0f * kDeg, 0.176f},
+    {"rhib", {0.00f, -0.60f, -0.20f}, 28.0f * kDeg, 0.185f},
+    {"humvee", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg, 0.173f}, {"hmmwv", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg, 0.173f},
+    {"vodnik", {0.01f, -0.53f, -0.37f}, 49.0f * kDeg, 0.218f},
 };
 // The wheel of the vehicle of this name: which of kWheels, -1 none measured.
 inline int WheelIndex(const char* name) {
@@ -528,7 +530,7 @@ inline int WheelIndex(const char* name) {
 inline WheelConfig WheelOf(int index) {
     WheelConfig c;
     if (index >= 0 && index < static_cast<int>(std::size(kWheels)))
-        c.centre = kWheels[index].centre, c.rake = kWheels[index].rake, c.measured = true;
+        c.centre = kWheels[index].centre, c.rake = kWheels[index].rake, c.rim = kWheels[index].rim, c.measured = true;
     return c;
 }
 struct Wheel {
@@ -543,6 +545,16 @@ struct Wheel {
 inline void OnFace(const WheelConfig& c, V from, float& right, float& up) {
     right = from.x;
     up = from.y * std::cos(c.rake) - from.z * std::sin(c.rake);
+}
+// The place on the drawn rim nearest to a hand's (#163: a hand that holds the wheel is drawn there, however near it closed); p itself where it's not known.
+inline V OnRim(const WheelConfig& c, V p) {
+    float right, up;
+    OnFace(c, p - c.centre, right, up);
+    const float out = std::hypot(right, up);
+    if (!(c.rim > 0.0f) || !(out > 0.01f))
+        return p;
+    right *= c.rim / out, up *= c.rim / out;
+    return {c.centre.x + right, c.centre.y + up * std::cos(c.rake), c.centre.z - up * std::sin(c.rake)};
 }
 // fresh: a grip closed this frame. Returns the steering, right positive.
 inline float StepWheel(Wheel& w, const WheelConfig& c, const Hand (&hands)[2], const Grip (&grips)[2], const bool (&fresh)[2], float dt) {

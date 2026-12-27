@@ -8469,13 +8469,16 @@ void KnifeRightGlove(skin::HandTargets& t) {
     t.rightGlove = skin::kRightOwn;
 }
 
+// How far each hand is onto the control it holds in a cockpit, 0 to 1 (CockpitGloves), eased as it takes it and lets go.
+float g_cockpitOn[2] = {};
+
 // Empty hands (EmptyHandsStep: the knife up, no gun in hand), free hands asleep: the right glove the player's own at the right controller (the free
 // glove's place, g_rightFree), its fingers from the right controller alone, smoothed as FreeHands does them while awake (KnifeRightGlove's free hand).
 void EmptyRightGlove(skin::HandTargets& t) {
     std::memcpy(t.rightGlovePose, g_rightFree, sizeof(t.rightGlovePose));
-    g_indexBy[1] += (TriggerOf(1) - g_indexBy[1]) * 0.35f;
+    g_indexBy[1] += (std::fmax(TriggerOf(1), 0.7f * g_cockpitOn[1]) - g_indexBy[1]) * 0.35f;
     g_gripBy[1] += (SqueezeOf(1) - g_gripBy[1]) * 0.35f;
-    g_thumbBy[1] += ((ThumbOf(1) ? 1.0f : 0.0f) - g_thumbBy[1]) * 0.35f;
+    g_thumbBy[1] += (std::fmax(ThumbOf(1) ? 1.0f : 0.0f, 0.7f * g_cockpitOn[1]) - g_thumbBy[1]) * 0.35f;
     float width = 1.0f, slim = 1.0f;
     freetune::RightWidth(width, slim);
     handpose::PoseRight(RightFreeFingers(slim), width, t.rightFingers);
@@ -9778,13 +9781,29 @@ bool KnifeBridgeOff() {
            (mode == static_cast<int>(knifehand::Mode::kTest) || (mode == static_cast<int>(knifehand::Mode::kOn) && kniferows::HoldReady()));
 }
 
+// The glove (in the room) of a hand that holds the wheel, moved so that its palm lies on the drawn rim (palm: the palm in the glove's own space).
+void OntoRim(const cockpit::Ride& ride, int side, const float* palm, float* glove) {
+    g_cockpitOn[side] += ((input::CockpitHolds(side) ? 1.0f : 0.0f) - g_cockpitOn[side]) * 0.25f;
+    if (mountseat::Cockpit() != cockpit::Kind::kCar || g_cockpitOn[side] < 0.01f)
+        return;
+    float at[3];
+    Transform(glove, palm, at);
+    const cockpit::V seat = cockpit::ToSeat(ride, cockpit::V{at[0], at[1], at[2]});
+    const cockpit::V by = cockpit::Rotate(cockpit::YawTurn(ride.yaw), cockpit::OnRim(cockpit::WheelOf(mountseat::WheelIndex()), seat) - seat);
+    const float d[3] = {by.x, by.y, by.z};
+    for (int i = 0; i < 3; ++i)
+        glove[i * 4 + 3] += d[i] * g_cockpitOn[side];
+}
+
 // In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body where his hands are, whatever they hold, on the vehicle's controls or not:
 // both gloves at their controllers, their fingers by them, the arms solved from them next (PlaceForearms), nothing of a gun's. A hand not seen is left the
 // game's own. False: neither seen, or no such seat, t as it was.
 bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets& out) {
     const cockpit::Ride& ride = mountseat::RideNow();
-    if (!cockpit::ArmsFollow(mountseat::Cockpit()) || !skin::CockpitArmsOn() || !ride.on)
+    if (!cockpit::ArmsFollow(mountseat::Cockpit()) || !skin::CockpitArmsOn() || !ride.on) {
+        g_cockpitOn[0] = g_cockpitOn[1] = 0.0f;
         return false;
+    }
     skin::HandTargets t;
     const auto pose = [](const XrPosef& p, float* out) {
         float m[9];
@@ -9799,11 +9818,13 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
     if (HandPoseOf(0, grip)) {
         pose(grip, controller);
         Compose(controller, g_leftOffset, glove);
+        OntoRim(ride, 0, g_leftAnchor, glove);
         Compose(fromHead, glove, t.leftPose);
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
-        g_index += (TriggerOf(0) - g_index) * 0.35f;
+        // (On a control the whole hand is closed round it, the index and the thumb too.)
+        g_index += (std::fmax(TriggerOf(0), 0.7f * g_cockpitOn[0]) - g_index) * 0.35f;
         g_grip += (SqueezeOf(0) - g_grip) * 0.35f;
-        g_thumb += ((ThumbOf(0) ? 1.0f : 0.0f) - g_thumb) * 0.35f;
+        g_thumb += (std::fmax(ThumbOf(0) ? 1.0f : 0.0f, 0.7f * g_cockpitOn[0]) - g_thumb) * 0.35f;
         handpose::Fingers f;
         f.curl[0] = g_index;
         f.curl[1] = f.curl[2] = f.curl[3] = g_grip;
@@ -9821,6 +9842,8 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
         mirrored[4] = -mirrored[4], mirrored[8] = -mirrored[8];
         pose(grip, controller);
         Compose(controller, mirrored, glove);
+        const float rightAnchor[3] = {-g_leftAnchor[0], g_leftAnchor[1], g_leftAnchor[2]};
+        OntoRim(ride, 1, rightAnchor, glove);
         Compose(fromHead, glove, g_rightFree);
         if (Finite(g_rightFree, 12))
             EmptyRightGlove(t);
