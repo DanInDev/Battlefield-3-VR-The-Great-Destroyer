@@ -5410,7 +5410,10 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
             // Brought far along, the collar draws in to the shoulder's joint: what ties it to the chest, folded between the shoulders, would be a flap trailing across the view from
             // the arm's end (film, 2026-11-04), and the sleeve's end closes.
             // (Not to nothing: a zero matrix has no normals, and the end showed black.)
-            const float keep = std::fmax(1.0f - steer::Smooth((broughtAlong - kCollarDrawsIn) / (kCollarDrawnIn - kCollarDrawsIn)), 0.03f);
+            float keep = std::fmax(1.0f - steer::Smooth((broughtAlong - kCollarDrawsIn) / (kCollarDrawnIn - kCollarDrawsIn)), 0.03f);
+            // (A pilot's flight suit always so: its collar is cut wider, and hung as a flap from the shoulder to the lap with the arm on a far stick: #164.)
+            if (t.cockpit && (mountseat::Cockpit() == cockpit::Kind::kHelicopter || mountseat::Cockpit() == cockpit::Kind::kJet))
+                keep = 0.03f;
             const float sb[3] = {armik::kShoulder[0] * sx, armik::kShoulder[1], armik::kShoulder[2]};
             float* c = forearm[4];
             for (int i = 0; i < 3; ++i) {
