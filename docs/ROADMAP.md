@@ -20,7 +20,7 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | 5 | #126 | Suppression: the look and the gun effect, separately |
 | 6 | #124 | Grenades: take, fist, pin, throw distance |
 | 7 | #111 | Slow turn with gadgets (fixed, try it) |
-| 8 | #129 | Kit sweep out of the way on a class switch |
+| 8 | #129 | No kit sweep any more (off by default, 2026-12-27): headset row 129. Left: every item shown from the first spawn, its draws kept on disk |
 | 9 | #17 | Haptics: hits and rumble |
 | 10 | #132 | Scout look: only live M-COMs |
 | 11 | #133 | Revive marks for medics |

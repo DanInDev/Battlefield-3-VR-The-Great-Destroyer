@@ -1,0 +1,12 @@
+title a spawn with nothing kept presses no weapon key: the primary stays in the hands, no cycling through the kit (kitsweep off by default)
+bench set "kitsweep 0"
+bench set "lyinghost 0"
+bench set "lyinghost 1"
+rcon admin.killPlayer {me}
+wait 8
+bench deploy
+wait 8
+never 1 Kit sweep: key
+never 1 Together draw: .*switched
+rcon bfvr.sync ammo {me}
+answer OK \S+: Weapons/(?!M1911|M9/|M67|Gadgets|XP2_Knife|Knife)\S+ \d+/

@@ -1,6 +1,6 @@
 -- bfvr-sync, client side (docs/VR-TOGETHER.md, docs/VR-SYNC-PLAN.md steps 4-6).
 --   1. This player's VR pose from the VR mod on 127.0.0.1 (GET /pose, one line of numbers), when it answers.
---   2. Sent to the server 30 times a second; the server checks it and hands it to everyone else.
+--   2. Sent to the server 30 times a second (as fast as the server steps, at most 60, with another VR player within 12 m); the server checks it and hands it to everyone else.
 --   3. Every other VR player's latest pose put on their soldier each frame: head turned, arms bent to the hands, the gun in the
 --      right hand. Our own soldier is left alone (we see through its eyes).
 -- Pose line (body frame, relative to the soldier's eye: x left, y up, z forward; metres, radians; angles relative to the aim):
@@ -17,6 +17,7 @@ local EmptySwitch = require('__shared/emptyswitch')
 local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
+local PoseSend = require('__shared/posesend')
 local GunFeel = require('gunfeel')
 require('shotcheck') -- (a bench check)
 local GunSway = require('__shared/gunsway')
@@ -27,9 +28,9 @@ local Launcher = require('launcher') -- (#78: the launcher under the rifle by ha
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
+	rate = 30, closeRate = 60, mags = true, settle = true, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, answeredAt = 0, lastText = '-' }
-local relay = { since = 0, sent = 0, received = 0 }
+local relay = { since = 0, sent = 0, received = 0, rate = 30, rateAt = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
 
@@ -235,6 +236,12 @@ local function fakePose(now)
 		open = { 0, 0, 1, 0, false },     -- the free left hand open
 		trigger = { 0, 0, 1, 1, true },   -- both on the gun, the trigger pulled
 		ready = { 0, 0, 1, 0, true },     -- both on the gun, the finger off the trigger
+		-- (the reload by hand, #21: the magazine in the left hand out ahead, the gun in the right; then out and in neither)
+		mag = { 1, 0, 1, 0, false, 2048 + 8192 },
+		magout = { 0, 0, 1, 0, false, 8192 },
+		-- (the gun on the sling, both hands free: the right a fist, or open)
+		rightfist = { 0, 0, 1, 1, false, 64 },
+		rightopen = { 1, 1, 0, 0, false, 64 },
 		flex = nil,                       -- the free left hand opening and closing, the trigger pulled and let go (2 s)
 	}
 	if config.fake == 'flex' then
@@ -244,8 +251,8 @@ local function fakePose(now)
 	end
 	local fg = fingered[config.fake]
 	if fg ~= nil then
-		local s = fg[5] and still.reach or still.side
-		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = s[4], right = s[5], flags = 8 + 3 + (fg[5] and 16 or 0),
+		local s = (fg[5] or fg[6] ~= nil) and still.reach or still.side
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = s[4], right = s[5], flags = 8 + 3 + (fg[5] and 16 or 0) + (fg[6] or 0),
 			fingers = { fg[1], fg[2], fg[3], fg[4] } }
 	end
 	local s = still[config.fake]
@@ -320,7 +327,25 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 		poll(now)
 	end
 	relay.since = relay.since + deltaTime
-	if not config.send or relay.since < 1 / config.rate then
+	if now >= relay.rateAt then
+		-- (how often, looked at twice a second: faster with another VR player close by, never faster than the server steps)
+		relay.rateAt = now + 500
+		local nearest = nil
+		local me = PlayerManager:GetLocalPlayer()
+		if me ~= nil and me.soldier ~= nil then
+			local at = me.soldier.worldTransform.trans
+			for name, _ in pairs(others) do
+				local other = PlayerManager:GetPlayerByName(name)
+				if other ~= nil and other.id ~= me.id and other.soldier ~= nil then
+					local d = other.soldier.worldTransform.trans:Distance(at)
+					nearest = nearest ~= nil and math.min(nearest, d) or d
+				end
+			end
+		end
+		local ok, tick = pcall(function() return SharedUtils:GetTickrate() end)
+		relay.rate = PoseSend.Rate(config.rate, config.closeRate, nearest, ok and tick or nil, relay.rate > (tonumber(config.rate) or 30))
+	end
+	if not config.send or not PoseSend.Due(relay.since, deltaTime, relay.rate) then
 		return
 	end
 	relay.since = 0
@@ -411,7 +436,7 @@ NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, rol
 	end
 	entry.lastArrival = now
 	table.insert(snaps, { t = t, pose = pose })
-	if #snaps > 12 then
+	if #snaps > 20 then
 		table.remove(snaps, 1)
 	end
 	relay.received = relay.received + 1
@@ -674,6 +699,17 @@ local function probeSummary()
 end
 
 local headOnly = { head = true, lean = false, left = false, right = false }
+-- While the hands wait for the gun to sit still in them (S.mayPose): the head and the lean go on.
+local handsWait = { head = true, lean = true, left = false, right = false, fingers = false }
+-- What another soldier holds, as a word that changes with it; nil when it can't be read.
+local function gunWord(soldier)
+	local ok, word = pcall(function()
+		local c = soldier.weaponsComponent
+		local w = c ~= nil and c.currentWeapon or nil
+		return w ~= nil and (tostring(c.currentWeaponSlot) .. w.name) or nil
+	end)
+	return ok and word or nil
+end
 -- In a seat (issue #24): the head alone, the hands left to the seat's animation (the wheel, the gun), its turn held tighter (a neck in a
 -- seat belt, the shoulders held by the seat): yaw, pitch, roll limits in radians.
 local seated = { head = true, lean = false, left = false, right = false, fingers = false, seat = true }
@@ -853,7 +889,18 @@ local function poseIn(deltaTime, pass)
 						c.roll = math.max(-kSeatRoll, math.min(kSeatRoll, s.roll))
 						what = 'seat:' .. S.apply(soldier, c, seated)
 					else
-						what = S.apply(soldier, s, partsAt(d))
+						local p = partsAt(d)
+						entry.wait = entry.wait or {}
+						local f = s.flags or 0
+						local item = math.floor(f / 256) % 2 == 1 or math.floor(f / 512) % 2 == 1
+						if first then
+							entry.may = S.mayPose(soldier, entry.wait, gunWord(soldier), item, now)
+						end
+						if not entry.may and p ~= headOnly and config.settle ~= false then
+							handsWait.head, handsWait.lean, handsWait.torso, handsWait.calm = config.head, config.lean, config.torso, config.calm
+							p = handsWait
+						end
+						what = (p == handsWait and 'hands wait+' or '') .. S.apply(soldier, s, p)
 						if name == 'VR_Stand' then
 							noteOrder('W')
 						end
@@ -1066,7 +1113,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.43' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.44' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1400,6 +1447,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	table.insert(lines, Glare.Report(true))
 	table.insert(lines, Launcher.Report())
 	if config.bones == true then
+		table.insert(lines, 'bones under the gun: ' .. S.below(S.ids.weapon))
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
 		local st = PlayerManager:GetPlayerByName('VR_Stand')
 		if st ~= nil and st.soldier ~= nil then

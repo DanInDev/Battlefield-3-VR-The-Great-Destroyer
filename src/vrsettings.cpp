@@ -316,7 +316,7 @@ bool GameGetsPress(bool down) {
     return d.take ? false : down;
 }
 
-bool On(const char* key) {
+int Value(const char* key, int fallback) {
     static std::mutex s_lock;
     static std::vector<int> s_values;
     static ULONGLONG s_at = 0;
@@ -325,8 +325,10 @@ bool On(const char* key) {
         s_values = ValuesIn(ReadFile()), s_at = now;
     for (size_t i = 0; i < Rows().size(); ++i)
         if (std::strcmp(Rows()[i].key, key) == 0)
-            return s_values[i] != 0;
-    return true;
+            return s_values[i];
+    return fallback;
 }
+
+bool On(const char* key) { return Value(key, 1) != 0; }
 
 }  // namespace vrsettings
