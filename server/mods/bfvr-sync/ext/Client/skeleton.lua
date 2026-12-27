@@ -36,6 +36,21 @@ local function loadHierarchy()
 	return true
 end
 
+-- The bone of that name, or nil.
+local ids = nil
+function S.idOf(name)
+	if not loadHierarchy() then
+		return nil
+	end
+	if ids == nil then
+		ids = {}
+		for id, n in pairs(names) do
+			ids[n] = id
+		end
+	end
+	return ids[name]
+end
+
 function S.nameOf(bone)
 	return names[bone] or '?'
 end
@@ -764,7 +779,7 @@ local function carryGun(soldier, ragdoll, m, moved, turn, place)
 	end
 	t = place or t
 	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
-	return true
+	return true, { r = r, t = t }
 end
 
 -- "Model space" is the world: the root bone (0, Reference) carries the soldier's world transform, so the chain gives world
@@ -827,6 +842,7 @@ S.fingerAxis = { 0, 0, 1 }
 local kOpenHand = { 5, 5, 5 }
 local kFist = { 80, 95, 65 }
 local kThumbOpen, kThumbClosed = { 5, 5 }, { 35, 50 } -- the thumb's two bending joints (Thumb2, 3: along x, bending about +z as the fingers)
+local kAround, kThumbAround = { 40, 55, 35 }, { 25, 30 } -- round a magazine held in the hand
 local kFingerOff = { 8, 10, 5 }           -- the trigger finger laid straight along the receiver, off the trigger
 local kFingerOn = { 'anim+8', 'anim', 'anim' } -- on it and pressed through: the animation's finger on the trigger, the knuckle 8 more
 
@@ -939,19 +955,83 @@ end
 
 -- The fingers by the pulls { left grip, left trigger, right grip, right trigger }: the right's trigger finger follows its trigger (the
 -- others stay on the pistol grip as animated); the left on the gun stays as animated; a free left hand closes with its grip, its index
--- with its trigger. Returns what was done.
-local function fingers(soldier, ragdoll, pulls, leftOnGun)
-	local f = S.fingers
-	curl(soldier, ragdoll, f.right.index, kFingerOff, kFingerOn, pulls[4])
-	if leftOnGun then
-		return 'trigger'
+-- with its trigger; a free right hand (rightFree: the gun on the sling, or the item in the left) does the same (#9: it stayed curled round a
+-- grip that wasn't there). magLeft, magRight: that hand is round a magazine. Returns what was done.
+local function freeHand(soldier, ragdoll, f, grip, trigger, mag)
+	local closed, thumb = mag and kAround or kFist, mag and kThumbAround or kThumbClosed
+	if mag then
+		grip, trigger = 1, 1
 	end
 	for _, name in ipairs({ 'middle', 'ring', 'pinky' }) do
-		curl(soldier, ragdoll, f.left[name], kOpenHand, kFist, pulls[1])
+		curl(soldier, ragdoll, f[name], kOpenHand, closed, grip)
 	end
-	curl(soldier, ragdoll, f.left.index, kOpenHand, kFist, pulls[2])
-	curl(soldier, ragdoll, f.left.thumb, kThumbOpen, kThumbClosed, pulls[1])
-	return 'trigger+left'
+	curl(soldier, ragdoll, f.index, kOpenHand, closed, trigger)
+	curl(soldier, ragdoll, f.thumb, kThumbOpen, thumb, grip)
+end
+local function fingers(soldier, ragdoll, pulls, leftOnGun, rightFree, magLeft, magRight)
+	local f = S.fingers
+	local done = 'trigger'
+	if rightFree or magRight then
+		freeHand(soldier, ragdoll, f.right, pulls[3], pulls[4], magRight)
+		done = magRight and 'right mag' or 'right'
+	else
+		curl(soldier, ragdoll, f.right.index, kFingerOff, kFingerOn, pulls[4])
+	end
+	if leftOnGun and not magLeft then
+		return done
+	end
+	freeHand(soldier, ragdoll, f.left, pulls[1], pulls[2], magLeft)
+	return done .. (magLeft and '+left mag' or '+left')
+end
+
+-- The gun's own magazine in the VR player's hand (#9; flags 2048 left, 4096 right, 8192 out of the gun). The soldier's skeleton carries the gun's
+-- parts (Wep_Root 155, its Wep_Mag 161, Wep_Mag_Ammo 162; read from the client's VeniceAntSke01, 2026-12-27), so the drawn gun's magazine goes where
+-- that bone goes. In the hand: its top toward the thumb, its front where the fingers point, S.magAt from the palm (its left, up, forward). Out and in
+-- neither hand (dropped, in the pouch): S.magGone under the ground, not shrunk, as a scale of its own would lose the mark (S.tag) that keeps it
+-- through the animation. With another one in the hand while the gun still has its own there is only the one bone: it stays in the gun.
+S.magAt = Q.v(0, 0.05, 0)
+S.magGone = 30
+S.magLast = '-'
+local kMagParts = { 'Wep_Mag', 'Wep_Mag_Ammo' }
+-- hand: { r, t: the wrist as it now is; index, pinky, middle: the knuckles from the wrist } or nil. gun: the drawn gun's { r, t } as it now is.
+local function magazine(soldier, ragdoll, m, gun, hand)
+	local frame, at
+	if hand ~= nil then
+		local up = Q.sub(hand.index, hand.pinky)
+		local ul = Q.length(up)
+		if ul < 1e-4 then
+			return false
+		end
+		up = Q.scale(up, 1 / ul)
+		local ahead = Q.sub(hand.middle, Q.scale(up, Q.dot(hand.middle, up)))
+		local al = Q.length(ahead)
+		if al < 1e-4 then
+			return false
+		end
+		ahead = Q.scale(ahead, 1 / al)
+		frame = Q.fromBasis(Q.cross(up, ahead), up, ahead)
+		at = Q.add(Q.add(hand.t, Q.scale(hand.middle, S.palmK)), Q.rotate(frame, S.magAt))
+	end
+	local mag = S.idOf(kMagParts[1])
+	if mag == nil or m[mag] == nil then
+		return false
+	end
+	local back = Q.conj(gun.r)
+	local moved = false
+	for _, name in ipairs(kMagParts) do
+		local bone = S.idOf(name)
+		if bone ~= nil and m[bone] ~= nil and parents[bone] == S.ids.weapon then
+			local loc = m[bone].loc
+			if hand ~= nil then
+				local apart = Q.sub(loc.t, m[mag].loc.t) -- (the rounds from the magazine, in the gun's frame)
+				write(soldier, ragdoll, bone, Q.mul(back, Q.mul(frame, loc.r)), Q.rotate(back, Q.sub(Q.add(at, Q.rotate(frame, apart)), gun.t)), loc.s)
+			else
+				write(soldier, ragdoll, bone, loc.r, Q.add(loc.t, Q.rotate(back, Q.v(0, -S.magGone, 0))), loc.s)
+			end
+			moved = true
+		end
+	end
+	return moved
 end
 
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
@@ -1145,6 +1225,24 @@ function S.apply(soldier, pose, parts)
 		table.insert(need, ids.weapon) -- (the left wrist's turn goes through the gun's frame: issue #18)
 		table.insert(need, S.fingers.left.middle[1])
 	end
+	local function has(flag)
+		return math.floor((pose.flags or 0) / flag) % 2 == 1
+	end
+	local magOut = parts.mags ~= false and body and has(8192)
+	local magHand = magOut and ((has(2048) and parts.left and 'left') or (has(4096) and parts.right and 'right')) or nil
+	if magOut then
+		for _, name in ipairs(kMagParts) do
+			local bone = S.idOf(name)
+			if bone ~= nil then
+				table.insert(need, bone)
+			end
+		end
+		if magHand ~= nil then
+			local f = S.fingers[magHand]
+			table.insert(need, f.index[1])
+			table.insert(need, f.pinky[1])
+		end
+	end
 	local m = S.model(soldier, ragdoll, need)
 	if m == nil then
 		return 'no pose'
@@ -1223,7 +1321,8 @@ function S.apply(soldier, pose, parts)
 			e.last = v
 		end
 	end
-	local rightAt, rightTurn, gunCarried = nil, nil, false
+	local rightAt, rightTurn, gunCarried, gunNow = nil, nil, false, nil
+	local handNow = {} -- (each hand's wrist where it was put and its turn's change: the magazine's)
 	if parts.right and pose.right ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.right))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[5], pose.turns[6], pose.turns[7], pose.turns[8]) or nil
@@ -1240,6 +1339,7 @@ function S.apply(soldier, pose, parts)
 			-- (where the right hand and the gun went, for the left hand's seat on the gun below; moved is scratch, reused by the next arm)
 			rightAt = Q.add(m[ids.righthand].t, Q.v(moved.x, moved.y, moved.z))
 			rightTurn = turn
+			handNow.right = { t = rightAt, turn = turn }
 		end
 		if ok and inLeft then
 			table.insert(done, 'right')
@@ -1251,7 +1351,7 @@ function S.apply(soldier, pose, parts)
 			S.check.right.target = target
 		elseif ok then
 			local place = held and what ~= 'gun' and fix ~= nil and heldPlace(m, ids.righthand, S.fingers.right.middle[1], rightAt, turn, aimR, what) or nil
-			gunCarried = carryGun(soldier, ragdoll, m, moved, turn, place)
+			gunCarried, gunNow = carryGun(soldier, ragdoll, m, moved, turn, place)
 			table.insert(done, gunCarried and ('right+' .. what .. (fix and (held and '+held' or '+aim') or '') .. (canted and '+cant' or '')) or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
@@ -1281,6 +1381,9 @@ function S.apply(soldier, pose, parts)
 			end
 		end
 		local ok, moved = arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
+		if ok and moved ~= nil and m[ids.lefthand] ~= nil then
+			handNow.left = { t = Q.add(m[ids.lefthand].t, Q.v(moved.x, moved.y, moved.z)), turn = turn }
+		end
 		if ok then
 			local place = nil
 			if leftFix ~= nil and moved ~= nil then
@@ -1294,9 +1397,23 @@ function S.apply(soldier, pose, parts)
 			S.check.left.target = target
 		end
 	end
+	if magOut and gunNow ~= nil then
+		local hand, now = nil, magHand ~= nil and handNow[magHand] or nil
+		if now ~= nil then
+			local bones, wrist = S.fingers[magHand], m[magHand == 'left' and ids.lefthand or ids.righthand]
+			local function from(bone)
+				local rel = Q.sub(m[bone].t, wrist.t)
+				return now.turn ~= nil and Q.rotate(now.turn, rel) or rel
+			end
+			hand = { t = now.t, index = from(bones.index[1]), pinky = from(bones.pinky[1]), middle = from(bones.middle[1]) }
+		end
+		S.magLast = magazine(soldier, ragdoll, m, gunNow, hand) and (hand ~= nil and 'mag ' .. magHand or 'mag gone') or 'no mag bone'
+		table.insert(done, S.magLast)
+	end
 	if parts.fingers ~= false and pose.fingers ~= nil and (parts.right or parts.left) then
 		local leftOnGun = math.floor((pose.flags or 0) / 16) % 2 == 1
-		table.insert(done, 'fingers:' .. fingers(soldier, ragdoll, pose.fingers, leftOnGun))
+		table.insert(done, 'fingers:' .. fingers(soldier, ragdoll, pose.fingers, leftOnGun, away or inLeft, parts.mags ~= false and has(2048),
+			parts.mags ~= false and has(4096)))
 	end
 	if parts.head and pose.yaw ~= nil and ck < 1 and m[ids.head] ~= nil then
 		-- (the head's animated turn steadied as the eye is: the bob and sway calmed, the VR player's own turn put on top as before)

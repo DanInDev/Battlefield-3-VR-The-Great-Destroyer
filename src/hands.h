@@ -71,6 +71,8 @@ void PistolGameReload();
 // trigger mustn't fire (input.cpp). False otherwise (with its rounds by hand the chambered round still fires: PistolDry),
 // and once Update hasn't seen it so with the pistol in hand for 0.2 s. Any thread.
 bool PistolMagazineOut();
+// The same with a round still in the chamber (what the others see, posewire.h magOut).
+bool PistolMagazineAway();
 // The train pistol with its rounds by hand (ammo.h's pistol) and nothing in its chamber: the right trigger fires nothing
 // (input.cpp holds it off, and says so with PistolDryPull once a pull: the next hands' frame sends the slide home off
 // its stop with a fresh magazine in, or does nothing). A state, not a time. Any thread.

@@ -4,7 +4,9 @@
 // alike; tools/relayruletest.cpp checks the Lua's numbers against these.
 //   - Bots get none: fun-bots' bots are players with no connection (onlineId 0, its Utilities:isBot), and with 8-32 of them most of every
 //     pose's sends went nowhere.
-//   - Within kNear every pose (the client sends ~30 a second): hands and a gun up close move at full rate.
+//   - Within kClose every pose: hands and a gun beside you move at full rate. A client with another VR player that close sends as often as the
+//     server steps, at most kCloseRate (ext/Shared/posesend.lua): 30 a second on a 30 Hz server, 60 on a 60 Hz one (vu-server.ps1 -Hz 60).
+//   - Out to kNear at most one every kNearEvery seconds: all of a 30 a second client's.
 //   - Out to kFar at most one every kMidEvery seconds, past it one every kFarEvery: a head and hands 30 m off are a few pixels.
 //   - A receiver with no soldier (dead, spectating, deploying) gets every pose: whatever it's looking at, the camera may be near anyone.
 //   - The stand-in's mirror (a bench check) is sent at full rate whatever the distance.
@@ -13,17 +15,22 @@
 
 namespace relayrules {
 
+inline constexpr float kClose = 12.0f;       // m
 inline constexpr float kNear = 30.0f;        // m
 inline constexpr float kFar = 100.0f;        // m
+inline constexpr float kNearEvery = 0.033f;  // s: 30 a second between kClose and kNear
 inline constexpr float kMidEvery = 0.1f;     // s: 10 a second between kNear and kFar
 inline constexpr float kFarEvery = 0.33f;    // s: 3 a second past kFar
 inline constexpr float kRate = 30.0f;        // poses a second a VR client sends
+inline constexpr float kCloseRate = 60.0f;   // ... at most, with another VR player within kClose, on a server that steps as fast
 inline constexpr float kPoseBytes = 150.0f;  // one 'bfvr:sync:from' with its turns, VU's NetEvent overhead included (an estimate)
 
 // The least seconds between two poses of one sender to one receiver; distance < 0: the receiver has no soldier (every pose).
 inline float Every(float distance) {
-    if (distance < 0.0f || distance <= kNear)
+    if (distance < 0.0f || distance <= kClose)
         return 0.0f;
+    if (distance <= kNear)
+        return kNearEvery;
     return distance <= kFar ? kMidEvery : kFarEvery;
 }
 

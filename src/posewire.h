@@ -65,6 +65,10 @@ struct Wire {
     // as the controller is (skeleton.lua itemFrame), not as the gun's aim or the animation holds it. With the item in the left (flag 128 too),
     // leftTurn is the left controller's aim in the right one's frame instead of the grip's turn from its seat on the gun.
     bool itemKnife = false, itemGrenade = false;
+    // A reload by hand as the others see it (#9): a magazine in the left or the right hand (flags 2048, 4096), and the gun's own out of it (8192).
+    // The others' drawn gun has its magazine on a bone of its own: they carry it in that hand, or hide it while it's out and in neither
+    // (skeleton.lua magazine). Flags only.
+    bool magIn[2] = {false, false}, magOut = false;
 };
 
 // A pull as sent: 0..1, two decimals (a finger can't show finer), NaN as 0.
@@ -187,13 +191,14 @@ constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.
 // the gun's cant, issue #18; bit 3 the fingers follow, after the turns when both: left grip, left trigger, right grip, right trigger, 0..1,
 // issue #21; bit 4 the left hand holds the gun; bit 5 the aim's pitch follows, last, the turns' and fingers' places always written before it
 // (identity and zeros when their bits are clear); bit 6 the gun in neither hand (on the sling); bit 7 the weapon in hand in the left hand;
-// bit 8 the knife, bit 9 the M67 drawn at a VR hand's controller (Wire::itemKnife, itemGrenade).
+// bit 8 the knife, bit 9 the M67 drawn at a VR hand's controller (Wire::itemKnife, itemGrenade); bit 10 the yaw the world's, in a seat;
+// bits 11 and 12 a magazine in the left and the right hand, bit 13 the gun's own magazine out of it (Wire::magIn, magOut).
 // Returns the length written, 0 if it doesn't fit.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
     const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0) |
                       (w.hasAim ? 32 : 0) | (w.gunAway ? 64 : 0) | (w.itemLeft ? 128 : 0) | (w.itemKnife ? 256 : 0) |
-                      (w.itemGrenade ? 512 : 0) | (w.inWorld ? 1024 : 0);
+                      (w.itemGrenade ? 512 : 0) | (w.inWorld ? 1024 : 0) | (w.magIn[0] ? 2048 : 0) | (w.magIn[1] ? 4096 : 0) | (w.magOut ? 8192 : 0);
     int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
                           w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
     if (n > 0 && (w.hasTurns || w.hasAim) && static_cast<size_t>(n) < size) {

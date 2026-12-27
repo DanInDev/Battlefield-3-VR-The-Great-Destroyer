@@ -13870,6 +13870,11 @@ void PistolGameReload() {
     }
 }
 
+bool PistolMagazineAway() {
+    const ULONGLONG at = g_pistolMagOutAt.load(std::memory_order_relaxed);
+    return g_on && at && GetTickCount64() - at < 200;
+}
+
 bool PistolMagazineOut() {
     // (With its rounds by hand the chambered round still fires with the magazine out: PistolDry holds the trigger off.)
     if (g_pistolRoundsOn && ammo::PistolLive())

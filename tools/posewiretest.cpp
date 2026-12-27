@@ -239,6 +239,17 @@ int main() {
     }
 
 
+    // 8b2 the reload by hand (#9): flags only, 2048 and 4096 a magazine in the left and right hand, 8192 the gun's own out of it
+    {
+        posewire::Wire mags{};
+        char text[256];
+        mags.magIn[0] = mags.magOut = true;
+        const int n = posewire::Format(text, sizeof(text), 1, 2, mags);
+        Check("line: the magazine in the left hand, out of the gun: flags 10240", n > 0 && std::strcmp(text + n - 6, " 10240") == 0);
+        mags = {}, mags.magIn[1] = true;
+        const int m = posewire::Format(text, sizeof(text), 1, 2, mags);
+        Check("line: one in the right hand: flags 4096", m > 0 && std::strcmp(text + m - 5, " 4096") == 0);
+    }
     // 8c the aim's pitch (flag 32): after the turns' eight places and the fingers' four (identity and zeros with flags 4 and 8 clear),
     //    so each number keeps its place; clamped to +-90 degrees; 28 numbers, in 256 bytes with everything and the longest seq and time
     posewire::Wire aimOnly = aimed;
