@@ -460,6 +460,7 @@ struct HandTargets {
     float gearPose[12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
+float CockpitHandGap(int side);  // how far the game's own hand on its control is from the player's, as last drawn in a cockpit (m); -1 not known
 bool CockpitArmsOn();  // weapon.txt "cockpitarms 0": a cockpit's arms as the game draws them; on without the line
 
 // weapon.txt "emptyhands 0/1" (emptyhands.h; 1, the default, with no line): the player's own hands with the knife up and no gun in hand, the knife not

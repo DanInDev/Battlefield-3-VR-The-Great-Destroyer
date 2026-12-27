@@ -171,6 +171,19 @@ inline bool GunSwings(Kind k) { return k == Kind::kGunner || k == Kind::kHelmet 
 inline bool OwnHands(Kind k) { return k == Kind::kNone || k == Kind::kPassenger; }
 // ... and where the arms of the driver's own body, as drawn, are led by his hands (#163). Not at a gun's grips: there the game's arms hold what the hand aims.
 inline bool ArmsFollow(Kind k) { return !OwnHands(k) && k != Kind::kGunner && k != Kind::kLauncher; }
+// A pilot's hand that has taken the stick, the collective or the throttle: drawn on the drawn one, as the game's own pilot holds it and moves it (#164), when
+// it closed near it; one that closed far off is drawn where it is (the control works wherever the hand closes). Decided as it takes hold, kept till it lets go.
+constexpr float kNearStick = 0.35f;  // metres from the game's own hand on the control
+struct StickHand {
+    bool held = false, on = false;
+    bool Step(Kind k, bool holds, float gap) {  // gap: from the hand to the game's own, below 0 not known
+        const bool now = holds && (k == Kind::kHelicopter || k == Kind::kJet);
+        if (now && !held)
+            on = gap >= 0.0f && gap < kNearStick;
+        held = now;
+        return on = on && now;
+    }
+};
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.

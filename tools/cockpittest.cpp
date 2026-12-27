@@ -780,8 +780,14 @@ void SightInSeat() {
     }
     const V loose{0.1f, -0.4f, -0.3f};
     Check(rims && Length(OnRim(WheelOf(-1), loose) - loose) < 1e-6f && Length(OnRim(WheelOf(0), WheelOf(0).centre) - WheelOf(0).centre) < 1e-6f,
-          "133 a hand on the wheel is drawn on its rim; one not measured, or a hand at its middle, stays where it is");
-    Check(follow, "132 the arms follow the hands at a vehicle's controls, not at a gun's grips");
+          "162 a hand on the wheel is drawn on its rim; one not measured, or a hand at its middle, stays where it is");
+    cockpit::StickHand hand;
+    const Kind heli = Kind::kHelicopter;
+    const bool stick = !hand.Step(heli, false, 0.1f) && hand.Step(heli, true, 0.2f) && hand.Step(heli, true, 0.9f) && !hand.Step(heli, false, 0.2f) &&  // near: till let go
+                       !hand.Step(heli, true, 0.6f) && !hand.Step(heli, true, 0.1f) && !hand.Step(heli, false, 0.1f) &&  // far: not on it, nor once nearer
+                       !hand.Step(heli, true, -1.0f) && !hand.Step(heli, false, 0.1f) && !hand.Step(Kind::kCar, true, 0.1f);  // not known; a car's wheel
+    Check(stick, "164 a pilot's hand that takes a control near the drawn one is drawn on it till it lets go; one that closes far off never");
+    Check(follow, "163 the arms follow the hands at a vehicle's controls, not at a gun's grips");
     float zero[12] = {};
     zero[3] = v.eye[0][0], zero[7] = v.eye[0][1], zero[11] = v.eye[0][2];
     Check(FaceApart(zero, v, eye) > kFaceAlike, "131 and one of no size");

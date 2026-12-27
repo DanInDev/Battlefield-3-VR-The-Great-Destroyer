@@ -9812,6 +9812,16 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
         for (int i = 0; i < 3; ++i)
             out[i * 4] = m[i * 3], out[i * 4 + 1] = m[i * 3 + 1], out[i * 4 + 2] = m[i * 3 + 2], out[i * 4 + 3] = at[i];
     };
+    // (A pilot's hand on the drawn stick is left the game's own, which holds it and moves with it: #164.)
+    static cockpit::StickHand s_stick[2];
+    bool onStick[2];
+    for (int side = 0; side < 2; ++side) {
+        const bool was = s_stick[side].held;
+        const float gap = skin::CockpitHandGap(side);
+        onStick[side] = s_stick[side].Step(mountseat::Cockpit(), input::CockpitHolds(side), gap);
+        if (s_stick[side].held && !was)
+            Log("Cockpit: the %s hand took its control %.2f m from the drawn one: drawn %s", side ? "right" : "left", gap, onStick[side] ? "on it" : "where it is");
+    }
     MakeLeftOffset();
     XrPosef grip;
     float controller[12], glove[12];
@@ -9832,10 +9842,10 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
         f.spread = g_spread;
         f.slim = g_leftLike ? 1.0f : leftlike::kOldSlim;
         handpose::Pose(f, LeftWidth(), t.leftFingers);
-        t.left = Finite(t.leftPose, 12);
+        t.left = Finite(t.leftPose, 12) && !onStick[0];
     }
     g_rightSeen = HandPoseOf(1, grip);
-    if (g_rightSeen) {  // (the left's line-up mirrored, as Update has it)
+    if (g_rightSeen && !onStick[1]) {  // (the left's line-up mirrored, as Update has it)
         float mirrored[12];
         std::memcpy(mirrored, g_leftOffset, sizeof(mirrored));
         mirrored[1] = -mirrored[1], mirrored[2] = -mirrored[2], mirrored[3] = -mirrored[3];
@@ -9855,7 +9865,7 @@ bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets
             handpose::PoseRight(RightFreeFingers(slim), width, t.rightFingers);
         }
     }
-    if (!t.left && t.rightGlove != skin::kRightOwn)
+    if (!t.left && t.rightGlove != skin::kRightOwn && !onStick[0] && !onStick[1])
         return false;
     t.cockpit = t.emptyHands = true;
     pouch::SeatBody(head, ride.yaw);
