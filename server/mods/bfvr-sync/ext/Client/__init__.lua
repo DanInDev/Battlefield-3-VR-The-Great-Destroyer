@@ -1062,7 +1062,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.39' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.40' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1419,3 +1419,6 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 end)
 
 print('bfvr-sync: client part loaded')
+
+-- (Last of all: every other Level:Destroy handler has let go of its own by then, #139.)
+require('__shared/leveldata').Listen()
