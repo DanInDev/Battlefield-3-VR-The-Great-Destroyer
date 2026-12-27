@@ -235,6 +235,8 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-14 (#66): `twitchcheck.ps1` leaves the last setting in place: a run ending in `apply off` left the next runs measuring an unposed
   stand-in (all zeros). Put `apply on` back. A `modList.ReloadExtensions` killed both soldiers up to a minute after the bench had deployed
   again: wait ~70 s after a reload before deploying. A round's end moved the server to the map list's next level (MP_Subway).
+- 2026-12-27 (#21): a server-made player ignores its `EntryInput` until its soldier gets `SingleStepEntry(player.controlledEntryId)` every tick (docs/TOGETHER.md, "The
+  stand-in's body"). Never give another mod's player an `EntryInput` of ours: after `modList.ReloadExtensions` the server crashed, most likely on the freed object.
 - 2026-12-14 (#95): on the bench the stand-in's right hand counts as the hand's own controller (its tracking flags are its own, never refreshed without
   a session), so with together holsters it "lets go" about a second after every key switch and the gun goes to its place. To hold a gun for longer, run
   `freehands.txt` `test 11` (a test hand that squeezes). The body places sit below the game camera's view on the bench: judge them by the log's

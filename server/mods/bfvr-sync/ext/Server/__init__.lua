@@ -1202,6 +1202,7 @@ end
 local function startCopy(human, how, metres)
 	stand.move, stand.pitch, stand.driveFor = 'still', 0, nil
 	copy.who, copy.how, copy.metres = human.name, how, math.max(1, math.min(100, metres or (how == 'beside' and 2 or 4)))
+	copy.rose, copy.wasY = 0, nil
 	copy.pose, copy.down, copy.again, copy.lives, copy.steps, copy.yawOff, copy.error, copy.wasDead = nil, {}, 0, 0, 0, 0, nil, false
 	if human.soldier == nil or not human.soldier.isAlive then
 		copy.wasDead, copy.body = true, MirrorBody.New(how == 'beside' and 0 or math.pi)
@@ -1245,6 +1246,18 @@ local function aloneHere()
 	end
 	return n <= 1
 end
+
+-- The engine steps no player without a connection: until their soldier is stepped by hand each tick, their EntryInput does nothing at all (no walk, turn, jump
+-- or shot; fun-bots does the same for its bots). Bench, 2026-12-27: 0.00 m without it, 11 m in 3 s with it (docs/TOGETHER.md, "The stand-in's body").
+Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
+	if pass ~= UpdatePass.UpdatePass_PostFrame or stand.input == nil then
+		return
+	end
+	local player = PlayerManager:GetPlayerByName(STAND)
+	if player ~= nil and player.soldier ~= nil then
+		player.soldier:SingleStepEntry(player.controlledEntryId)
+	end
+end)
 
 local function stepCopy(deltaTime)
 	local from, to = PlayerManager:GetPlayerByName(copy.who), PlayerManager:GetPlayerByName(STAND)
@@ -1299,7 +1312,8 @@ local function stepCopy(deltaTime)
 	if not ok then
 		copy.error = 'buttons or pose: ' .. tostring(err)
 	end
-	-- (whether the drawn body really turns with its aim, for 'mirror body': an early note had it not turning)
+	copy.rose, copy.wasY = math.max(copy.rose or 0, b.y - (copy.wasY or b.y)), b.y
+	-- (whether the drawn body really turns with its aim, for 'mirror body')
 	local ahead = to.soldier.worldTransform.forward
 	copy.yawOff = math.deg(MirrorBody.Off(yaw, math.atan(-ahead.x, ahead.z)))
 	copy.steps = copy.steps + 1
@@ -1378,9 +1392,15 @@ local function copyReport()
 	for _, name in ipairs(COPY_BUTTONS) do
 		buttons[#buttons + 1] = string.format('%s %d', string.lower(string.sub(name, 4)), copy.down[name] or 0)
 	end
+	-- (its own gun's rounds: whether it really shoots; its height: whether it really jumps)
+	local to = PlayerManager:GetPlayerByName(STAND)
+	local body = to ~= nil and to.soldier or nil
+	local you = PlayerManager:GetPlayerByName(copy.who)
+	local health = you ~= nil and you.soldier ~= nil and you.soldier.health or 0 -- (it faces you and shoots when you do)
+	local gun = body ~= nil and body.weaponsComponent ~= nil and body.weaponsComponent.currentWeapon or nil
 	return string.format('the copy\'s body: %s, %s; %d steps, %.2f m off your path, %.0f degrees off its aim, path begun again %d times, spawned again %d times; ' ..
-		'steps each button was down: %s; fire %s%s', copy.who, copy.how, copy.steps, copy.body.off, copy.yawOff, copy.body.restarts, copy.lives,
-		table.concat(buttons, ', '), copy.fire and 'copied' or 'held', copy.error and ('; ' .. copy.error) or '')
+		'steps each button was down: %s; its gun has %s rounds, pose %s, highest step up %.2f m; your health %.0f; fire %s%s', copy.who, copy.how, copy.steps, copy.body.off, copy.yawOff, copy.body.restarts, copy.lives,
+		table.concat(buttons, ', '), gun ~= nil and tostring(gun.primaryAmmo) or '?', body ~= nil and tostring(body.pose) or '?', copy.rose or 0, health, copy.fire and 'copied' or 'held', copy.error and ('; ' .. copy.error) or '')
 end
 
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,

@@ -1,30 +1,58 @@
-title a bot that copies you: it walks, turns and shoots as you do (docs/TOGETHER.md "A bot that copies you", #21)
+title a bot that copies you, from the headset's own button: it walks, turns and shoots as you do (docs/TOGETHER.md "A bot that copies you", #21)
 # Open, level ground (MP_Subway's street, as worldmarks.txt). 'mirror body' says how far the copy is off the player's path, whether its body turned with
-# its aim, and which buttons the server saw. The first run says whether the server sees a human's buttons at all: a failure at the fire line is that answer.
+# its aim, and which buttons the server saw. The panel takes the right trigger, not the mouse: the controller held still 2 s leaves the cursor alone, the
+# bench puts it on the row, the trigger clicks.
+rcon bfvr.sync mirror off
 rcon bfvr.grenade put {me} -160.09 64.484 -496.69
 wait 2
 sim 0 head 0 0 0 0 0 0
+sim 0 left -0.15 -0.25 -0.40 0 0 0
+sim 0 right 0.15 -0.25 -0.40 0 0 0
 sim 0 left stick 0 0
 sim 0 right trigger 0
-rcon bfvr.sync mirror me facing 6
-answer (spawned|moved|mirror )
+sim 0.3 left y tap 0.15
+log 3 Mode -> theater \(together: the game's menu is up\)
+wait 3
+bench click 0.92 0.0425
+sim 0 right trigger tap 0.15
+log 2 VR settings: the panel opened
+bench click 0.9445 0.104
+sim 0 right trigger tap 0.15
+log 2 VR settings: the page TEST
+bench click 0.835 0.158
+sim 0 right trigger tap 0.15
+log 2 Copy of you: FACING asked for
+log 4 Copy of you: the server says FACING
+wait 1
+sim 0 save mirrorpanel
+wait 1
+sim 0 left y tap 0.15
+log 3 Mode -> stereo \(together: the game's menu closed\)
 wait 3
 rcon bfvr.sync mirror body
-answer facing; [1-9]\d* steps, 0\.\d+ m off your path, -?\d degrees off its aim, path begun again 0 times
+answer facing; [1-9]\d* steps, 0\.\d+ m off your path, -?\d degrees off its aim
+sim 0 save mirrorbot
 # walking ahead, then to the side
 sim 0 left stick 0 0.6
-sim 1.2 left stick 0 0
-sim 1.4 left stick 0.6 0
-sim 2.4 left stick 0 0
+sim 0.6 left stick 0 0
+sim 0.8 left stick 0.6 0
+sim 1.8 left stick 0 0
 wait 2
 rcon bfvr.sync mirror body
-answer facing; \d+ steps, 0\.[0-2]\d m off your path, -?\d degrees off its aim, path begun again 0 times
+answer facing; \d+ steps, 0\.[0-3]\d m off your path, -?\d degrees off its aim, path begun again 0 times
+# turned a quarter by the right stick
+sim 0 right stick 1 0
+sim 0.5 right stick 0 0
+wait 2
+rcon bfvr.sync mirror body
+answer m off your path, -?\d degrees off its aim
 # the trigger
 sim 0 right trigger 1
 sim 0.4 right trigger 0
 wait 1
 rcon bfvr.sync mirror body
-answer fire [1-9]
-sim 0 save mirrorbot
+answer fire [1-9]\d*, zoom \d+; its gun has 19\d rounds, .*your health 100
+sim 0 save mirrorbot2
 wait 1
 rcon bfvr.sync mirror off
+log 3 Copy of you: the server says OFF

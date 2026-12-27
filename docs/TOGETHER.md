@@ -258,7 +258,16 @@ walk is made on the server from where your soldier went, so its legs follow a mo
 | Weapon in hand and attachments | `mirror kit`, five times a second |
 | Walking, its direction and speed, turning | the copy walks your path (`ext/Server/mirrorbody.lua`, `mirrorbodytest`) |
 | Crouch and prone | the game's own pose (a real crouch of yours shows only as the game's, `docs/research/others-view.md`) |
-| Jump, sprint, fire, aim | your buttons, if the server sees them: `mirror body` counts each. **Not checked in the game yet**. It shoots only while you are the one human on the server |
+| Jump, sprint, fire, aim | your buttons, as the server sees them: `mirror body` counts each. It shoots only while you are the one human on the server |
+
+Bench, 2026-12-27 (sim headset, MP_Subway, `tools/scenarios/mirrorbot.txt`, 11 of 11): it stayed within 0.16 m of the player's path with its legs stepping,
+turned with them, shot (200 to 196 rounds), jumped and crouched. Not tried there: sprinting, aiming through the sight, "WHEN YOU SPAWN", and any of it in a real headset
+(`docs/HEADSET-CHECKS.md`, row 230).
+
+**The stand-in's body.** The engine doesn't step a player without a connection: its `EntryInput` does nothing until the server mod calls
+`soldier:SingleStepEntry(player.controlledEntryId)` every tick (`UpdatePass_PostFrame`), as fun-bots does for its bots. Without it no walk, turn, jump or shot,
+however the player or the soldier is made (some 15 ways tried); `stand move` never moved it before 0.2.45 for that reason. `stand drive` in a vehicle
+hasn't been tried again since.
 
 Behind a wall for a second it gives up and goes on from where it stands. In a vehicle it waits. After your next spawn it stands in front of you
 again. What it can't show: a real internet connection (`together-bench.ps1 delay` holds the bench's own packets back).
@@ -282,7 +291,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set bones on` | the report lists the finger bones under each hand, VR_Stand's finger axes measured and the bends it holds now (#21) |
 | `set aim on` (default) / `off` | the drawn gun turned to point exactly where the VR player's right controller points (the pose line's flag 32), the right hand and a left hand on the gun with it; `off`: the animation's aim, as before 0.2.8. Fakes `point` / `pointdown` hold the gun 30 degrees up / down, `sweep` nods it 20; judge it side on (a gun pointed at the camera foreshortens to a vertical line) |
 | `set calm <0..1>` (default 0.6), `set calm 0` | how much of another soldier's own animation (breathing, idle sway, the walk's bob) reaches the VR pose: the eye the hands are placed from and the head's animated turn follow it through a lag of calm x 0.25 s. On the bench the shake was already ~0.2 mm with the stand-in still or walking, so its effect waits for the headset (row 60) |
-| `rcon bfvr.sync stand move still\|sway\|crouch\|walk [aim degrees]` | the stand-in's own animation made busy: steps left and right every 1.5 s, crouches every 2 s, or both; its game aim's pitch |
+| `rcon bfvr.sync stand move still\|sway\|crouch\|walk [aim degrees]` | (really moves it since 0.2.45) the stand-in's own animation made busy: steps left and right every 1.5 s, crouches every 2 s, or both; its game aim's pitch |
 | `rcon bfvr.sync shots on`, fire, `rcon bfvr.sync shots` | the human's last 12 hits: which way each round flew and where its hole is, in degrees right and up of the vehicle they sit in (of the world on foot). Rounds into the sky leave none, far hits come in late. `shots off` stops it |
 | `rcon bfvr.sync recoil <0..3>`, `rcon bfvr.sync recoilaim <0..1>` | the kick VR players see on their guns (1 the mod's own), and how much of it moves their shots (1, the default: they go where the kicked barrel points; 0: where the hands hold the gun) |
 | `rcon bfvr.sync suppression <0..1>`, `rcon bfvr.sync suppressblur <0..1>` | what being shot at does to a VR player: the scatter on their shots, the same for every gun (1 a degree on top of the gun's own, fully suppressed; 0.2 the default), and how much of the game's blur is drawn (0, the default, none) |
