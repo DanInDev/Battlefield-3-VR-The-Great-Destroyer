@@ -332,9 +332,9 @@ inline void Solve(const float* hand, const float* shoulder, const float* out, co
 }
 
 // Solve for a hand held further off than an arm reaches (a pilot's on the drawn stick, whose own body leans to it: #164). Solve alone brings the shoulder along
-// the whole way: up to 0.31 m, and the arm's open end hung over the lap. Here it comes kLeanMost at most and the two bones lengthen along themselves for the rest, no
-// thicker, up to kLongMost times. share: how much of that is allowed, 0 to 1 (0: Solve, bit for bit; a hand within reach: the same).
-constexpr float kLeanMost = 0.10f, kLongMost = 1.6f;
+// the whole way: up to 0.31 m, and the arm's open end hung over the lap. Here it stays (10 cm of it already showed the sleeve's opening at the armpit) and the two
+// bones lengthen along themselves, no thicker, up to kLongMost times. share: how much of that is allowed, 0 to 1 (0: Solve, bit for bit; a hand within reach: the same).
+constexpr float kLongMost = 1.75f;
 inline void SolveLong(const float* hand, const float* shoulder, const float* out, const float* up, const float* back, bool right, const Params& p, State& state,
                       Result& r, float share) {
     using namespace detail;
@@ -349,11 +349,11 @@ inline void SolveLong(const float* hand, const float* shoulder, const float* out
         Solve(hand, shoulder, out, up, back, right, p, state, r);
         return;
     }
-    const float leaned = d - std::min(kLeanMost * share, d - arm), k = std::clamp(leaned / arm, 1.0f, 1.0f + (kLongMost - 1.0f) * share);
+    const float k = std::min(d / arm, 1.0f + (kLongMost - 1.0f) * share);
     // Solved with everything drawn in to the wrist by k, then the bones lengthened by it: the same angles.
     float nearer[3];
     for (int i = 0; i < 3; ++i)
-        nearer[i] = shoulder[i] - away[i] + away[i] * (leaned / d / k);
+        nearer[i] = shoulder[i] - away[i] + away[i] / k;
     Solve(hand, nearer, out, up, back, right, p, state, r);
     const auto lengthen = [k](float* m, const float* from, const float* to) {  // along the bone from -> to of the bind space; to stays where it is
         float a[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};

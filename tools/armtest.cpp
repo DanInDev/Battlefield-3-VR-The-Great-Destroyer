@@ -1116,7 +1116,7 @@ void WholeBareArm() {
     }
 }
 
-// A pilot's hand on a drawn stick out of an arm's reach (SolveLong, #164): the joints meet, the shoulder comes no further than it leans, no jump at the reach.
+// A pilot's hand on a drawn stick out of an arm's reach (SolveLong, #164): the joints meet, the shoulder stays, no jump at the reach.
 void LongArm(const armik::Params& p) {
     std::mt19937 rng(164);
     std::uniform_real_distribution<float> u(-1.0f, 1.0f);
@@ -1176,8 +1176,8 @@ void LongArm(const armik::Params& p) {
         armik::SolveLong(hand, shoulder, out, up, back, right, loose, f, past, 1.0f);
         step = std::max(step, apart(in.elbow, past.elbow));
     }
-    Report("164", "the long arm on a drawn stick", beyondIt > 1000 && same == 0 && joints < 1e-4f && along <= armik::kLeanMost + 2e-3f && step < 6e-3f,
-           "%d hands out to 0.85 m: every joint within %.3f mm of its neighbour's (<= 0.1), the shoulder brought along %.3f m at most (<= 0.102), the elbow %.1f mm apart just "
+    Report("164", "the long arm on a drawn stick", beyondIt > 1000 && same == 0 && joints < 1e-4f && along <= 2e-3f && step < 6e-3f,
+           "%d hands out to 0.85 m: every joint within %.3f mm of its neighbour's (<= 0.1), the shoulder brought along %.4f m at most (<= 0.002), the elbow %.1f mm apart just "
            "within and past the reach (<= 6); share 0 or a hand in reach is Solve's own, %d differ (0)",
            beyondIt, joints * 1000, along, step * 1000, static_cast<int>(same));
 }

@@ -5168,6 +5168,7 @@ constexpr float kArmYawJump = 30.0f * 3.14159265f / 180.0f, kArmWristJump = 0.3f
 float g_chestBlade = 0.0f;
 constexpr float kChestBladePerMetre = 100.0f * 3.14159265f / 180.0f, kChestBladeMost = 45.0f * 3.14159265f / 180.0f, kChestBladeEase = 0.2f;
 constexpr float kCollarDrawsIn = 0.12f, kCollarDrawnIn = 0.26f;
+constexpr float kPilotCollarBack = 0.25f;  // a pilot's collar bones behind the shoulder (metres)
 
 // The hand the arm is solved from: the glove's palm bone (1) as it's drawn, turned as the glove is
 // times that bone's own turn (its quaternion: the widened palm's is none, the game's grip's rigid),
@@ -5387,7 +5388,7 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
         if (const armik::State& s = g_armState[side];
             !(std::isfinite(s.twist) && std::isfinite(s.azimuth) && std::isfinite(s.pole[0]) && std::isfinite(s.pole[1]) && std::isfinite(s.pole[2])))
             g_armState[side] = armik::State{};
-        // (A pilot's hand on the drawn stick: further off than an arm reaches in most cabins, so the shoulder leans in and the arm lengthens, #164. Else 0: Solve.)
+        // (A pilot's hand on the drawn stick: further off than an arm reaches in most cabins, so the arm lengthens, #164. Else 0: Solve.)
         armik::SolveLong(hand, shoulder, out, up, back, side == 1, g_armParams[side], g_armState[side], r, t.onStick[side]);
         if (side == 0) {
             // The cuff on the forearm as wide as the glove's on the hand: none on the handguard (the game's grip), nor on the game's own hand (the game's
@@ -5417,6 +5418,14 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
             for (int i = 0; i < 3; ++i) {
                 c[i * 4] = chestLeft[i] * keep, c[i * 4 + 1] = up[i] * keep, c[i * 4 + 2] = -chestBack[i] * keep;
                 c[i * 4 + 3] = r.shoulder[i] - (c[i * 4] * sb[0] + c[i * 4 + 1] * sb[1] + c[i * 4 + 2] * sb[2]);
+            }
+            // (A pilot's sleeve ends open at the armpit, nothing of a chest behind it, and its rim hangs half on this bone: drawn back behind the shoulder, away from the
+            // elbow, so that looking down at the stick doesn't look into it: #164.)
+            if (t.cockpit && (mountseat::Cockpit() == cockpit::Kind::kHelicopter || mountseat::Cockpit() == cockpit::Kind::kJet)) {
+                const float away[3] = {r.shoulder[0] - r.elbow[0], r.shoulder[1] - r.elbow[1], r.shoulder[2] - r.elbow[2]};
+                if (const float l = Length(away); l > 1e-3f)
+                    for (int i = 0; i < 3; ++i)
+                        c[i * 4 + 3] += away[i] / l * kPilotCollarBack;
             }
         }
         std::memcpy(fold, r.fold, sizeof(r.fold));
