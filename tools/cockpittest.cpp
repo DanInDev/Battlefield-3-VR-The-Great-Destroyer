@@ -762,6 +762,13 @@ void SightInSeat() {
     Check(FaceApart(other, v, eye) > kFaceAlike, "129 one turned as the head is, but metres off, too");
     mesh(Mul(head, YawTurn(0.01f)), eyes[0], {0, 0, -0.22f}, other);
     Check(FaceApart(other, v, eye) > kFaceAlike, "130 and one half a degree askew (a hand, a gun)");
+    // (#163) The arms drawn go with the hands wherever they work a vehicle; not on foot, a passenger's (his own, as on foot) or at a gun's grips.
+    bool follow = true;
+    for (Kind k : {Kind::kCar, Kind::kBike, Kind::kTracked, Kind::kHelicopter, Kind::kJet, Kind::kHelmet})
+        follow = follow && ArmsFollow(k);
+    for (Kind k : {Kind::kNone, Kind::kPassenger, Kind::kGunner, Kind::kLauncher})
+        follow = follow && !ArmsFollow(k);
+    Check(follow, "132 the arms follow the hands at a vehicle's controls, not at a gun's grips");
     float zero[12] = {};
     zero[3] = v.eye[0][0], zero[7] = v.eye[0][1], zero[11] = v.eye[0][2];
     Check(FaceApart(zero, v, eye) > kFaceAlike, "131 and one of no size");
