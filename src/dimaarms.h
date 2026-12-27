@@ -68,6 +68,7 @@ struct Draw {
     int boneCount;
     const uint8_t* empty;
     int emptyCount;
+    bool keepsBody = false;  // its body's bones (kBody and kPilotBody) stay as the game sends them (the pilot in a seat: the lap and legs are drawn)
 };
 inline constexpr Draw kDraws[] = {
     {6759, 0, "the chest's plastic (one bone, the spine)", kPlasticBones, 1, nullptr, 0},
@@ -90,6 +91,36 @@ constexpr int DrawOf(uint32_t count, uint32_t start, int32_t base) {
             return i;
     return -1;
 }
+
+// ---- The pilots' arms (the first-person body of every helicopter's and jet's pilot in multiplayer, both sides': a flight suit and pale gloves) ----
+// Characters/arms/arms1p_femalepilot/arms1p_femalepilot_mp_mesh is the only such mesh in the game's files (gamesounds --meshes arms1p, 2026-12-27), and an
+// F-16's seat draws its four sections (the draw scan of the same day). It numbers the skeleton as the others do, and in the bind space its hands and arms
+// lie where the Marines' do (each bone's vertices' weighted middle: 9 mm the median, Dima's 8). Its fourth draw (1752 from 0) is the lap and legs alone:
+// the game's own, as it sends it.
+inline constexpr uint8_t kPilotArmsBones[] = {46, 44, 117, 119, 45,  77,  47,  122, 123, 121, 120, 48,  118, 150, 49,  50,  52,  67,
+                                              68, 53, 137, 132, 127, 54,  58,  63,  62,  57,  69,  70,  65,  64,  72,  73,  59,  74,
+                                              60, 55, 140, 125, 141, 126, 131, 136, 130, 135, 142, 143, 138, 145, 146, 147, 133, 128};
+inline constexpr uint8_t kPilotHandsDepthBones[] = {67,  68,  69,  70,  72,  73,  74,  118, 119, 120, 121, 122, 123, 125, 126, 127, 128,
+                                                    130, 131, 132, 133, 135, 136, 137, 138, 140, 141, 142, 143, 145, 146, 147, 150};
+inline constexpr uint8_t kPilotBodyDepthBones[] = {6,  7,  8,  14, 15, 16, 17, 18, 19, 21, 29, 30, 31, 32, 33, 36, 38,  39,  41,  44,  45,  46,  47,  48,  49,  50,  52, 53,
+                                                   54, 55, 57, 58, 59, 60, 62, 63, 64, 65, 67, 68, 69, 72, 73, 77, 117, 118, 119, 120, 121, 122, 123, 127, 132, 137, 150};
+inline constexpr uint8_t kPilotBodyDepthEmpty[] = {8, 16, 17, 18, 51, 52, 53};  // (the entries no vertex of the section uses)
+inline constexpr Draw kPilotDraws[] = {
+    {10902, 1752, "the pilot's arms and gloves", kPilotArmsBones, 54, nullptr, 0, true},
+    {4926, 20382, "the pilot's hands' depth pass", kPilotHandsDepthBones, 33, nullptr, 0, true},
+    {7728, 12654, "the pilot's body's depth pass", kPilotBodyDepthBones, 55, kPilotBodyDepthEmpty, 7, true},
+};
+constexpr int kPilotDrawCount = static_cast<int>(sizeof(kPilotDraws) / sizeof(kPilotDraws[0]));
+constexpr int kPilotGloves = 0;  // the draw with both palms
+constexpr int PilotDrawOf(uint32_t count, uint32_t start, int32_t base) {
+    if (base != 0)
+        return -1;
+    for (int i = 0; i < kPilotDrawCount; ++i)
+        if (kPilotDraws[i].count == count && kPilotDraws[i].start == start)
+            return i;
+    return -1;
+}
+
 constexpr bool Empty(const Draw& d, int entry) {
     for (int i = 0; i < d.emptyCount; ++i)
         if (d.empty[i] == entry)
@@ -132,6 +163,8 @@ constexpr int IndexIn(const uint8_t* list, int count, int bone) {
 // The body's bones (the spine 6, the hips 7, the chest 9, the legs'): folded as the chest is.
 inline constexpr uint8_t kBody[] = {6, 7, 9, 14, 15, 16, 17, 18, 21, 29, 30, 31, 32, 33, 36};
 
+constexpr bool KeptBody(const Draw& d, int bone) { return d.keepsBody && (bone == 8 || IndexIn(kBody, static_cast<int>(sizeof(kBody)), bone) >= 0); }
+
 // The Marines' row and entry a skeleton bone of Dima's is drawn by; {-1, -1} none.
 struct Source {
     int8_t row, entry;
@@ -153,7 +186,7 @@ constexpr Source SourceOf(int bone) {
 constexpr unsigned RowsOf(const Draw& d) {
     unsigned rows = 0;
     for (int k = 0; k < d.boneCount; ++k)
-        if (!Empty(d, k))
+        if (!Empty(d, k) && !KeptBody(d, d.bones[k]))
             if (const Source s = SourceOf(d.bones[k]); s.row >= 0)
                 rows |= 1u << s.row;
     return rows;
@@ -192,7 +225,7 @@ inline bool RowPalette(const Cache& c, int row, const Draw& d, const float* pale
     const Row& r = kMarineRows[row];
     bool now = true;
     for (int k = 0; k < r.count; ++k) {
-        const int bone = r.bones[k];
+        const int bone = d.keepsBody && r.bones[k] == 9 ? 6 : r.bones[k];  // (the pilot's chest has no bone 9: its spine's, never drawn by the arms)
         if (const int own = OwnEntry(d, bone); own >= 0) {
             std::memcpy(out + k * 12, palette + own * 12, 12 * sizeof(float));
         } else if (c.frame[bone]) {
@@ -207,11 +240,11 @@ inline bool RowPalette(const Cache& c, int row, const Draw& d, const float* pale
     return true;
 }
 // Dima's draw's palette from the rows drawn the Marines' way (rowOut[r]: row r's palette as it would have been drawn; null: not drawn): each entry a
-// vertex uses its bone's source's matrix; the others, and any whose row wasn't drawn, as they were. True: every entry a vertex uses was taken.
+// vertex uses its bone's source's matrix; the others (a pilot's body's among them), and any whose row wasn't drawn, as they were. True: every entry a vertex uses was taken.
 inline bool FromRows(const Draw& d, const float* const (&rowOut)[kRowCount], float* palette) {
     bool all = true;
     for (int k = 0; k < d.boneCount && k < kPaletteBones; ++k) {
-        if (Empty(d, k))
+        if (Empty(d, k) || KeptBody(d, d.bones[k]))
             continue;
         const Source s = SourceOf(d.bones[k]);
         if (s.row < 0 || !rowOut[s.row]) {

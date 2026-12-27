@@ -1142,7 +1142,7 @@ void NoteFirstPersonView(const float* m, UINT size, UINT offset) {
             if (g_frameSides.size() >= 2) {
                 const auto [lo, hi] = std::minmax_element(g_frameSides.begin(), g_frameSides.end());
                 const bool leftIsLeft = views::EyeOffset(0) <= views::EyeOffset(1);  // unless swapped
-                if (*hi - *lo > 0.01f)  // two places a few centimetres apart
+                if (*hi - *lo > 0.01f && *hi - *lo < 0.5f)  // two places a few centimetres apart (metres: getting out of a seat, no order to learn)
                     for (float side : g_frameSides)
                         g_eyeOrder.push_back((side < (*lo + *hi) / 2) == leftIsLeft ? 0 : 1);
             }
@@ -17690,7 +17690,7 @@ char FpBatchKind(const DrawKey& key) {
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
             return 'A';
-    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
+    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0 || dimaarms::PilotDrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
         return 'A';  // (Dima's arms: drawn by the Marines' rows, dimaarms.h)
     if (barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) != barestate::kNone)
         return 'B';
@@ -17818,8 +17818,8 @@ bool SeatFoldDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
 // hands, the arms drawn through the mod's grenade throw); each row's palette taken (t_capture), not drawn, and the moved entries put in his draw's own
 // order (dimaarms::FromRows), then his draw drawn so. False: drawn as the game sends it (a row not drawn the mod's way: the hands off, no gun or knife or
 // throw to place them by, another soldier's draw), as on the Marines' levels.
-bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
-    const dimaarms::Draw& draw = dimaarms::kDraws[d];
+// A pilot's draws (dimaarms::kPilotDraws) are drawn so too, in the cockpit with the player's own arms at the controllers, the lap and legs as sent.
+bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const dimaarms::Draw& draw) {
     Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
@@ -17942,6 +17942,9 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         // Dima's arms (dimaarms.h), the player's own palette: his level's (skin::DimaArmsLately); with "dimaarms" on, his gloves' draw is as the Marines'
         // gloves' for empty hands' gate (the arms the mod can draw at the controllers: drawn by their rows, DrawDimaArms).
         const int dimaDraw = dimaarms::DrawOf(count, start, base);
+        const int pilotDraw = dimaDraw >= 0 ? -1 : dimaarms::PilotDrawOf(count, start, base);
+        if (pilotDraw == dimaarms::kPilotGloves && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes))
+            g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
         if (dimaDraw >= 0 && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes)) {
             const uint32_t frame = std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1);
             g_dimaFrame.store(frame, std::memory_order_relaxed);
@@ -18044,11 +18047,17 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 bool moved = false;
                 {
                     NoNearCut nearEye(ctx, uncut);
-                    moved = DrawDimaArms(which, ctx, count, start, base, dimaDraw);
+                    moved = DrawDimaArms(which, ctx, count, start, base, dimaarms::kDraws[dimaDraw]);
                 }
                 if (moved && (dimaDraw == dimaarms::kGloves || dimaDraw == dimaarms::kDrawCount - 1 || dimaDraw == dimaarms::kDrawCount - 2))
                     DrawGrenade(which, ctx);  // (the M67 in the hand, its ring, the copy: after the arms in this pass, grenadedraw.h)
                 if (moved)
+                    return;
+            }
+            // A pilot's arms and gloves (dimaarms::kPilotDraws: every helicopter's and jet's pilot in multiplayer): the same way.
+            if (pilotDraw >= 0) {
+                NoNearCut nearEye(ctx, uncut);
+                if (DrawDimaArms(which, ctx, count, start, base, dimaarms::kPilotDraws[pilotDraw]))
                     return;
             }
             const ArmDraw* arms = FindArmDraw(key);
