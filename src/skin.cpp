@@ -639,6 +639,7 @@ std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the ha
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
 std::atomic<bool> g_gunNearCut{false};  // weapon.txt "gunnearcut 1": what's in the hands cut off 6 cm in front of the eye again, as the game has it
+std::atomic<bool> g_cockpitArms{true};  // weapon.txt "cockpitarms" (CockpitArmsOn)
 std::atomic<int> g_seatFold{0};  // weapon.txt "seatfold 1": the soldier's own body folded onto each eye in a gun's seat (SeatFoldDraw; off without its line)
 std::atomic<float> g_scopePower{3.44f};  // the ACOG: the game's own zoom, FOV 17.2 against the unzoomed 55  // weapon.txt "scopepower 0": the rifle's scope not magnifying, as the game draws it; another number, that power
 // The ACOG's eyepiece in its own model, and its radius (weapon.txt "scopelens x y z r").
@@ -2190,6 +2191,7 @@ void ReadWeaponSelection() {
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
     int seatArms = 1;                       // "seatarms": the gunner's own arms placed for each eye in the Humvee's seat (2: said only), ON unless a line says 0
     bool seatArmsAny = false;               // ... "any" after it: in any seat the player controls, not only one told by its vehicle's measured name
+    int cockpitArms = 1;                    // "cockpitarms 0": a cockpit's arms as the game draws them (#163)
     int seatFold = 0;                       // "seatfold": the soldier's own body folded onto each eye in a gun's seat, off unless a line says otherwise
     bool sawMountTest = false;              // ("mounttest": its line taken away stops the seat's test, or drops one asked, at the next read)
     int scarh = 1;                          // "scarh": the SCAR-H the mod's, on unless a line says otherwise ("scarh 0"; the line taken away, on again)
@@ -2948,6 +2950,11 @@ void ReadWeaponSelection() {
         }
         if (const char* de = weaponwords::WordAt(line, "darkedge")) {
             sscanf_s(de + 8, "%d", &darkEdge);
+            line = next;
+            continue;
+        }
+        if (const char* ca = weaponwords::WordAt(line, "cockpitarms")) {
+            sscanf_s(ca + 11, "%d", &cockpitArms);
             line = next;
             continue;
         }
@@ -4695,6 +4702,7 @@ void ReadWeaponSelection() {
                           : seatFix != 0 ? mountgun::FixSeats::kEvery
                                          : mountgun::FixSeats::kOff);  // (said as it changes)
     mountseat::SetSeatArms(seatArms, seatArmsAny);  // (said as it changes)
+    g_cockpitArms.store(cockpitArms != 0, std::memory_order_relaxed);
     if (g_seatFold.exchange(seatFold ? 1 : 0, std::memory_order_relaxed) != (seatFold ? 1 : 0))
         Log("Seat arms: %s", seatFold ? "the soldier's own body draws in a gun's seat (the chest and sleeves, the body's depth, the legs) with their body's bones "
                                         "folded onto each eye's own place (weapon.txt seatfold 1: a test till its moving-head check passes, "
@@ -10573,7 +10581,7 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
             std::memcpy(fold[1], mid, sizeof(fold[1]));
         // (The knife drawn in the right hand, the left not seen: the game's own left hand of its knife pose is no hand of the player's: folded away too. So
         // with empty hands.)
-        const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;
+        const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || (t.emptyHands && !t.cockpit);
         if (!t.left && leftFolds)
             std::memcpy(fold[0], mid, sizeof(fold[0]));
         for (size_t k = 0; draw.roles[k] && k < kPaletteBones; ++k) {
@@ -10676,7 +10684,8 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                     Collapse(bone, fold[1]);
                 break;
             case 'c':
-                Collapse(bone, mid);
+                if (!t.cockpit)
+                    Collapse(bone, mid);
                 break;
             }
         }
@@ -20482,6 +20491,8 @@ void M320CaseOnRound(float* out) {
         std::memcpy(inverse, kM320RoundToCase, sizeof(inverse));
     std::memcpy(out, inverse, sizeof(inverse));
 }
+
+bool CockpitArmsOn() { return g_cockpitArms.load(std::memory_order_relaxed); }
 
 void SetHands(const HandTargets* targets) {
     std::lock_guard lock(g_handsMutex);

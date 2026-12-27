@@ -9778,6 +9778,67 @@ bool KnifeBridgeOff() {
            (mode == static_cast<int>(knifehand::Mode::kTest) || (mode == static_cast<int>(knifehand::Mode::kOn) && kniferows::HoldReady()));
 }
 
+// In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body where his hands are, whatever they hold, on the vehicle's controls or not:
+// both gloves at their controllers, their fingers by them, each arm solved up to its shoulder. A hand not seen is left the game's own. False: neither seen.
+bool CockpitArms(const XrPosef& head, skin::HandTargets& t) {
+    const cockpit::Ride& ride = mountseat::RideNow();
+    if (!cockpit::ArmsFollow(mountseat::Cockpit()) || !skin::CockpitArmsOn() || !ride.on)
+        return false;
+    pouch::SeatBody(head, ride.yaw);
+    float headTurn[9], toView[9], headPose[12], fromHead[12];
+    const auto pose = [](const XrPosef& p, float* out) {
+        float m[9];
+        QuatToMatrix(p.orientation, m);
+        const float at[3] = {p.position.x, p.position.y, p.position.z};
+        for (int i = 0; i < 3; ++i)
+            out[i * 4] = m[i * 3], out[i * 4 + 1] = m[i * 3 + 1], out[i * 4 + 2] = m[i * 3 + 2], out[i * 4 + 3] = at[i];
+    };
+    QuatToMatrix(head.orientation, headTurn);
+    Transpose3(headTurn, toView);
+    pose(head, headPose);
+    InvertRigid(headPose, fromHead);
+    MakeLeftOffset();
+    XrPosef grip;
+    float controller[12], glove[12];
+    if (HandPoseOf(0, grip)) {
+        pose(grip, controller);
+        Compose(controller, g_leftOffset, glove);
+        Compose(fromHead, glove, t.leftPose);
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        g_index += (TriggerOf(0) - g_index) * 0.35f;
+        g_grip += (SqueezeOf(0) - g_grip) * 0.35f;
+        g_thumb += ((ThumbOf(0) ? 1.0f : 0.0f) - g_thumb) * 0.35f;
+        handpose::Fingers f;
+        f.curl[0] = g_index;
+        f.curl[1] = f.curl[2] = f.curl[3] = g_grip;
+        f.thumb = g_thumb * (0.6f + 0.4f * g_grip);
+        f.spread = g_spread;
+        f.slim = g_leftLike ? 1.0f : leftlike::kOldSlim;
+        handpose::Pose(f, LeftWidth(), t.leftFingers);
+        t.left = Finite(t.leftPose, 12);
+    }
+    g_rightSeen = HandPoseOf(1, grip);
+    if (g_rightSeen) {  // (the left's line-up mirrored, as Update has it)
+        float mirrored[12];
+        std::memcpy(mirrored, g_leftOffset, sizeof(mirrored));
+        mirrored[1] = -mirrored[1], mirrored[2] = -mirrored[2], mirrored[3] = -mirrored[3];
+        mirrored[4] = -mirrored[4], mirrored[8] = -mirrored[8];
+        pose(grip, controller);
+        Compose(controller, mirrored, glove);
+        Compose(fromHead, glove, g_rightFree);
+        if (Finite(g_rightFree, 12))
+            EmptyRightGlove(t);
+    }
+    if (!t.left && t.rightGlove != skin::kRightOwn)
+        return false;
+    t.cockpit = t.emptyHands = true;
+    PlaceForearms(t, fromHead, toView, false);
+    for (int side = 0; side < 2; ++side)
+        if (t.arm[side] && !(Finite(&t.forearm[side][0][0], 60) && Finite(t.fold[side], 3)))
+            t.arm[side] = false;
+    return true;
+}
+
 void Update(const XrPosef& head) {
     togetherdraw::Update(head);  // ([together] holsters, #57: first, so a squeeze at a place on the body is the draw's before the hands' paths see it)
     GrenadeStep(head);           // (#54: a grenade by hand: before the hands' paths read the grips, so a grip the grenade holds is never the gun's)
@@ -9830,7 +9891,13 @@ void Update(const XrPosef& head) {
     // no held gun, no holster (holster.h's frame isn't run: no draw, no put-away, no keys 1, 2 or 4), no grenade at the chest, no magazine or pouch. What
     // the hands had waits as it was, as with free hands off, and goes on after the seat as after a cutscene.
     if (mountseat::Quiet(mountgun::kFreeHands)) {
-        skin::SetHands(nullptr);
+        skin::HandTargets seated;
+        const bool arms = CockpitArms(head, seated);
+        if (static bool s_was = false; arms != s_was) {
+            s_was = arms;
+            Log(arms ? "Cockpit: your own arms at the controllers, the body in the seat as the game has it" : "Cockpit: the arms as the game draws them");
+        }
+        skin::SetHands(arms ? &seated : nullptr);
         g_knifeInHand = -1;
         EmptyHandsOff("in a gun's seat (the game's gunner arms)");
         g_launcherEmptyNow = false;

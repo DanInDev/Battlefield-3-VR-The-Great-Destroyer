@@ -447,6 +447,9 @@ struct HandTargets {
     // free hands drawn on a gun drawn in the last 30 frames while the knife is already the game's weapon (not through the bridge after: the game's arms).
     bool emptyHands = false;
     bool hideKnife = false;
+    // In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body at the controllers, his chest and legs in the seat as the game has
+    // them, and a hand not seen the game's own, on the wheel.
+    bool cockpit = false;
     // Carried gear the hands don't know up with empty hands on (emptyhands::kGear: the M224 mortar at Guillotine's start): its own first-person draws not
     // drawn as the game draws them (the player's own palette, the first-person stencil), never the game's carry at the view without the hands on it.
     bool hideGear = false;
@@ -457,6 +460,7 @@ struct HandTargets {
     float gearPose[12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
+bool CockpitArmsOn();  // weapon.txt "cockpitarms 0": a cockpit's arms as the game draws them; on without the line
 
 // weapon.txt "emptyhands 0/1" (emptyhands.h; 1, the default, with no line): the player's own hands with the knife up and no gun in hand, the knife not
 // drawn; 0 the game's own arm and knife as before.

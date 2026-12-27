@@ -169,6 +169,8 @@ inline bool SightOnGun(Kind k) { return Rides(k) && (!KeepsToHull(k) || k == Kin
 inline bool GunSwings(Kind k) { return k == Kind::kGunner || k == Kind::kHelmet || k == Kind::kPassenger; }
 // ... and where the hands are his own: his gun, his places on the body, his grenades, as on foot.
 inline bool OwnHands(Kind k) { return k == Kind::kNone || k == Kind::kPassenger; }
+// ... and where the arms of the driver's own body, as drawn, are led by his hands (#163). Not at a gun's grips: there the game's arms hold what the hand aims.
+inline bool ArmsFollow(Kind k) { return !OwnHands(k) && k != Kind::kGunner && k != Kind::kLauncher; }
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.
