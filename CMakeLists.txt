@@ -99,6 +99,8 @@ add_library(bf3vr SHARED
     src/gunlearn.cpp
     src/loose.cpp
     src/gunhost.cpp
+    src/itemcache.cpp
+    src/shadercode.cpp
     src/ground.cpp
     src/pickups.cpp
     src/pickparts.cpp
@@ -279,7 +281,9 @@ target_compile_definitions(loosetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # the body (#61: hostrules::BodyRoom, BodyInDraw, from bodyzones' places) in both eyes where the test's own vectors put it.
 # The primary on the sling (#55): SlingHang (BF4-VR's hang: the palm at the place, the barrel 75 degrees down, a turn never a mirror) and FollowYaw
 # (the body's lazy yaw, across the wrap).
-add_executable(hosttest tools/hosttest.cpp src/gunhost.cpp src/loose.cpp)
+# w29-w35: a kind written to a file and made again from it on another device (as a later run's): the same pixels, at another picture size too; a damaged or
+# cut file refused; the game's own draw takes its place.
+add_executable(hosttest tools/hosttest.cpp src/gunhost.cpp src/shadercode.cpp src/loose.cpp)
 target_compile_definitions(hosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hosttest PRIVATE d3d11 d3dcompiler)
 

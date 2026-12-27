@@ -309,6 +309,11 @@ inline bool SamePass(const Pass& a, const Pass& b) {
             return false;
     return true;
 }
+// The same but for the picture's size (a draw kept on disk in a run with another one).
+inline bool SamePassKind(Pass a, const Pass& b) {
+    a.width = b.width, a.height = b.height;
+    return SamePass(a, b);
+}
 inline uint32_t PassHash(const Pass& p) {
     uint32_t h = 2166136261u;
     auto mix = [&h](uint32_t v) {

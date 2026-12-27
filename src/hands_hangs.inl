@@ -18,6 +18,8 @@ struct SlingState {
     ULONGLONG flightAt = 0;  // a let-go's flight there began (0: none under way)
     float flightFrom[12] = {};
     ULONGLONG saidAt = 0;  // the once-a-second line
+    ULONGLONG hungSince = 0;  // on the body itself since then, and its save asked for, once a hang (itemcache.h)
+    bool saveAsked = false;
     uint32_t candidate = 0;  // the kind in the hands now, and since when (taken after kHangSettleMs)
     ULONGLONG candidateSince = 0;
 };
@@ -37,7 +39,9 @@ HangKnown g_hangKnown[skin::kHangs];
 kitsweep::Sweep g_kitSweep;
 bool g_sweeping = false;
 bool KitSweeping() { return g_sweeping; }
-constexpr ULONGLONG kSweepSettleMs = 300;  // an item's kind is its row's (never a lagging hand's): kept once its slot has been current this long
+// An item's kind is its row's (never a lagging hand's): kept once its slot has been current this long. In play as in the sweep (2026-12-27): the M67 no
+// hand holds is put back after 0.6 s and the ammo box thrown after 0.8 s, so at a gun's second neither was ever kept.
+constexpr ULONGLONG kItemSettleMs = 300;
 
 // The primary at the right hand while the sweep has another weapon out: the gun along the controller's aim ray (its barrel, the gun's z, ahead: the aim's
 // -z; its top, y, up the aim's y), its right palm (palmOnGun, on its frame) at the drawn glove's palm, as the knife in hand is placed (KnifeInHand); with
@@ -113,6 +117,18 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     if (kind && std::strcmp(st.name, slots.name[slot]) != 0)
         HangForget(i, "another weapon in its slot of the kit");
     // A new life (or a kit back) with what this place carried before: hung at once from its kept draws, never waiting for a draw in the hands.
+    // Nothing of it this run: from its save (itemcache.h), taken as if it had hung here before.
+    if (!kind && slots.name[slot][0] && (!g_hangKnown[i].kind || std::strcmp(g_hangKnown[i].st.name, slots.name[slot]) != 0 || !gunhost::Ready(g_hangKnown[i].kind, GetTickCount64()))) {
+        itemcache::Item saved;
+        if (itemcache::Take(slots.name[slot], saved) && saved.place == i && (!item || saved.kind == item->count)) {
+            HangKnown back;
+            back.kind = saved.kind;
+            strcpy_s(back.st.name, slots.name[slot]);
+            std::memcpy(back.st.palm, saved.palm, sizeof(back.st.palm));
+            g_hangKnown[i] = back;
+            g_hangKnownKind[i] = back.kind;
+        }
+    }
     const HangKnown& known = g_hangKnown[i];
     bool knownFree = true;  // (never a kind another place has: one gun can't hang at two)
     for (int other = 0; other < skin::kHangs; ++other)
@@ -139,7 +155,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         st.candidateSince = nowSettle;
     }
     constexpr ULONGLONG kHangSettleMs = 1000;
-    inHand = inHand && nowSettle - st.candidateSince >= (g_sweeping && i != skin::kHangSling ? kSweepSettleMs : kHangSettleMs);
+    inHand = inHand && nowSettle - st.candidateSince >= (item || (g_sweeping && i != skin::kHangSling) ? kItemSettleMs : kHangSettleMs);
     if (inHand && handKind != kind) {
         kind = handKind;
         g_hangKnown[i] = HangKnown{};  // (one kind per place kept at most: the one in use now; gunhost keeps kMostKinds, one per place)
@@ -328,6 +344,17 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     }
     if (!hang && st.hung)
         Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
+    // Put away for a second, its draws as they stay there: saved for the next run's first spawn (itemcache.h).
+    if (!hang || drawAtHand || sweepHeld)
+        st.hungSince = 0;
+    else if (!st.hungSince)
+        st.hungSince = GetTickCount64();
+    if (!hang)
+        st.saveAsked = false;
+    if (st.hungSince && !st.saveAsked && GetTickCount64() - st.hungSince >= 1000) {
+        st.saveAsked = true;
+        itemcache::PutAway(kind, slots.name[slot], i, st.palm);
+    }
     st.hung = hang;
     skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand,
                   atHand ? partBone : -1, atHand && partBone >= 0 ? part : nullptr);
@@ -441,7 +468,8 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     slots.current = underbarrel::HeldSlot(slots);  // (the launcher under the rifle selected: the rifle is in the hands, not on the sling too, #78)
     for (int i = 0; i < skin::kHangs; ++i)
         HangStep(i, head, fromHead, held, slots);
-    KitSweepStep(&slots, held);
+    if (g_sweeping || !itemcache::Reading())  // (its saves read first, itemcache.h)
+        KitSweepStep(&slots, held);
     // The item in a hand this frame (the knife's place first, then the M67's and the gadgets': the game has one weapon out): its hand for the gloves, its kind left out of
     // the game's draws.
     int hand = -1, what = 0;

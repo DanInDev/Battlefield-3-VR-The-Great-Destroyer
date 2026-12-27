@@ -6,6 +6,8 @@
 // in both. Drawn again here: what the draw was drawn with, kept while the game drew it lying, bound again in a pass of the same kind, with the pass's
 // own view constants and the mod's bones; then everything as it was.
 #include "gunhost.h"
+#include "gunhostdisk.h"
+#include "shadercode.h"
 
 #include <windows.h>
 
@@ -16,6 +18,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -149,6 +152,7 @@ struct Draw {
     std::vector<Sub> sub;            // the mod's draws of it as last noted (1 to kMostSubs)
     unsigned long long notedAt = 0;  // its last note (hostrules::NotedLately: hosted, and kept on, only while noted with its kind's others)
     bool asDrawn = false;            // kept as the game drew it (KeepAsDrawn: the grenade's), its one sub the game's own draw: hosted by HostBones
+    bool restored = false;           // made from a file (gunhost_disk.inl), till the game draws it: its pass of another size taken (hostrules::SamePassKind)
     bool made = false;               // ... a state the mod made (Adopt), till the game's own is kept; its pass taken at its first host
     void Release() {
         state.Release();
@@ -207,6 +211,15 @@ int UnpinnedKinds() {
     for (const auto& k : g_kinds)
         n += !g_pins.Has(k->kind);
     return n;
+}
+
+// A draw made from a file of a run with another picture size: this pass, the same but for its size, is its own from now on. Under g_mutex.
+void TakePassSize(Kind& k, const hostrules::Pass& pass, uint32_t hash) {
+    for (auto& d : k.draws)
+        if (d->restored && d->state.passHash != hash && hostrules::SamePassKind(d->state.pass, pass)) {
+            d->state.pass = pass;
+            d->state.passHash = hash;
+        }
 }
 
 // ms from then to now, 0 for a then after now (one thread's GetTickCount64 read just before another's tick was kept: never a wrap to an age of years).
@@ -864,6 +877,7 @@ void End(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT count, UI
         if (!why) {
             d->state.Release();
             d->state = fresh;
+            d->restored = false;
             d->haveState = true;
             ++g_stats.keptStates;
             if (!fresh.pass.colour && fresh.depthDesc.enable && fresh.depthDesc.writes)
@@ -966,6 +980,7 @@ HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const floa
         out.why = "nothing kept of it";
         return out;
     }
+    TakePassSize(*k, pass, hash);
     // Its draws of this pass, noted with the kind's newest (hostrules::NotedLately: never a part the game had stopped drawing before it went).
     Draw* todo[kMostDraws];
     int count = 0;
@@ -1173,6 +1188,7 @@ void KeepAsDrawn(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT c
     if (!why) {
         d->state.Release();
         d->state = fresh;
+        d->restored = false;
         d->haveState = true;
         ++g_stats.keptStates;
         if (!fresh.pass.colour && fresh.depthDesc.enable && fresh.depthDesc.writes)
@@ -1222,6 +1238,7 @@ HostOut HostBones(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const
         out.why = "nothing kept of it";
         return out;
     }
+    TakePassSize(*k, pass, hash);
     Draw* todo[kMostDraws];
     int count = 0;
     for (auto& d : k->draws) {
@@ -1506,3 +1523,5 @@ Stats TakeStats() {
 }
 
 }  // namespace gunhost
+
+#include "gunhost_disk.inl"
