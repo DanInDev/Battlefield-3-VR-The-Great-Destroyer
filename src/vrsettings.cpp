@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "config.h"
+#include "hudparts.h"
 #include "log.h"
 #include "textpic.h"
 #include "togetherpolicy.h"
@@ -19,6 +20,7 @@ namespace {
 std::mutex g_lock;
 HWND g_window = nullptr;
 bool g_open = false;
+int g_page = 0;
 Press g_press;
 std::vector<int> g_values;      // the rows' values as weapon.txt last had them
 ULONGLONG g_valuesAt = 0;
@@ -62,13 +64,32 @@ bool WriteFile(const std::string& text) {
 
 // With no line, the mod's own value: the turn speed is bf3vr.ini's turn_speed, not the header's 15.
 int FallbackOf(const Row& r) {
-    return std::string(r.key) == "turnspeed" ? static_cast<int>(config::Get().turnSpeed + 0.5f) : r.fallback;
+    const std::string key = r.key;
+    const config::Settings& s = config::Get();
+    return key == "turnspeed"      ? static_cast<int>(s.turnSpeed + 0.5f)
+           : key == "panelgesture" ? s.togetherWristPanels
+           : key == "panelflare"   ? s.togetherLensFlare
+           : key == "panelglare"   ? s.togetherLightGlare
+           : key == "panelblur"    ? s.togetherSuppressionBlur
+           : key == "horizon"      ? s.vehicleLevelHorizon
+           : key == "darkedge"     ? s.vehicleDarkEdge
+                                   : r.fallback;
+}
+
+// The rows' own fallbacks, but a part the gesture HUD takes away reads off with it (hudparts.h).
+int ValueOf(const std::string& text, const Row& r) {
+    int none = FallbackOf(r);
+    if (hudparts::GoneByGesture(r.key))
+        for (const Row& g : Rows())
+            if (std::string(g.key) == "panelgesture" && ValueIn(text, g, weaponwords::kTextMost, FallbackOf(g)))
+                none = 0;
+    return ValueIn(text, r, weaponwords::kTextMost, none);
 }
 
 std::vector<int> ValuesIn(const std::string& text) {
     std::vector<int> values;
     for (const Row& r : Rows())
-        values.push_back(ValueIn(text, r, weaponwords::kTextMost, FallbackOf(r)));
+        values.push_back(ValueOf(text, r));
     return values;
 }
 
@@ -165,10 +186,11 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
     unsigned change = 0;
     std::vector<int> values;
     int hover = kNothing;
-    const Layout l = LayoutFor(Rows().size());
+    int page = 0;
     {
         std::lock_guard<std::mutex> hold(g_lock);
         g_window = window;
+        page = g_page;
         if (!back || !device || !Shown())
             return;
         refresh = !g_valuesAt || GetTickCount64() - g_valuesAt >= 500;
@@ -183,6 +205,8 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
             Log("VR settings: the flat screen's picture (format %d, %u samples) takes no panel", static_cast<int>(desc.Format), desc.SampleDesc.Count);
         return;
     }
+    const std::vector<int> shown = RowsOn(page);
+    const Layout l = LayoutFor(shown.size());
     const std::vector<int> read = refresh ? ValuesIn(ReadFile()) : std::vector<int>();  // (twice a second, outside the lock)
     float u = -1, v = -1;
     {
@@ -224,14 +248,23 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
             std::vector<unsigned char>& rgba = pic.rgba;
             Fill(rgba, w, 0, 0, w, h, kEdge);
             Fill(rgba, w, 2, 2, w - 2, h - 2, kCard);
-            for (size_t i = 0; i <= Rows().size(); ++i) {
-                const Box& b = i < Rows().size() ? l.rows[i] : l.close;
+            for (int i = 0; i < kPageCount; ++i) {
+                const Box& b = l.pages[static_cast<size_t>(i)];
                 const int bx = px(b.u0, W) - x, by = px(b.v0, H) - y, bw = px(b.u1, W) - x - bx, bh = px(b.v1, H) - y - by;
-                const bool over = i < Rows().size() ? hover == static_cast<int>(i) : hover == kClose;
+                Fill(rgba, w, bx, by, bx + bw, by + bh, hover == kPage0 + i ? kRowHover : i == page ? kRowBack : kCard);
+                if (i == page)
+                    Fill(rgba, w, bx, by + bh - std::max(2, bh / 14), bx + bw, by + bh, kOn);
+                Words(rgba, w, h, kPages[i], bx, bx + bw, by + bh / 4, bh / 2, textpic::Align::kMiddle, kWhite);
+            }
+            for (size_t i = 0; i <= shown.size(); ++i) {
+                const Box& b = i < shown.size() ? l.rows[i] : l.close;
+                const int bx = px(b.u0, W) - x, by = px(b.v0, H) - y, bw = px(b.u1, W) - x - bx, bh = px(b.v1, H) - y - by;
+                const bool over = i < shown.size() ? hover == static_cast<int>(i) : hover == kClose;
                 Fill(rgba, w, bx, by, bx + bw, by + bh, over ? kRowHover : kRowBack);
-                if (i < Rows().size()) {
-                    const Row& r = Rows()[i];
-                    const int value = i < values.size() ? values[i] : FallbackOf(r);
+                if (i < shown.size()) {
+                    const size_t at = static_cast<size_t>(shown[i]);
+                    const Row& r = Rows()[at];
+                    const int value = at < values.size() ? values[at] : FallbackOf(r);
                     Words(rgba, w, h, r.label, bx + bw / 30, bx + bw * 2 / 3, by + bh / 6, bh * 2 / 3, textpic::Align::kLeft, kWhite);
                     Words(rgba, w, h, Says(r, value), bx + bw * 2 / 3, bx + bw - bw / 30, by + bh / 6, bh * 2 / 3, textpic::Align::kRight,
                           !IsSwitch(r) ? kWhite : value ? kOn : kOff);
@@ -249,7 +282,8 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
 bool GameGetsPress(bool down) {
     std::lock_guard<std::mutex> hold(g_lock);
     const bool shown = Shown();
-    const Layout l = LayoutFor(Rows().size());
+    const std::vector<int> onPage = RowsOn(g_page);
+    const Layout l = LayoutFor(onPage.size());
     float u = -1, v = -1;
     const bool at = shown && CursorAt(u, v);
     const ULONGLONG now = GetTickCount64();
@@ -264,10 +298,15 @@ bool GameGetsPress(bool down) {
             Took(ValuesIn(ReadFile()));
         Log("VR settings: the panel %s", g_open ? "opened" : "closed");
     }
-    if (d.row >= 0 && d.row < static_cast<int>(Rows().size())) {
-        const Row& r = Rows()[static_cast<size_t>(d.row)];
+    if (d.page >= 0 && d.page != g_page) {
+        g_page = d.page;
+        ++g_change;
+        Log("VR settings: the page %s", kPages[g_page]);
+    }
+    if (d.row >= 0 && d.row < static_cast<int>(onPage.size())) {
+        const Row& r = Rows()[static_cast<size_t>(onPage[static_cast<size_t>(d.row)])];
         const std::string text = ReadFile();
-        const int was = ValueIn(text, r, weaponwords::kTextMost, FallbackOf(r)), next = Next(r, was);
+        const int was = ValueOf(text, r), next = Next(r, was);
         const std::string edited = Set(text, r, next);
         const bool wrote = WriteFile(edited);
         Took(ValuesIn(wrote ? edited : text));
@@ -275,6 +314,19 @@ bool GameGetsPress(bool down) {
             wrote ? "" : ": NOT WRITTEN, the file couldn't be opened");
     }
     return d.take ? false : down;
+}
+
+bool On(const char* key) {
+    static std::mutex s_lock;
+    static std::vector<int> s_values;
+    static ULONGLONG s_at = 0;
+    std::lock_guard<std::mutex> hold(s_lock);
+    if (const ULONGLONG now = GetTickCount64(); s_values.empty() || now - s_at >= 500)
+        s_values = ValuesIn(ReadFile()), s_at = now;
+    for (size_t i = 0; i < Rows().size(); ++i)
+        if (std::strcmp(Rows()[i].key, key) == 0)
+            return s_values[i] != 0;
+    return true;
 }
 
 }  // namespace vrsettings

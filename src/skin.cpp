@@ -213,6 +213,7 @@
 #include "views.h"
 #include "wristdraw.h"
 #include "viewturn.h"
+#include "vrsettings_draw.h"
 #include "weaponwords.h"
 #include "window.h"
 
@@ -4496,7 +4497,7 @@ void ReadWeaponSelection() {
 
     input::SetZoomHold(zoomHold != 0);
     overlay::SetDofRoute(dofRoute != 0);
-    overlay::SetSuppressionBlur(!togetherMode || config::Get().togetherSuppressionBlur);
+    overlay::SetSuppressionBlur(!togetherMode || vrsettings::On("panelblur"));
     overlay::SetCensus(fxCensus != 0);
     overlay::SetReaders(fxReaders != 0);
     overlay::SetHold(fxHold != 0);

@@ -6398,6 +6398,7 @@ bool g_throwLeft = true;  // (the button this throw holds down: the fire's; C4's
 ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
 unsigned g_throwSeq = 0;
 constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
+constexpr ULONGLONG kThrowComingMs = 700;  // (the M67 asked for by its own key as it was taken: this long for it to come out before G is tried)
 
 bool M67InHands() {
     gunslots::Slots slots;
@@ -6444,6 +6445,8 @@ void ThrowStep() {
             to(GrenadeThrow::kIdle);
             break;
         }
+        if (now - g_throwAt < kThrowComingMs)
+            break;
         {
             const Sender s(g_throwWho);
             SendKey(kScanG, true);
@@ -6505,6 +6508,7 @@ bool ThrowGrenade(const float velocity[3], const float offset[3], const char* wh
         g_throwVelocity[i] = velocity[i], g_throwOffset[i] = offset[i];
     g_throwWho = who;
     g_throwKind = 0;
+    g_throwAt = GetTickCount64();
     g_throwState.store(static_cast<int>(GrenadeThrow::kAsked));
     return true;
 }

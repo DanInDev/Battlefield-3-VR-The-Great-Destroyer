@@ -137,6 +137,43 @@ void TakeAndThrow() {
           "underarm: thrown at the hand's %.2f m/s (%.2f)", Length(under), Length(r.velocity));
 }
 
+// 9: a throw's motion with the pin in (the owner's match of 2026-12-27).
+void QuickThrow() {
+    printf("9  a throw with the pin still in\n");
+    const auto go = [](bool on, V3 to, float seconds, float hold) {
+        Rig g;
+        g.frame.quickThrow = on;
+        g.frame.offHand = g.frame.grenade;
+        g.Step();
+        g.frame.offGrip = true;
+        g.Step();
+        for (int i = 0; i < static_cast<int>(hold * 90.0f); ++i)
+            g.Step();
+        g.Move(to, seconds);
+        g.frame.offGrip = false;
+        return g.Step();
+    };
+    const V3 ahead{-0.1f, -0.4f, -0.6f};  // 0.59 m from the chest
+    grenadehands::Result r = go(true, ahead, 0.15f, 0.0f);
+    Check(r.event == Event::Thrown && r.quick && r.velocity.z < -2.0f && r.held > 0.1f && r.held < 0.2f, "flung straight from the chest, let go %.2f s after: thrown (%.1f m/s)",
+          r.held, Length(r.velocity));
+    r = go(false, ahead, 0.15f, 0.0f);
+    Check(r.event == Event::PutBack && !r.quick, "  the setting off: back to the chest");
+    r = go(true, ahead, 0.6f, 0.3f);
+    Check(r.event == Event::PutBack && !r.quick, "let go moving at 1 m/s: back to the chest");
+    Rig b;
+    b.frame.quickThrow = true;
+    b.frame.offHand = b.frame.grenade;
+    b.Step();
+    b.frame.offGrip = true;
+    b.Step();
+    b.Move(ahead, 0.6f);
+    b.Move({0.0f, -0.65f, -0.15f}, 0.12f);
+    b.frame.offGrip = false;
+    r = b.Step();
+    Check(r.event == Event::PutBack && !r.quick, "brought back to the chest fast (%.1f m/s): never thrown", Length(r.velocity));
+}
+
 void LetGo() {
     printf("2  let-go\n");
     Rig g;
@@ -479,6 +516,7 @@ void Feel() {
 
 int main() {
     TakeAndThrow();
+    QuickThrow();
     LetGo();
     Pin();
     Teeth();

@@ -109,6 +109,7 @@
 #include "togetherpolicy.h"
 #include "triggerfinger.h"
 #include "vanknockrun.h"
+#include "vrsettings_draw.h"
 #include "views.h"
 #include "workhand.h"
 #include "worldmarks_draw.h"

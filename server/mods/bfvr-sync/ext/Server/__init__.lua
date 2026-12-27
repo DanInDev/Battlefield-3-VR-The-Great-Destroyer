@@ -330,6 +330,7 @@ local suppressionReports = {}
 -- The game's own recoil and hip spread on a VR player's gun (#167; ext/Client/gunfeel.lua): what is left of each, 0 none, 1 the game's.
 local gunFeel = { kick = 0.0, spread = 0.0 }
 local gunFeelReports = {}
+local GunSway = require('gunsway') -- (the server's own copy of a VR player's rounds)
 NetEvents:Subscribe('bfvr:sync:gunfeelReport', function(player, text)
 	if player ~= nil and type(text) == 'string' then
 		gunFeelReports[player.name] = string.sub(text, 1, 300)
@@ -342,6 +343,7 @@ NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
 end)
 Events:Subscribe('Player:Left', function(player)
 	gunFeelReports[player.name] = nil
+	GunSway.last[player.id] = nil
 	suppressionReports[player.name] = nil  -- (only who's here: the review of 579ad73)
 end)
 
@@ -492,6 +494,11 @@ local function isVr(player)
 	local at = ammo.vrAt[player.id]
 	return at ~= nil and SharedUtils:GetTimeMS() - at < 5000
 end
+Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
+	if updatePass == UpdatePass.UpdatePass_PreSim or updatePass == UpdatePass.UpdatePass_PostSim then
+		GunSway.Step(gunFeel.kick, gunFeel.spread, isVr)
+	end
+end)
 
 -- A VR player's own hits, kills and points, told to them alone (issue #100: their mod draws the hit on the enemy and the points beside the gun; the
 -- client Lua's worldmarks.lua). The server's own word: where the bullet struck, who died, what it scored.
@@ -1539,7 +1546,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			gunFeel[what == 'spread' and 'spread' or 'kick'] = v
 			NetEvents:Broadcast('bfvr:sync:gunfeel', gunFeel.kick, gunFeel.spread)
 		end
-		local out = { 'OK', string.format('gamekick x%.2f, spread x%.2f', gunFeel.kick, gunFeel.spread) }
+		local out = { 'OK', string.format('gamekick x%.2f, spread x%.2f; %s', gunFeel.kick, gunFeel.spread, GunSway.Report()) }
 		for name, text in pairs(gunFeelReports) do
 			table.insert(out, name .. ': ' .. text)
 		end

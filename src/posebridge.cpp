@@ -19,6 +19,8 @@
 
 #include "input.h"
 #include "log.h"
+#include "hudparts.h"
+#include "vrsettings_draw.h"
 #include "objmarks.h"
 #include "worldmarks_draw.h"
 #include "radar.h"
@@ -340,13 +342,13 @@ void Answer(SOCKET client) {
         // The HUD's own parts this player has by a gesture instead (objmarks.h kWithout): the client Lua takes them off the game's screens as they
         // come up (hudelements.lua).
         status = 200;
-        body = objmarks::Without(config::Get().togetherWristPanels, config::Get().togetherScoutLook);
-        static std::atomic<bool> s_said{false};
-        if (!s_said.exchange(true))
+        body = hudparts::Without(objmarks::Without(vrsettings::On("panelgesture"), config::Get().togetherScoutLook), vrsettings::On);
+        static std::string s_said;  // (this server's one thread)
+        if (std::exchange(s_said, body) != body)
             Log("Pose bridge: the client Lua asked which parts of the game's HUD to leave out: %s", body.c_str());
     } else if (std::strncmp(request, "GET /look/flares", 16) == 0) {
         // Whether this player wants the game's lens flares and its lights' glare drawn (#166): the client Lua takes them out of the game's data (glare.lua).
-        const bool flare = config::Get().togetherLensFlare, glare = config::Get().togetherLightGlare;
+        const bool flare = vrsettings::On("panelflare"), glare = vrsettings::On("panelglare");
         status = 200;
         body = std::string("flares ") + (flare ? "1 " : "0 ") + (glare ? "1" : "0");
         static std::atomic<bool> s_said{false};
@@ -569,7 +571,7 @@ bool RoundOver() { return g_roundOver.load(); }
 bool MenuOpen() { return g_menuOpen.load(); }
 bool ScreensTold() { return g_screensTold.load(); }
 
-bool PointsShown() { return g_pointsShown.load(); }
+bool PointsShown() { return g_pointsShown.load() && vrsettings::On("panelpoints"); }
 
 bool Objectives(objmarks::Round& out, unsigned maxAgeMs) {
     std::lock_guard<std::mutex> hold(g_objLock);

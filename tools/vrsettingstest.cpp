@@ -8,12 +8,17 @@
 //   5  the layout: the tab at the top right, rows under it inside the panel, inside the picture; where a click lands
 //   6  the trigger: a press on the tab opens it and the game gets neither its press nor its release; one on the game's picture is the game's to its
 //      release even if it ends on the panel; a press on the open panel off a row is the panel's (nothing done)
+//   7  the panel's own words clash with none the mod looks for in a line
+//   8  the pages: every row on one, the longest inside the picture, a click on a name
+//   9  the HUD's parts (hudparts.h): what the client Lua is told to leave out
 // Usage: vrsettingstest [path to src\skin.cpp]
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
 
+#include "../src/hudparts.h"
 #include "../src/vrsettings.h"
 
 namespace {
@@ -41,11 +46,12 @@ int main(int argc, char** argv) {
         const std::string skin = ss.str();
         std::string missing;
         for (const Row& r : Rows())
-            if (skin.find(std::string("std::strstr(line, \"") + r.key + "\")") == std::string::npos)
+            if (!r.own && skin.find(std::string("std::strstr(line, \"") + r.key + "\")") == std::string::npos &&
+                skin.find(std::string("WordAt(line, \"") + r.key + "\")") == std::string::npos)
                 missing += std::string(" ") + r.key;
         const bool fallbacks = RowOf("hitpulse").fallback == 1 && RowOf("gamerumble").fallback == 1 && RowOf("menuwide").fallback == 1 &&
                                RowOf("steadyhands").fallback == 1 && RowOf("turnspeed").fallback == 15;
-        Check(!skin.empty() && missing.empty() && fallbacks && Rows().size() == 5, "1",
+        Check(!skin.empty() && missing.empty() && fallbacks && RowsOn(0).size() == 6, "1",
               "skin.cpp read " + std::to_string(skin.size()) + " bytes; rows its reader doesn't know:" + (missing.empty() ? " none" : missing) +
                   "; fallbacks the mod's (switches on, turn speed bf3vr.ini's 15) " + std::to_string(fallbacks));
     }
@@ -57,7 +63,8 @@ int main(int argc, char** argv) {
                   mw = ValueIn("menuwide 0\nmenuwide\n", RowOf("menuwide")), late = ValueIn(longText, RowOf("hitpulse"));
         const int iniNone = ValueIn("standin 1\n", RowOf("turnspeed"), weaponwords::kTextMost, 30), iniZero = ValueIn("turnspeed 0\n", RowOf("turnspeed"), weaponwords::kTextMost, 30),
                   own = ValueIn("turnspeed 45\n", RowOf("turnspeed"), weaponwords::kTextMost, 30);
-        Check(hp == 0 && ts == 30 && gr == 1 && mw == 1 && late == 1 && iniNone == 30 && iniZero == 30 && own == 45, "2",
+        const int zero = ValueIn("horizon 0\n", RowOf("horizon"), weaponwords::kTextMost, 50);  // (0 over bf3vr.ini's 50)
+        Check(hp == 0 && ts == 30 && gr == 1 && mw == 1 && late == 1 && iniNone == 30 && iniZero == 30 && own == 45 && zero == 0, "2",
               "hitpulse with a later comment 0 (the mod's) " + std::to_string(hp) + ", turnspeed " + std::to_string(ts) + ", gamerumble (no line) " +
                   std::to_string(gr) + ", a bare menuwide last " + std::to_string(mw) + ", a line past the bytes read read " + std::to_string(late) +
                   "; the turn speed with bf3vr.ini at 30: no line " + std::to_string(iniNone) + ", turnspeed 0 " + std::to_string(iniZero) +
@@ -86,7 +93,7 @@ int main(int argc, char** argv) {
               "a switch flips " + std::to_string(flips) + "; the turn speed 15 -> 20, 60 -> 5, 17 -> 20 " + std::to_string(steps));
     }
     {
-        const Layout l = LayoutFor(Rows().size());
+        const Layout l = LayoutFor(RowsOn(1).size());
         bool inside = l.panel.u0 > 0.5f && l.panel.u1 <= 1.0f && l.panel.v1 < 1.0f && l.tab.u1 <= 1.0f && l.tab.v0 >= 0.0f && l.panel.v0 > l.tab.v1;
         for (const Box& b : l.rows)
             inside = inside && b.u0 >= l.panel.u0 && b.u1 <= l.panel.u1 && b.v0 >= l.panel.v0 && b.v1 <= l.panel.v1;
@@ -101,7 +108,7 @@ int main(int argc, char** argv) {
                   std::to_string(closedRow) + ", close " + std::to_string(onClose) + ", the game's picture " + std::to_string(game));
     }
     {
-        const Layout l = LayoutFor(Rows().size());
+        const Layout l = LayoutFor(RowsOn(1).size());
         const float tu = (l.tab.u0 + l.tab.u1) / 2, tv = (l.tab.v0 + l.tab.v1) / 2;
         const Box& r0 = l.rows[0];
         Press p;
@@ -125,6 +132,58 @@ int main(int argc, char** argv) {
         Check(tab && game && row, "6",
               "the tab's press and release the panel's " + std::to_string(tab) + "; a press on the game's picture the game's to its release " +
                   std::to_string(game) + "; a row's click once, the panel's edge the panel's, nothing while the flat screen's not up " + std::to_string(row));
+    }
+    {
+        // The panel's own words: none of the words the mod reads in a weapon.txt line (its strstr finds them anywhere on it) is in one, nor one in another.
+        std::ifstream f(argc > 1 ? argv[1] : "src/skin.cpp", std::ios::binary);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        const std::string skin = ss.str(), call = "std::strstr(line, \"";
+        std::string clash;
+        int words = 0;
+        for (size_t at = skin.find(call); at != std::string::npos; at = skin.find(call, at + 1)) {
+            const size_t from = at + call.size();
+            const std::string word = skin.substr(from, skin.find('"', from) - from);
+            ++words;
+            for (const Row& r : Rows())
+                if (r.own && std::string(r.key).find(word) != std::string::npos)
+                    clash += " " + word + " in " + r.key;
+        }
+        for (const Row& a : Rows())
+            for (const Row& b : Rows())
+                if (&a != &b && std::string(a.key).find(b.key) != std::string::npos)
+                    clash += std::string(" ") + b.key + " in " + a.key;
+        Check(words > 100 && clash.empty(), "7", std::to_string(words) + " words of the mod's; clashes:" + (clash.empty() ? " none" : clash));
+    }
+    {
+        size_t most = 0, all = 0;
+        for (int p = 0; p < kPageCount; ++p)
+            most = std::max(most, RowsOn(p).size()), all += RowsOn(p).size();
+        const Layout l = LayoutFor(most);
+        bool pages = l.pages.size() == static_cast<size_t>(kPageCount) && l.panel.v1 < 1.0f && all == Rows().size();
+        for (int p = 0; p < kPageCount; ++p) {
+            const Box& b = l.pages[static_cast<size_t>(p)];
+            Press press;
+            const Did d = Step(press, true, l, true, true, (b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2);
+            pages = pages && d.take && d.page == p && d.row < 0 && b.u0 >= l.panel.u0 && b.u1 <= l.panel.u1;
+        }
+        Check(pages, "8", "each row on a page, the longest (" + std::to_string(most) + " rows) inside the picture, a page's name clicked opens it");
+    }
+    {
+        const std::string gone = "SquadList LogMessage ChatLog TextField Crosshair Hitindicator ScoreAggregator InteractionManager CapturepointManager Nametags";
+        const auto all = [](const char*) { return true; };
+        const auto none = [](const char*) { return false; };
+        const auto gesture = [](const char* k) { return !hudparts::GoneByGesture(k); };
+        const auto chat = [](const char* k) { return !hudparts::GoneByGesture(k) || std::string(k) == "panelchat"; };
+        const auto noMap = [](const char* k) { return std::string(k) != "panelmap"; };
+        bool rows = true;
+        for (const hudparts::Part& p : hudparts::kParts)
+            rows = rows && RowOf(p.key).page == 1 && RowOf(p.key).fallback == 1;
+        const bool same = hudparts::Without("-", all) == "-" && hudparts::Without(gone, gesture) == gone;
+        const bool back = hudparts::Without(gone, chat) == "SquadList LogMessage Crosshair Hitindicator ScoreAggregator InteractionManager CapturepointManager Nametags";
+        const bool off = hudparts::Without("-", noMap) == "Minimap Compass" && hudparts::Without(gone, none).find("Minimap Compass Ammo Health") != std::string::npos;
+        Check(rows && same && back && off, "9", "nothing changed: as the gestures leave it " + std::to_string(same) + "; the chat put back by its own line " +
+                                                     std::to_string(back) + "; a part off is left out, none twice " + std::to_string(off));
     }
     return g_failed;
 }

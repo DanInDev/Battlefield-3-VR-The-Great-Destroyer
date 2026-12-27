@@ -74,6 +74,7 @@ void GrenadeStep(const XrPosef& head) {
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead, turning and tipping with the head)
     f.mouth = grenadehands::MouthPoint({head.position.x, head.position.y, head.position.z}, q);
     f.reachScale = size.scale;
+    f.quickThrow = vrsettings::On("panelflingnade");  // (the VR settings panel's "Throw with the pin in")
     // (A death, a respawn or the last grenade gone ends a hold: never a frozen grip waiting on a let-go that would throw nothing, #54's review.)
     gunslots::Slots before;
     const bool soldier = posebridge::GunSlots(before);
@@ -118,6 +119,10 @@ void GrenadeStep(const XrPosef& head) {
     case grenadehands::Event::Dropped: {
         g_grenadeReleaseUntil = now + 1500;
         g_grenadeBackAt = now + 1200;
+        if (r.quick) {
+            sounds::Play("pin_m67");
+            Log("Grenade: let go in a throw with the pin still in, %.2f s after it was taken: the pin out on the way", r.held);
+        }
         posewire::Pose h, a;
         h.q = {head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
         h.p = {head.position.x, head.position.y, head.position.z};
@@ -143,7 +148,10 @@ void GrenadeStep(const XrPosef& head) {
     case grenadehands::Event::PutBack: {
         g_grenadeReleaseUntil = now + 1500;
         const int back = g_grenadeSlotBefore == 0 || g_grenadeSlotBefore == 1 ? g_grenadeSlotBefore + 1 : 1;
-        Log("Grenade: put back (the pin in): the weapon before's key (%d) %s", back, input::SelectKey(back) ? "pressed" : "not sent");
+        const char* sent = input::SelectKey(back) ? "pressed" : "not sent";
+        Log("Grenade: put back (%s): the weapon before's key (%d) %s; %.2f s after it was taken, the hand at %.1f m/s",
+            r.lost ? "the hands' tracking lost" : "the pin in", back, sent, r.held,
+            std::sqrt(r.velocity.x * r.velocity.x + r.velocity.y * r.velocity.y + r.velocity.z * r.velocity.z));
         break;
     }
     default: break;

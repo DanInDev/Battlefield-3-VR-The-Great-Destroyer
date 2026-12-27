@@ -49,6 +49,9 @@ struct Frame {
     // The mouth: a grenade held there a moment takes its pin in the teeth; yanked away, the pin comes out (BF4-VR, the owner's idea 2026-11-14).
     bool hasMouth = false;
     V3 mouth;
+    // A let-go in a throw's motion throws with the pin still in: it comes out on the way (the owner's match of 2026-12-27: 12 taken, 10 "put back" 0.15 to
+    // 2 s later, all meant as throws).
+    bool quickThrow = false;
     float reachScale = 1.0f;  // bodyzones::Size::scale: the take's reach grows with the player
 };
 
@@ -72,6 +75,9 @@ struct Result {
     int hand = 0;           // the hand holding it: 0 the off hand, 1 the gun hand (eitherHand)
     bool pinBitten = false;  // the pin in the teeth: yank the grenade away to pull it
     bool biteNow = false;    // this Update the teeth took it (a tick)
+    bool quick = false;      // Thrown with the pin still in (Frame::quickThrow)
+    bool lost = false;       // PutBack: the hands' tracking lost, not a let-go
+    float held = 0.0f;       // Thrown, Dropped, PutBack: seconds since it was taken
     bool byTeeth = false;    // PinPulled: by the teeth (pinBitten is already false on that Update: the pin is out of them)
 };
 
@@ -82,6 +88,7 @@ struct Config {
     float pinPull = 0.05f;        // pulled this far = the pin out
     float pinPressGrace = 0.4f;   // a squeeze this recent still takes the pin on arriving (not one held on the gun)
     float throwSpeed = 1.5f;      // m/s at the let-go that makes a throw
+    float quickSpeed = 2.0f;      // m/s, the hand moving away from the chest: a throw with the pin in (quickThrow)
     float velocityWindow = 0.08f;  // seconds of the hand's motion in one velocity
     float releaseLookback = 0.15f;  // the throw is the fastest such velocity this long before the let-go
     float mouthReach = 0.10f;     // the holding hand this close to the mouth ...
@@ -152,7 +159,7 @@ public:
         if (!f.handsValid) {
             // Tracking lost: a grenade held goes back (never a throw from a stale pose).
             if (holding_)
-                r.event = Event::PutBack;
+                r.event = Event::PutBack, r.lost = true, r.held = clock_ - takenAt_;
             holding_ = armed_ = pinHeld_ = bitten_ = false;
             biteTime_ = 0.0f;
             historyCount_ = 0;
@@ -168,6 +175,7 @@ public:
             armed_ = pinHeld_ = bitten_ = false;
             biteTime_ = 0.0f;
             historyCount_ = 0;
+            takenAt_ = clock_;
             r.event = Event::Taken;
         }
         // The holding hand and the pin's, by who took it.
@@ -214,7 +222,11 @@ public:
                 const V3 v = ReleaseVelocity();
                 r.position = holder;
                 r.velocity = v;
-                r.event = !armed_ ? Event::PutBack : Length(v) >= config_.throwSpeed ? Event::Thrown : Event::Dropped;
+                r.held = clock_ - takenAt_;
+                // (Away from its place on the chest: a hand quickly bringing it back there never throws it.)
+                const V3 out = Minus(holder, f.grenade);
+                r.quick = !armed_ && f.quickThrow && Length(v) >= config_.quickSpeed && v.x * out.x + v.y * out.y + v.z * out.z > 0.0f;
+                r.event = r.quick ? Event::Thrown : !armed_ ? Event::PutBack : Length(v) >= config_.throwSpeed ? Event::Thrown : Event::Dropped;
                 holding_ = armed_ = pinHeld_ = bitten_ = false;
                 biteTime_ = 0.0f;
             }
@@ -287,7 +299,7 @@ private:
     bool armed_ = false, pinHeld_ = false, bitten_ = false;
     float biteTime_ = 0.0f;
     V3 pinStart_;
-    float clock_ = 0.0f;
+    float clock_ = 0.0f, takenAt_ = 0.0f;
     float offPressedAt_ = -1e9f, gunPressedAt_ = -1e9f;
     Sample history_[kHistory];
     int historyCount_ = 0, historyNext_ = 0;
