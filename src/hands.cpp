@@ -9779,13 +9779,13 @@ bool KnifeBridgeOff() {
 }
 
 // In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body where his hands are, whatever they hold, on the vehicle's controls or not:
-// both gloves at their controllers, their fingers by them, each arm solved up to its shoulder. A hand not seen is left the game's own. False: neither seen.
-bool CockpitArms(const XrPosef& head, skin::HandTargets& t) {
+// both gloves at their controllers, their fingers by them, the arms solved from them next (PlaceForearms), nothing of a gun's. A hand not seen is left the
+// game's own. False: neither seen, or no such seat, t as it was.
+bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets& out) {
     const cockpit::Ride& ride = mountseat::RideNow();
     if (!cockpit::ArmsFollow(mountseat::Cockpit()) || !skin::CockpitArmsOn() || !ride.on)
         return false;
-    pouch::SeatBody(head, ride.yaw);
-    float headTurn[9], toView[9], headPose[12], fromHead[12];
+    skin::HandTargets t;
     const auto pose = [](const XrPosef& p, float* out) {
         float m[9];
         QuatToMatrix(p.orientation, m);
@@ -9793,10 +9793,6 @@ bool CockpitArms(const XrPosef& head, skin::HandTargets& t) {
         for (int i = 0; i < 3; ++i)
             out[i * 4] = m[i * 3], out[i * 4 + 1] = m[i * 3 + 1], out[i * 4 + 2] = m[i * 3 + 2], out[i * 4 + 3] = at[i];
     };
-    QuatToMatrix(head.orientation, headTurn);
-    Transpose3(headTurn, toView);
-    pose(head, headPose);
-    InvertRigid(headPose, fromHead);
     MakeLeftOffset();
     XrPosef grip;
     float controller[12], glove[12];
@@ -9832,10 +9828,8 @@ bool CockpitArms(const XrPosef& head, skin::HandTargets& t) {
     if (!t.left && t.rightGlove != skin::kRightOwn)
         return false;
     t.cockpit = t.emptyHands = true;
-    PlaceForearms(t, fromHead, toView, false);
-    for (int side = 0; side < 2; ++side)
-        if (t.arm[side] && !(Finite(&t.forearm[side][0][0], 60) && Finite(t.fold[side], 3)))
-            t.arm[side] = false;
+    pouch::SeatBody(head, ride.yaw);
+    out = t;
     return true;
 }
 
@@ -9891,13 +9885,7 @@ void Update(const XrPosef& head) {
     // no held gun, no holster (holster.h's frame isn't run: no draw, no put-away, no keys 1, 2 or 4), no grenade at the chest, no magazine or pouch. What
     // the hands had waits as it was, as with free hands off, and goes on after the seat as after a cutscene.
     if (mountseat::Quiet(mountgun::kFreeHands)) {
-        skin::HandTargets seated;
-        const bool arms = CockpitArms(head, seated);
-        if (static bool s_was = false; arms != s_was) {
-            s_was = arms;
-            Log(arms ? "Cockpit: your own arms at the controllers, the body in the seat as the game has it" : "Cockpit: the arms as the game draws them");
-        }
-        skin::SetHands(arms ? &seated : nullptr);
+        skin::SetHands(nullptr);
         g_knifeInHand = -1;
         EmptyHandsOff("in a gun's seat (the game's gunner arms)");
         g_launcherEmptyNow = false;
@@ -13164,6 +13152,15 @@ void Update(const XrPosef& head) {
     if (launcherHeld && t.gun && t.rightOnPistol && !(t.launcherLeftFree && t.left) && skin::LeftHandOnRig(t.launcherGameHands, t.rigLeftHand)) {
         Compose(t.launcherPose, t.rigLeftHand, rigLeft);
         haveRigLeft = Finite(rigLeft, 12);
+    }
+    {
+        const bool seated = CockpitGloves(head, fromHead, t);
+        if (seated)
+            haveRigLeft = standInLeft = false;
+        if (static bool s_was = false; seated != s_was) {
+            s_was = seated;
+            Log(seated ? "Cockpit: your own arms at the controllers, the body in the seat as the game has it" : "Cockpit: the arms as the game draws them");
+        }
     }
     // Each forearm solved from its hand: the foundation of the arms, on every level.
     PlaceForearms(t, fromHead, toView, standInLeft, haveRigLeft ? rigLeft : nullptr);
