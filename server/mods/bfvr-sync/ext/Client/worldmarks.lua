@@ -5,6 +5,8 @@
 --                                                     and Player:Score)
 --   GET /mark/prompt/<V|K|M>_<x>_<y>_<z>_<name>   or /mark/prompt/-     a vehicle to get into, a dropped kit, an M-COM in reach: on a change, and each
 --                                                     second while there is one
+--   GET /mark/door/<0|1><0|1>                         every 0.1 s while the prompt is a vehicle: whether the left, the right hand is at its body (#165). The
+--                                                     DLL answers "door" and each free hand's place in the world ("x,y,z", or "-"), for the next
 -- Which of it: asked of hudelements.lua, which has it from the DLL (GET /hud/without). Nobody without the VR mod, or with the setting off, sends or
 -- loses anything.
 --
@@ -163,6 +165,42 @@ local function seats(vehicle)
 	return found
 end
 
+-- #165: the free hands' places as the DLL last said, and whether each is at the vehicle's body: a ray from the eyes through the hand meets it no further
+-- than kAtBody past the hand (in a doorway: the seat behind it).
+local door = { hands = {}, at = { false, false }, old = false }
+local kAtBody = 0.25
+
+local function touches(vehicle, eye, hand, flags)
+	local x, y, z = hand.x - eye.x, hand.y - eye.y, hand.z - eye.z
+	local far = math.sqrt(x * x + y * y + z * z)
+	if far < 0.2 or far > 1.5 then
+		return false
+	end
+	local k = (far + kAtBody) / far
+	local hit = RaycastManager:Raycast(eye, Vec3(eye.x + x * k, eye.y + y * k, eye.z + z * k), flags)
+	if hit == nil then
+		return false
+	end
+	local box, q = SpatialEntity(vehicle).aabb, SpatialEntity(vehicle).transform:Inverse() * hit.position
+	local grown = 0.1
+	return q.x > box.min.x - grown and q.x < box.max.x + grown and q.y > box.min.y - grown and q.y < box.max.y + grown and q.z > box.min.z - grown and q.z < box.max.z + grown
+end
+
+local function tellDoor(baseUrl)
+	send(baseUrl, string.format('/mark/door/%d%d', door.at[1] and 1 or 0, door.at[2] and 1 or 0), function(response)
+		if response == nil or response.status ~= 200 then
+			door.old = response ~= nil and response.status == 400 -- (a DLL that doesn't know it: never asked again)
+			return
+		end
+		local n = 0
+		for word in string.gmatch(string.sub(response.body, 6), '%S+') do
+			n = n + 1
+			local a, b, c = string.match(word, '^([%-%d%.]+),([%-%d%.]+),([%-%d%.]+)$')
+			door.hands[n] = a ~= nil and Vec3(tonumber(a), tonumber(b), tonumber(c)) or nil
+		end
+	end)
+end
+
 -- The nearest vehicle the use key would put us in: a free seat within its radius of the feet, its place ahead of us.
 local function vehiclePrompt(me)
 	local camera = ClientUtils:GetCameraTransform()
@@ -206,6 +244,9 @@ local function vehiclePrompt(me)
 		end
 	end
 	hit = hit or RaycastManager:Raycast(eye, seat, flags)
+	for h = 1, 2 do
+		door.at[h] = door.hands[h] ~= nil and touches(whose, eye, door.hands[h], flags)
+	end
 	local p = hit ~= nil and hit.position or seat
 	local x, y, z = eye.x - p.x, eye.y - p.y, eye.z - p.z
 	local out = 0.15 / math.max(0.3, math.sqrt(x * x + y * y + z * z))
@@ -259,7 +300,13 @@ local function findPrompt(me)
 end
 
 local function tellPrompt(baseUrl, me, passed)
+	door.at[1], door.at[2] = false, false
 	local kind, x, y, z, name = findPrompt(me)
+	if kind == 'V' and not door.old then
+		tellDoor(baseUrl)
+	else
+		door.hands = {}
+	end
 	local what = kind ~= nil and (kind .. (name or '')) or nil
 	-- (It stays where it came up while the same thing is meant: a sign on the thing, not one that follows the look. A vehicle's moves once it's 35 degrees
 	-- off the look, or left behind as the vehicle drives.)
@@ -302,7 +349,7 @@ function W.Update(deltaTime, baseUrl)
 	-- (Told with the panels off too: the DLL draws it only with them on, but a dropped kit's place is what a hand reaches for, #23. Off, every 0.5 s.)
 	if prompt.due <= 0 then
 		local drawn = H.Leaves('InteractionManager')
-		prompt.due = drawn and 0.2 or 0.5
+		prompt.due = (prompt.what ~= nil and string.sub(prompt.what, 1, 1) == 'V' and not door.old) and 0.1 or drawn and 0.2 or 0.5
 		tellPrompt(baseUrl, me, prompt.due)
 	end
 end

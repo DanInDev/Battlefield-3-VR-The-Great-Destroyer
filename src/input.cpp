@@ -34,6 +34,7 @@
 #include "inputrec.h"
 #include "inputrules.h"
 #include "kitgrab.h"
+#include "vehiclegrab.h"
 #include "mpactions.h"
 #include "keybindfile.h"
 #include "knifeprompt.h"
@@ -616,6 +617,30 @@ void KitGrabStep(ULONGLONG now) {
         Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
     if (out.letGo >= 0)
         Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
+}
+// #165: a free hand taking hold of the vehicle the prompt names holds the game's interact (E), as X does (vehiclegrab.h). Each frame of Sync.
+bool g_vehicleGrabOn = true, g_vehicleHold = false;
+vehiclegrab::State g_vehicleGrab;
+void VehicleGrabStep(ULONGLONG now) {
+    vehiclegrab::In in;
+    in.now = now;
+    bool at[2] = {};
+    in.vehicle = g_vehicleGrabOn && YMenuOn() && !mountseat::InVehicle() && worldmarks::VehicleAtHand(at);
+    for (int h = 0; h < 2; ++h)
+        in.hand[h].tracked = g_handTracked[h], in.hand[h].empty = hands::HandEmpty(h), in.hand[h].at = at[h], in.hand[h].squeeze = input::Squeeze(h);
+    const vehiclegrab::Out out = vehiclegrab::Step(g_vehicleGrab, in);
+    g_vehicleHold = out.hold;
+    static const char* const kSide[2] = {"left", "right"};
+    if (out.buzz >= 0) {
+        input::Buzz(out.buzz, 0.35f, 0.04f);
+        Log("Vehicle grab: the %s hand at the vehicle: a buzz; a fist there gets in", kSide[out.buzz]);
+    }
+    if (out.took >= 0) {
+        input::Buzz(out.took, 0.6f, 0.05f);
+        Log("Vehicle grab: the %s fist closed on the vehicle: the game's interact held (its own way in)", kSide[out.took]);
+    }
+    if (out.gaveUp >= 0)
+        Log("Vehicle grab: the %s fist by the vehicle was for something else, or opened: nothing", kSide[out.gaveUp]);
 }
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;
@@ -5458,7 +5483,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (m.action == &g_use) {
             g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
             if (YMenuOn())
-                down = g_xForUse || g_kitHold;
+                down = g_xForUse || g_kitHold || g_vehicleHold;
         }
         // (In a vehicle the tap is the next seat, #146: seatswitch.h; held, the reload as on foot.)
         const int inSeat = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated ? mountseat::SeatIndex() : -1;
@@ -5691,6 +5716,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
     KitGrabStep(now);
+    VehicleGrabStep(now);
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
     const inputrules::XHoldOut testX = XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);
@@ -6915,6 +6941,10 @@ bool Sprinting() {
 
 void SetSteadyHands(bool on) {
     g_steadyHands = on;
+}
+
+void SetVehicleGrab(bool on) {
+    g_vehicleGrabOn = on;
 }
 
 void SetKitGrab(bool on) {

@@ -48,6 +48,11 @@ Prompt g_prompt;
 uint64_t g_promptAt = 0;
 float g_kitRoom[3] = {};  // (KitInRoom: the kit prompt's ground place in the tracking space, under g_lock)
 uint64_t g_kitRoomAt = 0;
+float g_handWorld[2][3] = {};  // (NoteFreeHands, under g_lock: #165)
+bool g_handFree[2] = {};
+uint64_t g_handWorldAt = 0;
+bool g_doorAt[2] = {};  // (the Lua's last word: that hand is at the vehicle)
+uint64_t g_doorSaidAt = 0;
 bool g_peopleAny = false;
 std::atomic<bool> g_downAny{false};  // a teammate down among those last told (Wanted reads it without the lock)
 std::atomic<bool> g_brow{false};
@@ -520,6 +525,18 @@ bool Answer(const char* request, int& status, std::string& body) {
             ok = ParsePrompt(what + 7, p);
             if (ok)
                 g_prompt = p, g_promptAt = now;
+        } else if (std::strncmp(what, "door/", 5) == 0 && (what[5] == '0' || what[5] == '1') && (what[6] == '0' || what[6] == '1')) {
+            // (#165: "10": the left hand at the vehicle. Answered with where the free hands are, each "x,y,z" or "-", for the next.)
+            g_doorAt[0] = what[5] == '1', g_doorAt[1] = what[6] == '1', g_doorSaidAt = now;
+            body = "door";
+            for (int h = 0; h < 2; ++h) {
+                char place[64] = " -";
+                if (g_handFree[h] && now - g_handWorldAt < 250)
+                    std::snprintf(place, sizeof(place), " %.3f,%.3f,%.3f", g_handWorld[h][0], g_handWorld[h][1], g_handWorld[h][2]);
+                body += place;
+            }
+            status = 200;
+            return true;
         }
         body = ok ? "mark" : "bad";
     }
@@ -543,6 +560,30 @@ void NoteKitPlace(const wristglance::Pose& head, const views::BuiltCameras& cams
     const V3 room = wristglance::TransformPoint(head, objmarks::ToHead(ground, cams.headRows, cams.headEye));
     g_kitRoom[0] = room.x, g_kitRoom[1] = room.y, g_kitRoom[2] = room.z;
     g_kitRoomAt = now;
+}
+
+void NoteFreeHands(const wristglance::Pose& head, const views::BuiltCameras& cams, const V3 (&hands)[2], const bool (&free)[2]) {
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> hold(g_lock);
+    if (g_prompt.kind != 'V' || now - g_promptAt >= kPromptKept)
+        return;
+    // (NoteKitPlace's way back: from the controllers' space into the head's axes, then out along the frame's cameras' rows.)
+    wristglance::Q4 back = head.orientation;
+    back.x = -back.x, back.y = -back.y, back.z = -back.z;
+    for (int h = 0; h < 2; ++h) {
+        g_handFree[h] = free[h];
+        const V3 l = wristglance::Rotate(back, {hands[h].x - head.position.x, hands[h].y - head.position.y, hands[h].z - head.position.z});
+        for (int i = 0; i < 3; ++i)
+            g_handWorld[h][i] = cams.headEye[i] + l.x * cams.headRows[i] + l.y * cams.headRows[3 + i] + l.z * cams.headRows[6 + i];
+    }
+    g_handWorldAt = now;
+}
+
+bool VehicleAtHand(bool (&at)[2]) {
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> hold(g_lock);
+    at[0] = g_doorAt[0], at[1] = g_doorAt[1];
+    return g_prompt.kind == 'V' && now - g_promptAt < kPromptKept && now - g_doorSaidAt < 400;
 }
 
 bool KitInRoom(float (&out)[3]) {

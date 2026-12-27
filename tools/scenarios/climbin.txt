@@ -1,0 +1,41 @@
+title a jeep got into by taking hold of it (docs/VEHICLES.md, #165)
+# Caspian Border, a Growler standing free. The soldier is put 4 m from its side, facing it, and walks up to it.
+needs server MP_007
+bench set "cockpit 1"
+bench deploy
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 right squeeze 0
+sim 0 left squeeze 0
+sim 0 left -0.15 -0.45 -0.45 0 0 0
+sim 0 right 0.35 -0.60 -0.10 0 0 0
+rcon bfvr.sync stand beside me growler
+wait 3
+# metres short of it: nothing, not even a buzz
+mark
+sim 0 left squeeze 1
+sim 0.8 left squeeze 0
+never 2 Vehicle grab: 
+# a fist closed on the way there: the hand comes to it, and takes nothing
+sim 0 left squeeze 1
+sim 0.3 left stick 0 1
+sim 2.3 left stick 0 0
+never 5 Vehicle grab: the left fist closed on the vehicle
+never 1 Cockpit: a wheel
+# opened, and closed there: in
+mark
+sim 0 left squeeze 0
+sim 0.8 left squeeze 1
+log 4 Vehicle grab: the left fist closed on the vehicle
+log 6 Cockpit: a wheel: vehicles/growler
+log 5 Cockpit: sat down
+# the fist still closed doesn't get us out again
+never 3 Cockpit: left
+sim 0 left squeeze 0
+# the wheel is taken as ever
+sim 0 left -0.19 -0.35 -0.42 0 0 0 over 0.3
+sim 0.8 left squeeze 1
+log 3 Cockpit: the left hand takes the controls
+sim 0 left squeeze 0
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left

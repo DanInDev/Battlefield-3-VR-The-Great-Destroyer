@@ -1209,6 +1209,8 @@ add_executable(objmarkstest tools/objmarkstest.cpp)
 # A dropped kit taken on a server by reaching for it and gripping (src/kitgrab.h, #23): the reach and its buzz, a fist closing there holds the
 # game's interact, a fist that came over closed or a busy hand never, the hold's end and the open grip before another.
 add_executable(kitgrabtest tools/kitgrabtest.cpp)
+# Getting into a vehicle on a server by taking hold of it (src/vehiclegrab.h, #165): a free hand closed at its body from open, and still empty 0.3 s on.
+add_executable(vehiclegrabtest tools/vehiclegrabtest.cpp)
 # The in-VR settings panel (src/vrsettings.h, #26): its rows the weapon.txt words skin.cpp reads, values read from and set into the file's text (a missing
 # line at the top: the mod reads only 1023 bytes), a click's next value, the layout on the flat screen, and the trigger's press the panel's or the game's.
 add_executable(vrsettingstest tools/vrsettingstest.cpp)
