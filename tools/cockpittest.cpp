@@ -788,7 +788,8 @@ void SightInSeat() {
                        !hand.Step(heli, true, -1.0f) && !hand.Step(heli, false, 0.1f) && !hand.Step(Kind::kCar, true, 0.1f);  // not known; a car's wheel
     V place{};
     Check(StickIndex("vehicles/f18-f/f18_Mesh") == 0 && StickIndex("vehicles/mi28/mi28_Mesh") == 1 && StickIndex("vehicles/ah1z/ah1z_Mesh") == -1 && StickAt(0, 1, place) &&
-              place.y == kSticks[0].stick.y && StickAt(0, 0, place) && place.x < 0.0f && !StickAt(-1, 0, place) && !StickAt(99, 0, place),
+              place.y == kSticks[0].stick.y && StickAt(0, 0, place) && place.x < 0.0f && !StickAt(-1, 0, place) && !StickAt(99, 0, place) &&
+              !StickAt(StickIndex("vehicles/su-35bm-e/su-35bm-e_Mesh"), 1, place) && StickAt(StickIndex("vehicles/z11w/z-11w_Mesh"), 0, place),
           "164 the drawn sticks by the aircraft's name: the stick between the knees, the lever to the left; the AH-1Z's none (the game's own hands hold them)");
     Check(stick, "164 a pilot's hand that takes a control near the drawn one is drawn on it till it lets go; one that closes far off never");
     Check(follow, "163 the arms follow the hands at a vehicle's controls, not at a gun's grips");
