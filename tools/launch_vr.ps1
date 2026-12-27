@@ -2,12 +2,11 @@
 # SteamVR, the mod's injector and Battlefield 3 (through Steam, or Battlelog in the browser for the EA app's copy), waits for the
 # game and the mod, then clicks RESUME CAMPAIGN once the campaign has been played with the mod on this PC (the first time the
 # game's menu is yours: START NEW CAMPAIGN or RESUME CAMPAIGN). The mod switches to the headset's view by itself the moment
-# you're in a level. On the first start it also makes the mod's sounds from your own copy of the game (build\gamesounds.exe), and after
-# an update of the mod in place the new version's new ones (only those: the ones there are left as they are).
+# you're in a level. The mod makes its own sounds from your own copy of the game as it starts; this window shows what it says of them.
 # Works from any folder: everything is found from this script's own place (build\ and tools\ under the same folder).
 #   tools\launch_vr.ps1          resume the campaign where it was left (the first time: the game's menu is yours)
 #   tools\launch_vr.ps1 -Menu    stop at the campaign menu (to pick a mission: Replay Missions)
-#   tools\launch_vr.ps1 -Check   only the checks and the sounds (the first start's, or a new version's missing ones): says what it finds and
+#   tools\launch_vr.ps1 -Check   only the checks: says what it finds and
 #                                what it would do, starts nothing
 #                                (no SteamVR, no injector, no game) and changes none of the game's settings
 #   tools\launch_vr.ps1 -VDXR    through Virtual Desktop's own OpenXR runtime (VDXR) instead of SteamVR: SteamVR isn't started (one
@@ -58,6 +57,10 @@ trap {
 # The report maker (tools\report.ps1). A start goes on without it if it can't be loaded (an antivirus holding it, a half-unzipped folder).
 $reportScript = Join-Path $PSScriptRoot 'report.ps1'
 try { if (Test-Path -LiteralPath $reportScript) { . $reportScript } } catch { Say "(The report maker couldn't be loaded: $($_.Exception.Message))" }
+# Steam waiting for the player's click, and a newer start having taken over (tools\startwatch.ps1): a start goes on without them the same way.
+$watchScript = Join-Path $PSScriptRoot 'startwatch.ps1'
+try { if (Test-Path -LiteralPath $watchScript) { . $watchScript } } catch { Say "(The watch on Steam couldn't be loaded: $($_.Exception.Message))" }
+$launcherHead = [string](Get-Content -LiteralPath $launcherLog -TotalCount 1 -ErrorAction SilentlyContinue)
 
 # A gameplay line in the mod's log: the game's own view in use, the player's gun found, or the mod's own switch to the headset's
 # view as the player's soldier comes in (tools\resume.ps1 waits for the same).
@@ -361,16 +364,24 @@ if ($bytes) {
     foreach ($r in $refused) { Say "build\gamesettings.txt: $r" }
     $result = GsApply ($latin.GetString($bytes)) $wanted
     $changes = $result[1]
+    # And a key for what the mod presses and the game's controls have none for (crouch, prone...): a mission can stop without one.
+    # (Whatever that file holds, the start goes on: at worst the controls stay as they are.)
+    $withKeys = @($result[0], @())
+    try { $withKeys = GsKeysApply $result[0] } catch { Say ("Battlefield 3's controls couldn't be looked through ({0}): they stay as they are." -f $_.Exception.Message) }
+    $given = $withKeys[1]
     if ($result[2].Count) { Say ("Battlefield 3's settings file has no line for {0}: left to the game." -f (($result[2] | ForEach-Object { $_ -replace '^GstRender\.', '' }) -join ', ')) }
     if ($changes.Count -and $Check) { Say ("A real start sets {0} of Battlefield 3's graphics settings to the mod's: {1}." -f $changes.Count, ($changes -join '; ')) }
-    elseif ($changes.Count) {
+    if ($given.Count -and $Check) { Say ("Battlefield 3's controls have no key for some of what the mod presses: a real start sets {0} (letters as on an English keyboard)." -f ($given -join ', ')) }
+    if (($changes.Count -or $given.Count) -and -not $Check) {
         $backup = "$profileFile.before-bf3vr"
         try {
             if (-not (FileThere $backup)) { Copy-Item -LiteralPath $profileFile -Destination $backup -ErrorAction Stop }
-            [IO.File]::WriteAllBytes($profileFile, $latin.GetBytes($result[0]))
-            Say (("Battlefield 3's graphics set to the ones the mod was tuned with ({0} changed: {1}). Your old settings file is kept as {2}. " +
-                  "To keep a setting of your own, change it in build\gamesettings.txt.") -f $changes.Count, ($changes -join '; '), $backup)
+            [IO.File]::WriteAllBytes($profileFile, $latin.GetBytes($withKeys[0]))
+            if ($given.Count) { Say ("Battlefield 3's controls had no key for some of what the mod presses: set now: {0} (letters as on an English keyboard). To change one: the game's OPTIONS, CONTROLS." -f ($given -join ', ')) }
+            if ($changes.Count) { Say (("Battlefield 3's graphics set to the ones the mod was tuned with ({0} changed: {1}). Your old settings file is kept as {2}. " +
+                  "To keep a setting of your own, change it in build\gamesettings.txt.") -f $changes.Count, ($changes -join '; '), $backup) }
         } catch {
+            if ($given.Count) { Say ("Battlefield 3's controls have no key for {0}: set one yourself in the game's OPTIONS, CONTROLS, the mod can't do that without it." -f ($given -join ', ')) }
             $full = @($changes | Where-Object { $_ -like 'FullscreenEnabled *' }).Count
             Say (("Battlefield 3's settings file couldn't be changed ({0}): its graphics stay as they are." -f $_.Exception.Message) +
                  $(if ($full) { ' It''s set to full screen: in the game''s OPTIONS, VIDEO, set FULLSCREEN to OFF (the mod needs a window for the headset''s picture; if the headset still shows nothing, close the game and run this again).' } else { '' }))
@@ -382,138 +393,35 @@ if ($bytes) {
     if (-not $Check) { Read-Host 'Press Enter to start anyway, or close this window' | Out-Null }
 }
 
-# The first start: the mod's sounds (reloads, magazines, holsters, things landing) made from your own copy of the game. None ship with the
-# mod: build\gamesounds.exe cuts them out of the game's own sound files into build\sounds, once. After an update of the mod in place the
-# older version's clips are there and a new gun's aren't: gamesounds.exe names every clip the mod plays (--list, at once, the game not
-# read) and makes only the ones not there (--missing: a few seconds to half a minute; no clip that's there is made again or touched).
-$sounds = Join-Path $build 'sounds'
-# The Windows user's own folder of the mod's clips (src\soundsdir.h, the rules the sound maker writes and the mod plays by): used when build\sounds
-# can't be written (the mod under Program Files, a read-only folder, a full disk) or OneDrive syncs it. A clip plays from whichever holds it.
-$userRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'BF3 VR' } elseif ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'AppData\Local\BF3 VR' } else { '' }
-$userSounds = if ($userRoot) { Join-Path $userRoot 'sounds' } else { '' }
-$cutter = Join-Path $build 'gamesounds.exe'
-# (Start-Process reads its working folder as a pattern: given escaped. The sound cutter's output goes to its log through .NET's own start,
-# as Start-Process can't write to a file in a folder named with [ ] at all.)
+# (Start-Process reads its working folder as a pattern: given escaped.)
 function Literal([string]$path) { [Management.Automation.WildcardPattern]::Escape($path) }
-# A clip there whole (soundsdir.h's Whole): a wave file whose header's size the file holds, more than a header. One cut short (the game closed, or
-# a disk full, as it was written) isn't, and is made again.
-function WholeWav([string]$file) {
+# The mod's sounds (reloads, magazines, holsters, things landing): none ship with the mod. The mod itself makes them as the game starts, from your own copy
+# of the game (src\soundmake.h), and says in build\launch.log how many are ready and where they play: shown here once it has. No other program is needed
+# for them; a build\gamesounds.exe left over from a version before 2026-12-22 is neither started nor missed.
+# What it says in this start's log ('' until it has; a log from before $since is another start's).
+function SoundsSaid([string]$launchLog, [datetime]$since) {
     try {
-        $stream = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite, Delete')
-        try {
-            if ($stream.Length -le 44) { return $false }
-            $head = New-Object byte[] 12
-            if ($stream.Read($head, 0, 12) -ne 12) { return $false }
-            return ([Text.Encoding]::ASCII.GetString($head, 0, 4) -eq 'RIFF') -and ([Text.Encoding]::ASCII.GetString($head, 8, 4) -eq 'WAVE') -and
-                   ([long][BitConverter]::ToUInt32($head, 4) + 8 -le $stream.Length)
-        } finally { $stream.Dispose() }
-    } catch { return $false }
+        if (-not (FileThere $launchLog) -or (Get-Item -LiteralPath $launchLog).LastWriteTime -lt $since) { return '' }
+        $stream = [IO.File]::Open($launchLog, 'Open', 'Read', 'ReadWrite, Delete')
+        try { $text = (New-Object IO.StreamReader $stream, ([Text.Encoding]::UTF8)).ReadToEnd() } finally { $stream.Dispose() }
+        $found = [regex]::Matches($text, "(?m)the mod's sounds: \d+ of \d+ ready[^\r\n]*")
+        if ($found.Count) { 'T' + $found[$found.Count - 1].Value.Trim().Substring(1) } else { '' }
+    } catch { '' }
 }
-function SoundsIn([string]$dir) {
-    if (-not $dir) { return @() }
-    @(Get-ChildItem -LiteralPath $dir -Filter '*.wav' -File -ErrorAction SilentlyContinue | Where-Object { WholeWav $_.FullName } | ForEach-Object { $_.BaseName.ToLowerInvariant() })
+$script:soundsShown = ''
+function SaySounds {
+    $said = SoundsSaid (Join-Path $build 'launch.log') $started
+    if ($said -and $said -ne $script:soundsShown) { $script:soundsShown = $said; Say $said }
 }
-function SoundsThere { @(@(SoundsIn $sounds) + @(SoundsIn $userSounds) | Select-Object -Unique) }
-# Where they are: build\sounds, the user's own folder, or both with their counts.
-function SoundsWhere {
-    $inMod = @(SoundsIn $sounds).Count; $inUser = @(SoundsIn $userSounds).Count
-    if (-not $inUser) { $sounds } elseif (-not $inMod) { "$userSounds (the Windows user's own folder)" } else { "$inMod in $sounds, $inUser in $userSounds" }
+# This window's last seconds: looked for each second, $least of them at least, up to $most while it hasn't come (it waits for the game's first sound, up to
+# 30 s, to say where they play).
+function SaySoundsFor([int]$least, [int]$most = $least) {
+    for ($second = 0; $second -lt $least -or ($second -lt $most -and -not $script:soundsShown); $second++) { SaySounds; Start-Sleep 1 }
+    SaySounds
 }
-function ShortList([string[]]$names) { if ($names.Count -gt 8) { (($names | Select-Object -First 8) -join ', ') + " and $($names.Count - 8) more" } else { $names -join ', ' } }
-$soundsThere = @(SoundsThere)
-# Every clip this version plays, as gamesounds.exe itself lists them (nothing when it isn't there, was blocked, or is an older one).
-$soundsAll = @()
-if (FileThere $cutter) {
-    try {
-        $start = New-Object Diagnostics.ProcessStartInfo
-        $start.FileName = $cutter
-        $start.Arguments = '--list'
-        $start.WorkingDirectory = $build
-        $start.UseShellExecute = $false
-        $start.CreateNoWindow = $true
-        $start.RedirectStandardOutput = $true
-        $start.RedirectStandardError = $true
-        $lister = [Diagnostics.Process]::Start($start)
-        $listed = $lister.StandardOutput.ReadToEndAsync(); $null = $lister.StandardError.ReadToEndAsync()
-        if (-not $lister.WaitForExit(20000)) { try { $lister.Kill() } catch {} }
-        elseif ($lister.ExitCode -eq 0) {
-            $names = @($listed.Result -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-            if ($names.Count -and -not @($names | Where-Object { $_ -notmatch '^[a-z0-9_-]{1,63}$' }).Count) { $soundsAll = $names }
-        }
-    } catch {}
-}
-$soundsMissing = @($soundsAll | Where-Object { $soundsThere -notcontains $_ })
-# All of them (none there yet: the first start), or only the missing ones (an update in place); nothing when all are there.
-$soundsWhole = if ($soundsAll.Count) { $soundsMissing.Count -eq $soundsAll.Count } else { $soundsThere.Count -eq 0 }
-if (-not $soundsWhole -and -not $soundsMissing.Count) {
-    if ($soundsAll.Count) { Say "The mod's sounds: all $($soundsAll.Count) there ($(SoundsWhere))." }
-    elseif ($Check) { Say "The mod's sounds: $($soundsThere.Count) there ($(SoundsWhere)); build\gamesounds.exe $(if (FileThere $cutter) { "didn't list this version's" } else { "isn't there" }), so not checked for new ones." }
-} else {
-    if (FileThere $cutter) {
-        if ($soundsWhole) { Say 'First start: making the mod''s sounds from your own copy of the game (once; about a minute)...' }
-        else {
-            Say (("{0} of this version's {1} sounds aren't there yet ({2}): making only those from your own copy of the game " +
-                  "(a few seconds to half a minute; the {3} there are left as they are)...") -f $soundsMissing.Count, $soundsAll.Count, (ShortList $soundsMissing), ($soundsAll.Count - $soundsMissing.Count))
-        }
-        $cut = $null
-        try {
-            $start = New-Object Diagnostics.ProcessStartInfo
-            $start.FileName = $cutter
-            $start.Arguments = ('{0} --game "{1}"' -f $(if ($soundsAll.Count) { '--missing' } else { '--mod' }), $gameDir)
-            $start.WorkingDirectory = $build
-            $start.UseShellExecute = $false
-            $start.CreateNoWindow = $true
-            $start.RedirectStandardOutput = $true
-            $start.RedirectStandardError = $true
-            $cut = [Diagnostics.Process]::Start($start)
-        } catch {
-            Say ("build\gamesounds.exe, which makes the sounds, couldn't be started ($($_.Exception.Message)): your antivirus may have blocked it. " +
-                 'The mod works without them (the reloads by hand are then silent); to have them, allow build\gamesounds.exe in your antivirus ' +
-                 '(Windows Security: Protection history, Allow) or add this folder to its exclusions. This is tried again next time, and as the game starts.')
-        }
-        if ($cut) {
-            $watch = [Diagnostics.Stopwatch]::StartNew()
-            $said = $cut.StandardOutput.ReadToEndAsync(); $errors = $cut.StandardError.ReadToEndAsync()
-            $timedOut = $false
-            if (-not $cut.WaitForExit(600000)) { try { $cut.Kill() } catch {}; $timedOut = $true; Say 'Making the sounds took more than 10 minutes: stopped.' }
-            $cut.WaitForExit()
-            # Its words into build\gamesounds.log, or the Windows user's own folder's (build\ not writable).
-            $words = $said.Result + $(if ($errors.Result) { "`r`n" + $errors.Result } else { '' })
-            try { [IO.File]::WriteAllText((Join-Path $build 'gamesounds.log'), $words) }
-            catch { try { if ($userRoot) { $null = New-Item -ItemType Directory -Force -Path $userRoot -ErrorAction Stop; [IO.File]::WriteAllText((Join-Path $userRoot 'gamesounds.log'), $words) } } catch {} }
-            # Where it wrote them ("sounds folder: ...", said when that's the Windows user's own folder), and what its ending means.
-            $folderLine = [string]([regex]::Matches($words, '(?m)^sounds folder: .*$') | Select-Object -Last 1 | ForEach-Object { $_.Value.TrimEnd() })
-            if ($folderLine -match 'LOCALAPPDATA') { Say ("The sound maker says: " + $folderLine) }
-            $code = if ($timedOut) { $null } else { [int]$cut.ExitCode }
-            $why = ''
-            if ($null -eq $code) { $why = 'it took more than 10 minutes' }
-            elseif ($code -eq 2) { $why = 'build\gamesounds.log says which and why' }
-            elseif ($code -eq 3) { $why = "Battlefield 3's own sound files weren't found in $gameDir (no Data\cas.cat): the mod makes the sounds itself as the game starts, from the game's own folder; if they stay silent, have the game's files checked (Steam: Verify integrity of game files; the EA app: Manage, Repair)" }
-            elseif ($code -eq 4) { $why = "there's nowhere to write them ($folderLine): free some disk space, or move the mod's folder to one you can write to (not under Program Files)" }
-            elseif ($code -ne 0) { $why = ("build\gamesounds.exe stopped before it finished (exit code 0x{0:X8}): an antivirus most likely stopped it; allow build\gamesounds.exe in it (Windows Security: Protection history, Allow) or add this folder to its exclusions" -f $code) }
-            $took = [int]$watch.Elapsed.TotalSeconds
-            $now = @(SoundsThere)
-            if ($soundsWhole) {
-                $made = $now.Count
-                if ($code -eq 0) { Say "Made $made sounds in $(SoundsWhere) ($took s)." }
-                else {
-                    Say (("The mod's sounds couldn't all be made ({0} made): {1}. The mod works without them: the reloads by hand are then silent. " +
-                          "This is tried again next time.") -f $made, $why)
-                }
-            } else {
-                $newlyMade = @($soundsMissing | Where-Object { $now -contains $_ })
-                $still = @($soundsMissing | Where-Object { $now -notcontains $_ })
-                if ($newlyMade.Count) { Say ("New sounds made in {1} ({2} s): {0}, {3}. {4} of {5} there now." -f $newlyMade.Count, (SoundsWhere), $took, (ShortList $newlyMade), ($soundsAll.Count - $still.Count), $soundsAll.Count) }
-                if ($still.Count) {
-                    Say (("{0} of the mod's sounds couldn't be made ({1}): {2}. The mod works without them: only those are silent. This is tried " +
-                          "again next time.") -f $still.Count, (ShortList $still), $(if ($why) { $why } else { 'build\gamesounds.log says why' }))
-                }
-            }
-        }
-    } elseif ($soundsWhole) {
-        Say ('No sounds yet and build\gamesounds.exe isn''t there to make them (an antivirus may have removed it): the reloads by hand will be silent. ' +
-             'Unzip the release again into this folder; if it goes missing again, allow it in your antivirus.')
-    }
+if ($Check) {
+    if (FileThere (Under $gameDir 'Data\cas.cat')) { Say 'The mod''s sounds: made by the mod itself from your copy of the game each time it starts (some seconds); build\launch.log then says how many are ready.' }
+    else { Say "The mod's sounds: the game's own sound files aren't in $gameDir (no Data\cas.cat), so the reloads by hand would be silent. Have the game's files checked (Steam: Verify integrity of game files; the EA app: Manage, Repair)." }
 }
 
 # Whether the campaign has been played with the mod on this PC before: then the game's menu is clicked for you (RESUME CAMPAIGN).
@@ -680,6 +588,7 @@ function StartGame {
 }
 $eaFrom = EaLogEnd $eaLog  # (the EA app's log from here on: what it says of this start)
 $eaFails = 0
+$steamWatch = if (Get-Command SteamWatchBegin -ErrorAction SilentlyContinue) { SteamWatchBegin (Under $steamDir 'logs\console_log.txt') ([bool](Get-Process steam -ErrorAction SilentlyContinue)) (Get-Date) }
 StartGame
 Say 'In Battlelog, click PLAY CAMPAIGN (the one click left to you: the game''s own launch).'
 Say '(If it asks you to sign in, sign in there with your EA account. This window never touches your account.)'
@@ -709,6 +618,12 @@ while (-not $loaded -and (Get-Date) -lt $deadline) {
             Say ("Battlefield 3 closed again after {0:N0} s, before the mod was in{1}." -f ((Get-Date) - $gameSeenAt).TotalSeconds, $(if ($null -ne $code) { " (its exit code: 0x{0:X8})" -f $code } else { '' }))
             $seenGame = $false; $game = $null
         }
+    }
+    # Steam waiting for the player's answer to a message of its own (its own log): said, and once it goes on the window waits as long as after a new start.
+    if ($steamWatch) {
+        SteamWatchTake $steamWatch @(WatchLines $steamWatch) (Get-Date)
+        foreach ($words in @(SteamWatchSays $steamWatch (Get-Date) ([bool]$VDXR) { NewerWindow })) { Say $words }
+        if ($steamWatch.WentOn) { $steamWatch.WentOn = $false; $deadline = (Get-Date).AddMinutes(10) }
     }
     # The EA app failing to start the game (its own log): said, and set right once without the player: the EA app closed (its window
     # program only, never its background service) and the game started again the same way. A second time: what to try, and stop.
@@ -745,6 +660,17 @@ while (-not $loaded -and (Get-Date) -lt $deadline) {
     $first = if ($fresh) { Get-Content -LiteralPath $log -TotalCount 1 -ErrorAction SilentlyContinue } else { $null }
     $loaded = $first -match 'bf3vr loaded'
     if (-not $loaded -and $first -match '(bf3vr stays out: .*)' -and -not $shown.ContainsKey($first)) { $shown[$first] = $true; Say $Matches[1] }
+    # A newer start of the mod stopped this one's injector (exit code -1) and waits for the game itself: no fault, and nothing left to do here. Its log is
+    # launcher.log now, this one's launcher.prev.log. No report: that start makes its own.
+    if (-not $loaded -and $inject.HasExited -and $inject.ExitCode -eq -1 -and (Get-Command TakenOver -ErrorAction SilentlyContinue) -and (TakenOver $inject.Id)) {
+        if ($launcherHead -cne [string](Get-Content -LiteralPath $launcherLog -TotalCount 1 -ErrorAction SilentlyContinue)) {
+            $launcherLog = Join-Path $build 'launcher.prev.log'
+            if ($launcherHead -cne [string](Get-Content -LiteralPath $launcherLog -TotalCount 1 -ErrorAction SilentlyContinue)) { $launcherLog = '' }  # (two starts since: said here alone)
+        }
+        Say 'A newer start of the mod took over from this one: its window waits for the game now. Nothing is wrong, and this window may be closed.'
+        Read-Host 'Press Enter to close' | Out-Null
+        exit 0
+    }
     if (-not $loaded -and $inject.HasExited) {
         $last = $injectorSays | Where-Object { $_ -notmatch 'Waiting for|Found ' } | Select-Object -Last 2
         # Unless its last words name another cause (the game run as administrator, the wrong build), an antivirus stopping it or the mod as
@@ -757,7 +683,7 @@ while (-not $loaded -and (Get-Date) -lt $deadline) {
 }
 if (-not $loaded) {
     if (-not $inject.HasExited) { Stop-Process -Id $inject.Id -Force -ErrorAction SilentlyContinue }
-    if (-not $everSeen) { Stop-Here 'The game didn''t start within 10 minutes. The mod''s injector is stopped; run this again when you''re ready.' }
+    if (-not $everSeen) { Stop-Here ('The game didn''t start within 10 minutes. The mod''s injector is stopped; run this again when you''re ready.' + $(if ($steamWatch) { SteamWatchLast $steamWatch })) }
     Stop-Here 'Battlefield 3 started, but the mod didn''t load into it within 10 minutes (the lines above say why, if anything did). Close Battlefield 3 and run this again.'
 }
 Say 'The mod is in. It switches to the headset as soon as you''re in a level.'
@@ -779,8 +705,8 @@ Say 'When you''re done, close the game before you play online: never join a mult
 function MarkPlayed { try { Set-Content -LiteralPath $stateFile -Value ("The campaign has been played with the mod on this PC (last seen {0:yyyy-MM-dd HH:mm}): the launcher clicks RESUME CAMPAIGN." -f (Get-Date)) -Encoding ASCII } catch {} }
 
 if ($Menu) {
-    Say 'Pick your mission in the campaign menu (Replay Missions). This window closes in 10 s.'
-    Start-Sleep 10
+    Say 'Pick your mission in the campaign menu (Replay Missions). This window closes by itself within a minute, once the mod has said how its sounds are.'
+    SaySoundsFor 10 45
     exit 0
 }
 
@@ -789,12 +715,12 @@ if ($playedBefore) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'resume.ps1')
     if ($LASTEXITCODE -ne 0) {
         Say 'The menu click didn''t take: click RESUME CAMPAIGN yourself in the game''s menu.'
-        Start-Sleep 15
+        SaySoundsFor 15
         exit 1
     }
     MarkPlayed
     Say 'Campaign resumed. Put on the headset. This window closes in 10 s.'
-    Start-Sleep 10
+    SaySoundsFor 10
     exit 0
 }
 
@@ -806,6 +732,7 @@ $t = 0
 $inLevel = $false
 while (-not $inLevel -and $t -lt 1800 -and (Get-Process bf3 -ErrorAction SilentlyContinue)) {
     Start-Sleep 2; $t += 2
+    SaySounds
     $inLevel = (FileThere $log) -and (Select-String -LiteralPath $log -Pattern $gameplay -Quiet)
 }
 if ($inLevel) {
@@ -814,4 +741,4 @@ if ($inLevel) {
 } else {
     Say 'No level started while this window waited (30 minutes, or the game closed). Next time, the menu is yours again until a level has started.'
 }
-Start-Sleep 10
+SaySoundsFor 10

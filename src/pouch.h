@@ -40,6 +40,7 @@ struct Frame {
     bool dry = false;
     bool atHandle = false;  // the palm's on the charging handle: a press there is that's, not one over the shoulder            // its bolt is locked back
     bool spare = false;          // rounds left for another magazine
+    bool outEmpty = false;       // the one last pulled out had no rounds in it: not caught before it has been well away (emptymag.h)
     bool forceInside = false;    // tests: the pouch counted as reached wherever the hand is
     // The belly is the grenade launcher's now (m320.h's bellyForM320: its barrel open, opened after the rifle's magazine came out): no magazine from it (the user,
     // 2026-11-05: "I don't want it to confuse ... the 40 millimeter or the magazine"; "If the M320 is open, then it wants to").
@@ -50,6 +51,9 @@ struct Frame {
     // The hand with a magazine can't keep it (the rifle has left the hands, another hand works it, free hands off for the right): let go of (it
     // falls, or goes back at the belly), never cancelled; a hand on the seated one leaves it in.
     bool dropHeld = false;
+    // weapon.txt "tosscatch 1": the gun is in neither hand (gunTracked false), and the magazine in this hand stays in it, or one in the air is caught by it
+    // (tosscatch.h): drawn in the hand and let go of as ever, nothing measured on the gun.
+    bool carried = false;
 };
 
 struct Result {
@@ -69,6 +73,7 @@ struct Result {
     bool toGrip = false;   // ... and the hand went on to the gun instead: it's the handguard's after all
     bool pulledOut = false;  // ... and drawn down out of the well: it's in the hand, the gun is told
     bool caught = false;   // caught in the funnel under the well
+    bool stays = false;    // ... an empty one just pulled out would have been: it stays in the hand (emptymag.h; said once for each)
     bool offLine = false;  // pulled off the well's line: back in the hand as it's held
     bool seated = false;   // pushed home: the game is told
     bool letGo = false;    // let go of: it falls from where it was drawn last ...
@@ -97,9 +102,17 @@ int HoldingSide();  // the hand with a magazine (or drawing the seated one down)
 // before the first Update.
 bool BodyFrame(float neck[3], float& yaw);
 // The same in a vehicle's seat, where the pouch doesn't run: the neck under the head as ever, the body facing as the seat does (yaw), whatever the head does.
-void SeatBody(const XrPosef& head, float yaw);
+void SeatBodyFacing(const XrPosef& head, float yaw);
+// That alone kept up for a frame, where Update isn't run (a seat: hands.cpp's SeatHandsStep): the head in the room, the seconds since the last frame.
+void BodyOnly(const XrPosef& head, float dt);
 // The head's heading about the vertical as Update last saw it (radians; the holsters' heading follows it its own way: holster.h).
 float HeadYaw();
+// The room placed afresh (a recenter: xr_runtime.cpp): from the next frame's head on, his heading is told in the new room, he himself as he was.
+void RoomMoved();
+// How far recenters have turned the room under him so far (radians, wrapped), as of the last frame: whoever keeps a heading in the room takes off what it grew by.
+float RoomTurn();
+// BodyFrame's place and heading kept up for a frame where Update isn't run (the Abrams' roof gun: roofhands.inc): the head in the room, the seconds since.
+void SeatBody(const XrPosef& head, float dt);
 // Gone without a fall (free hands off).
 void Clear();
 

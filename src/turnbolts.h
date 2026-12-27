@@ -64,7 +64,7 @@ inline constexpr Bolt kBolts[] = {
      {-0.0571f, -0.0059f, 0.4027f}, {-0.0306f, 0.0186f, 0.4193f}, 0.5312f, {0.0f, 0.0427f}, 1.10f, {0.4492f, 0.5180f}, {0.0f, 0.131982f, 0.378127f}, 1.1f,
      11, 490.0f,
      "sound/weapons/handheld/m40a5/m40a5_reload_bolt_wave", 0.38f, 0.56f, 0.88f, 0.92f,
-     "sound/weapons/handheld/m40a5/m40a5_reload_long_wave", 0.58f, 1.31f, 2.32f, 3.09f, 3.35f, "not yet: Night Shift (its night scope's thermal picture first)"},
+     "sound/weapons/handheld/m40a5/m40a5_reload_long_wave", 0.58f, 1.31f, 2.32f, 3.09f, 3.35f, "held: m40a5rows.h (its bolt and its magazine by hand: bolt40.h)"},
     // The SV-98 (Kaffarov's mercenary snipers, rarely within reach; its PKS-07).
     {"SV-98", "weapons/sv98/sv98", 16866, 2, 1, 3, 0, 17598, 678, 16866, {0.0000355911f, -0.0270628f, 0.00585985f},
      {-0.0512f, 0.0192f, 0.3904f}, {-0.0320f, 0.0387f, 0.4099f}, 0.5166f, {0.0f, 0.0498f}, 1.22f, {0.4554f, 0.5463f}, {0.0f, 0.128729f, 0.398204f}, 1.25f,

@@ -12,10 +12,15 @@
 #include <new>
 
 #include "config.h"
+#include "eyetonerun.h"
+#include "fullcam.h"
+#include "lensfitrun.h"
 #include "log.h"
 #include "overlay.h"
+#include "rimshift.h"
 #include "scopeview.h"
 #include "shaders.h"
+#include "tankseat.h"
 #include "views.h"
 
 // What the shaders do (fxc /dumpbin of the game's own, 2026-11-12):
@@ -594,9 +599,13 @@ bool Wanted() {
 }
 
 std::atomic<bool> g_anyShader{false};
+std::atomic<bool> g_sight{false};  // (SetSight)
+std::atomic<int> g_sightSaid{0};
+std::atomic<bool> g_rim{false}, g_rimSaid{false};  // (SetRim)
+std::atomic<bool> g_toneTaken{false};  // (TakeTone)
 
 void Refresh() {
-    const bool on = Wanted() && g_anyShader.load(std::memory_order_relaxed);
+    const bool on = (Wanted() || g_sight.load(std::memory_order_relaxed) || g_rim.load(std::memory_order_relaxed) || g_toneTaken.load(std::memory_order_relaxed) || eyetonerun::On()) && g_anyShader.load(std::memory_order_relaxed);
     if (!detail::g_on.exchange(on, std::memory_order_relaxed) || on)
         return;
     Forget();  // switched off: nothing followed or kept from here on
@@ -655,6 +664,7 @@ constexpr UINT kColorScaleAt = 160, kGrainAt = 288;
 struct EyeTone {
     float colorScale[4] = {}, grain[4] = {};
     bool have = false;
+    ULONGLONG when = 0;
 };
 std::mutex g_toneMutex;
 EyeTone g_tone[2];          // the last of each eye; under g_toneMutex
@@ -675,6 +685,7 @@ void NoteEyeTone(uint8_t* bytes, UINT size) {
     std::memcpy(t.colorScale, bytes + kColorScaleAt, sizeof(t.colorScale));
     std::memcpy(t.grain, bytes + kGrainAt, sizeof(t.grain));
     t.have = true;
+    t.when = GetTickCount64();
     if (eye == 0) {
         g_leftFresh = true;
         return;
@@ -1185,9 +1196,42 @@ bool InstallHooks(const Targets& t, bool mapFollowed) {
     return ok;
 }
 
-void NoteShader(ID3D11PixelShader* ps, uint64_t checksum) {
+namespace {
+Targets g_kept{};
+bool g_keptThere = false, g_keptMapFollowed = false;
+
+// The kept targets hooked while the game runs, once: only Present's thread calls it (SetTest, TakeTone), before the pin is switched on (Refresh), so no draw takes a copy
+// before every write is followed. Each enabled by itself: MH_ALL_HOOKS would switch on what other parts of the mod keep off.
+void HookLate() {
+    if (!g_keptThere)
+        return;
+    g_keptThere = false;
+    bool ok = InstallHooks(g_kept, g_keptMapFollowed);
+    g_hooked.store(false, std::memory_order_relaxed);
+    static_assert(sizeof(Targets) % sizeof(void*) == 0);
+    void* const* const all = reinterpret_cast<void* const*>(&g_kept);
+    for (size_t i = 0; ok && i < sizeof(Targets) / sizeof(void*); ++i)
+        if (all[i]) {
+            const MH_STATUS s = MH_EnableHook(all[i]);
+            ok = s == MH_OK || s == MH_ERROR_ENABLED;  // (the deferred contexts' the same function: on already)
+        }
+    g_hooked.store(ok, std::memory_order_relaxed);
+    Log(ok ? "Post pin: the writes of constant buffers followed from here on, for the eyes' exposure and film grain (weapon.txt eyefx, thermal); its own scaling as it was"
+           : "Eye tone: NOT WORKING: the writes of constant buffers can't be followed, so both eyes stay as the game has each");
+}
+}  // namespace
+
+void KeepTargets(const Targets& t, bool mapFollowed) {
+    g_kept = t;
+    g_keptMapFollowed = mapFollowed;
+    g_keptThere = true;
+}
+
+void NoteShader(ID3D11PixelShader* ps, uint64_t checksum, const void* code, size_t size) {
     const auto p = reinterpret_cast<uintptr_t>(ps);
     const int kind = KindOfChecksum(checksum);
+    if (kind == kVignette || kind == kClearMiddle)
+        rimshift::NoteShader(ps, checksum, code, size);
     std::lock_guard lock(g_shaderMutex);  // shaders are made seldom; the draws only read
     // A pointer the driver hands out again is the new shader's: an old entry for it goes.
     for (int i = 0; i < kMostShaders; ++i)
@@ -1268,9 +1312,45 @@ void NoteUpload(ID3D11DeviceContext* ctx, ID3D11Resource* resource, const void* 
         1, std::memory_order_relaxed);
 }
 
+bool EyeExposure(int eye, float& scale) {
+    if (eye != 0 && eye != 1)
+        return false;
+    std::lock_guard lock(g_toneMutex);
+    const EyeTone& t = g_tone[eye];
+    if (!t.have || GetTickCount64() - t.when > 1000 || !std::isfinite(t.colorScale[0]) || t.colorScale[0] <= 0.0f)
+        return false;
+    scale = t.colorScale[0];
+    return true;
+}
+
 void SetGrainPin(bool on) {
     if (g_grainPin.exchange(on) != on)
         Log("Post pin: the right eye's film grain offset %s", on ? "made the left eye's of the same frame (grainpin 1)" : "as the game has it (grainpin 0)");
+}
+
+void SetSight(bool on) {
+    if (g_sight.load(std::memory_order_relaxed) == on)
+        return;
+    g_sight.store(on, std::memory_order_relaxed);
+    g_sightSaid.store(0, std::memory_order_relaxed);
+    Refresh();
+}
+
+void SetRim(bool on) {
+    if (g_rim.exchange(on, std::memory_order_relaxed) == on)
+        return;
+    g_rimSaid.store(false, std::memory_order_relaxed);
+    if (on)
+        HookLate();
+    Refresh();
+}
+
+void TakeTone(bool on) {
+    if (g_toneTaken.exchange(on, std::memory_order_relaxed) == on)
+        return;
+    if (on)
+        HookLate();
+    Refresh();
 }
 
 void SetTest(int value) {
@@ -1279,6 +1359,8 @@ void SetTest(int value) {
     if (value < -1)
         value = -1;
     const int was = g_test.exchange(value);
+    if (eyetonerun::On())
+        HookLate();  // (nothing where they were hooked at the start)
     Refresh();
     if (was != value) {
         if (value < 0)
@@ -1295,7 +1377,11 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
     if (scopeview::Drawing())
         return;  // the scope's own picture: its angle isn't the eyes'
     float fov = 0.0f;
-    const float factor = Factor(fov);
+    const bool sight = g_sight.load(std::memory_order_relaxed), rim = g_rim.load(std::memory_order_relaxed);
+    float factor = Wanted() ? Factor(fov) : 0.0f;
+    const bool scaled = factor != 0.0f;
+    if (!scaled && (sight || g_toneTaken.load(std::memory_order_relaxed) || rim || eyetonerun::On()))
+        factor = 1.0f;  // (the sight's own copy, or the tone map's for the eyes' exposure and grain alone: nothing scaled)
     if (factor == 0.0f) {
         if (g_anyBuffer.load(std::memory_order_relaxed))
             Forget();  // back at the base: nothing followed
@@ -1313,9 +1399,15 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
         else
             g_censusOn.store(false, std::memory_order_relaxed);
     }
+    // (Nothing scaled, at 100 degrees or less: the tone map alone, and in a picture made for its eye's lens the suppression blur too: its clear middle has to lie straight ahead.)
+    lensfit::Rim fit;
+    const int eye = overlay::EyePicturesSoFar() - (kind == kClearMiddle ? 1 : 0);
     if (kind < 0 || kind >= kKinds)
         return;
-    if (g_loggedFactor.exchange(Bits(factor)) != Bits(factor))
+    const bool fitted = (eye == 0 || eye == 1) && lensfitrun::RimFor(eye, fit);
+    if ((!scaled && kind != kVignette) && !fitted)
+        return;
+    if (scaled && g_loggedFactor.exchange(Bits(factor)) != Bits(factor))
         Log("Post pin: the picture %.2f degrees wide: the vignette's and the suppression blur's clear middle's reach (.xy) scaled by %.5f, so each is as at 100 "
             "degrees at every angle from the middle",
             fov * 57.2957795f, factor);
@@ -1407,6 +1499,19 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
         game->Release();
         return;
     }
+    // In a picture made for its eye's lens (lensfitrun.h): the middle straight ahead, by the same shader with its middle moved, and the vignette as far out as the picture goes.
+    // (The tone map is the picture of the eye being drawn; the blur's clear middle is laid over it once it's on the window.) Not made yet: as it was.
+    // At every width, a player's own narrower one too: the pictures are moved there all the same.
+    ID3D11PixelShader* moved = nullptr;
+    if (fitted && rimshift::For(shaders::ChecksumOf(ps), eye, fit.x, fit.y, moved)) {
+        if (kind == kVignette)
+            factor = fit.reach;
+        static std::atomic<int> s_said[kKinds][2];
+        const int now = 1 + static_cast<int>(1000.0f * fit.x) + 1000 * static_cast<int>(1000.0f * fit.y);
+        if (s_said[kind][eye].exchange(now, std::memory_order_relaxed) != now)
+            Log("Post pin: %s in the %s eye's picture about straight ahead (%.4f %.4f of it)%s, its reach (.xy) times %.5f", kNames[kind], eye ? "right" : "left", fit.x, fit.y,
+                moved ? "" : ", where the game has it", factor);
+    }
     ID3D11Buffer* own = OwnBuffer(ctx, blob->size);
     if (!own) {
         game->Release();
@@ -1427,14 +1532,29 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
     std::memcpy(bytes, blob->bytes.get(), blob->size);
     LogValues(kind, bytes, blob->size, factor);
     if (kind == kVignette)
-        NoteEyeTone(bytes, blob->size);  // each eye's exposure and grain (and "grainpin")
+        eyetonerun::Draw(ps, overlay::EyePicturesSoFar(), bytes, blob->size);  // (weapon.txt "eyefx", "eyeexposure", "eyegrain": both eyes' made alike)
+    if (kind == kVignette)
+        NoteEyeTone(bytes, blob->size);  // each eye's exposure and grain as it is drawn with, so after the line above (and "grainpin")
     float xy[2];
     std::memcpy(xy, bytes + kOffset[kind], sizeof(xy));
     xy[0] *= factor;
     xy[1] *= factor;
     std::memcpy(bytes + kOffset[kind], xy, sizeof(xy));
+    if (sight && kind == kVignette) {
+        const int left = tankseat::LeaveSightEffect(reinterpret_cast<float*>(bytes), blob->size / 4);
+        if (left & ~g_sightSaid.fetch_or(left, std::memory_order_relaxed))
+            Log("Post pin: the tank's sight: its %s left out of the picture (weapon.txt tankbars 1: as the game draws them)",
+                left == 3 ? "black bars and scan lines" : left == 1 ? "black bars" : "scan lines");
+    }
+    if (rim && kind == kVignette && fullcam::LeaveRim(reinterpret_cast<float*>(bytes), blob->size / 4) && !g_rimSaid.exchange(true))
+        Log("Post pin: the pod's camera: its dark rim left out of the picture (weapon.txt podrim 1: as the game draws it)");
     ctx->UpdateSubresource(own, 0, nullptr, bytes, 0, 0);
     ctx->PSSetConstantBuffers(0, 1, &own);
+    if (moved) {
+        ps->AddRef();
+        m_shader = ps;
+        ctx->PSSetShader(moved, nullptr, 0);
+    }
     g_pinned[kind].fetch_add(1, std::memory_order_relaxed);
     g_scaledBy[blob->way][viaList].fetch_add(1, std::memory_order_relaxed);
     m_ctx = ctx;
@@ -1442,6 +1562,11 @@ void Pin::Begin(ID3D11DeviceContext* ctx, UINT count) {
 }
 
 void Pin::End() {
+    if (m_shader) {
+        m_ctx->PSSetShader(m_shader, nullptr, 0);
+        m_shader->Release();
+        m_shader = nullptr;
+    }
     m_ctx->PSSetConstantBuffers(0, 1, &m_game);
     m_game->Release();
     m_game = nullptr;

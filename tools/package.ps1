@@ -1,6 +1,6 @@
 # Makes the release a player downloads: a clean build of one commit, laid out as tools\launch_vr.ps1 expects, with the settings the mod is
 # played with (god mode on, holsters on since 0.1.4: pre-alpha), START HERE.txt and the third-party licences, zipped. Nothing of the game's own (no
-# sounds: the launcher makes them on the player's PC from their own copy of the game), no logs, no dumps, nothing private.
+# sounds: the mod makes them on the player's PC from their own copy of the game), no logs, no dumps, nothing private.
 #   tools\package.ps1 [-Commit HEAD] [-Version 0.1.0-prealpha] [-Worktree <folder>] [-Builder <bat>] [-SettingsFrom <folder>] [-Out <folder>]
 #                     [-Forbid <word>,<word>] [-WithGunShapes] [-NoBuild]
 # -Worktree: a git worktree of this repository the commit is checked out in and built in (made when it isn't there; it must hold no
@@ -8,7 +8,7 @@
 #   Release); without one, this script builds it as build.bat does, with this repository's own fetched OpenXR SDK and MinHook when
 #   build\_deps has them. -SettingsFrom: the folder the played settings and what the mod learned are read from (bf3vr.ini, grip.txt,
 #   pistol.txt, aimroute.txt, m320grip.bin; default build\). -WithGunShapes: the guns' collision shapes too (build\guns\*.bin, about
-#   70 MB; made from the game's meshes: left out by default, the mod makes each on the player's PC with build\gunshape.exe). -NoBuild: package the worktree's build as it is (it must be of that commit).
+#   70 MB; made from the game's meshes: left out by default, the mod makes each itself on the player's PC). -NoBuild: package the worktree's build as it is (it must be of that commit).
 #   -Forbid: words no file of the package may hold (names that must never ship), besides this PC's folders and users' folders.
 # Writes <Out>\BF3-VR-<Version>\ and <Out>\BF3-VR-<Version>.zip (default Out: dist\, which git ignores).
 param(
@@ -77,14 +77,15 @@ if (-not $NoBuild) {
                   "cmake -S `"$Worktree`" -B `"$wtBuild`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl $fetched && cmake --build `"$wtBuild`"")
         if ($LASTEXITCODE -ne 0) { Fail "the build failed (exit $LASTEXITCODE)" }
     }
-    foreach ($name in 'bf3vr.dll', 'injector.exe', 'gamesounds.exe', 'gunshape.exe') {
+    foreach ($name in 'bf3vr.dll', 'injector.exe') {
         $f = Join-Path $wtBuild $name
         if (-not (Test-Path $f)) { Fail "the build made no $name" }
         if ((Get-Item $f).LastWriteTime -lt $started.AddSeconds(-5) -and $Builder) { Say "  ($name was already up to date in the worktree's build)" }
     }
 }
-# (gunshape.exe: the mod makes each gun's collision shape with it on the player's PC, from their own copy of the game: src\shapemake.h)
-$binaries = foreach ($name in 'bf3vr.dll', 'injector.exe', 'gamesounds.exe', 'gunshape.exe') {
+# (gamesounds.exe and gunshape.exe aren't among them since 2026-12-22: the mod makes its sounds and the guns' collision shapes itself, src\soundmake.h and
+# src\shapemake.h, and starts no program; those two are ours alone now)
+$binaries = foreach ($name in 'bf3vr.dll', 'injector.exe') {
     $f = Join-Path $wtBuild $name
     if (-not (Test-Path $f)) { Fail "$f isn't there (build it, or leave out -NoBuild)" }
     $f
@@ -137,7 +138,7 @@ CopyText (Join-Path $Worktree 'Start BF3 VR.bat') (Join-Path $dist 'Start BF3 VR
 CopyText (Join-Path $Worktree 'Start BF3 VR (VDXR).bat') (Join-Path $dist 'Start BF3 VR (VDXR).bat')
 foreach ($doc in 'README.md', 'CHANGELOG.md', 'LICENSE') { if (Test-Path (Join-Path $Worktree $doc)) { CopyText (Join-Path $Worktree $doc) (Join-Path $dist $doc) } }
 CopyText (Join-Path $Worktree 'Make a report.bat') (Join-Path $dist 'Make a report.bat')
-foreach ($script in 'launch_vr.ps1', 'gamesettings.ps1', 'resume.ps1', 'drawhunt.ps1', 'report.ps1') { CopyText (Join-Path $Worktree "tools\$script") (Join-Path $pkgTools $script) }
+foreach ($script in 'launch_vr.ps1', 'gamesettings.ps1', 'resume.ps1', 'drawhunt.ps1', 'report.ps1', 'startwatch.ps1') { CopyText (Join-Path $Worktree "tools\$script") (Join-Path $pkgTools $script) }
 
 # The settings the mod is played with. bf3vr.ini as it's played (the camera's and the look angles' places in the game, the picture's
 # size and angle, the shadows, the world's keeps), god mode on whatever it is now, any line naming a folder of this PC left out, and the
@@ -152,7 +153,7 @@ function DevKeysLine([string]$configCpp) {
 function ShippedIni([string[]]$iniLines, [string]$devKeys) {
     $kept = New-Object System.Collections.Generic.List[string]
     $kept.Add('; BF3 VR pre-alpha: the settings it is played with. God mode is on ([god] enabled=1; End switches it in game, and the choice is')
-    $kept.Add('; kept here). [window] size is the picture''s size per eye: lower it (2000, 1600) for a slower graphics card; the view gets narrower.')
+    $kept.Add('; kept here). [window] size is each eye''s picture in pixels: smaller (2000, 1600) is lighter for the graphics card and narrower, just as sharp; bigger alone is wider, not sharper. Sharper: size and [stereo] pixels_per_tangent multiplied alike (3200 with 1208.3). SteamVR''s and the headset''s own resolution settings don''t change it.')
     $section = ''
     $godDone = $false
     foreach ($line in $iniLines) {
@@ -215,12 +216,12 @@ Battlefield 3 VR <VERSION>: a pre-alpha test build
 A fan-made VR mod for the Battlefield 3 campaign on PC.
 
 PRE-ALPHA, PLEASE READ
+- Ten of the twelve missions play from start to end in VR, the tank's and the jet's among them.
+  Not there yet: Kaffarov, and The Great Destroyer from its train on.
 - God mode is ON by default, on purpose: enemy fire can't kill you, so you can try everything
-  without replaying the same fight. End on the keyboard switches it off and on.
-- Not for a normal play-through yet: four missions (Semper Fidelis, Operation Swordbreaker,
-  Uprising and Rock and a Hard Place) play from start to end in VR, Operation Guillotine has
-  been played but not yet all the way through, most others haven't been played in VR yet.
-  Expect rough edges and the odd crash.
+  without fighting the same fight again. End on the keyboard switches it off and on.
+- Not everything was tried in the game yet. README.md has a list, "On, but not tried in the game
+  yet", with the words that switch things off. Expect rough edges and the odd crash.
 - The launcher sets the game's graphics settings to the ones the mod was tuned with, at every
   start (build\gamesettings.txt: change a value there to keep one of yours). Your monitor's
   resolution stays yours; your old settings file is kept once as PROF_SAVE_profile.before-bf3vr.
@@ -238,11 +239,13 @@ INSTALL (ONCE)
    Documents and the desktop is best). Keep the folder together.
 3. If your antivirus removes build\injector.exe or build\bf3vr.dll: the mod loads itself into the
    running game, which some antivirus programs distrust (Windows Security calls the injector a
-   trojan by a machine-learning guess: a false alarm). Let just this folder be: Windows Security,
-   Virus & threat protection, Manage settings, Exclusions, Add an exclusion, Folder, this folder
-   (Start BF3 VR.bat opens those settings for you when it finds the injector gone). Never switch
-   the antivirus off, and avoid "Allow on device": it allows that whole detection name. Then unzip
-   again into the same folder.
+   trojan by a machine-learning guess: a false alarm). Tell it to leave just this folder alone:
+   Windows Security, Virus & threat protection, Manage settings, Exclusions, Add an exclusion,
+   Folder, this folder (Start BF3 VR.bat opens those settings for you when it finds the injector
+   gone). Never switch the antivirus off, and avoid "Allow on device": it allows that whole
+   detection name. Then unzip again into the same folder.
+You had an older version? Unzip into a new folder and start from there. Lines of your own in
+build\weapon.txt you copy over by hand. The old build\bf3vr.ini you can copy over as it is.
 
 PLAY
 1. Turn the headset on and connect it to SteamVR (a Quest: Steam Link, Virtual Desktop, or Quest
@@ -251,8 +254,11 @@ PLAY
    Virtual Desktop players can instead use VDXR, Virtual Desktop's own runtime (no SteamVR;
    tested on a Quest Pro and a Quest 3): double-click "Start BF3 VR (VDXR).bat" in step 2.
 2. Double-click "Start BF3 VR.bat". If Windows asks, click Run (or More info, Run anyway).
-   Leave its window open. The first time it also makes the mod's sounds from your own copy of the
-   game (about a minute, once).
+   Leave its window open: it says what it's doing, and whether the mod's sounds are ready (the
+   mod makes them itself, from your own copy of the game).
+   Nothing comes? The first time, Steam may wait for a click of yours on a page of its own ("VR
+   Theater Screen"), on the monitor or in the headset, in SteamVR's dashboard. The launcher's
+   window says so. Click the button to continue, not Cancel. The page comes only once.
 3. In Battlelog (it opens in your browser): sign in if it asks, then click PLAY CAMPAIGN.
 4. The first time only: in the game's menu click START NEW CAMPAIGN (or RESUME CAMPAIGN).
    From then on the launcher window clicks RESUME CAMPAIGN for you.
@@ -265,44 +271,67 @@ your PC, your copy of the game (Steam's or the EA app's) and the last start, wit
 details taken out. Send that one file when you ask for help.
 
 CONTROLS (they work while the game's window is in front on the PC)
-  Triggers                fire the gun in that hand; on a charging handle, lever or slide:
-                          grab it, pull back, let go
-  Grip                    hold the gun (let go and it drops); the other grip at its front: two hands
+  Grip                    holds the gun: let go and it drops. The other grip, at its front: both
+                          hands on it
+  Trigger                 fires the gun in that hand; on a lever, a handle or a pistol's slide:
+                          takes hold of it, pull back, let go
   Grip at your belly      a fresh magazine: push it into the gun
-  Grip near a gun on the ground, or a hand lowered towards it: it flies into your hand
-  Holsters                main gun on your right shoulder, a second gun and the rocket launcher
-                          on your left (the launcher behind your neck when a second gun is
-                          there). Either hand:
-                          squeeze the grip there to draw, open it there to put the gun away.
-                          A gun off the ground goes onto a shoulder only when you put it there.
-                          "holsters 0" in build\holsters.txt switches them off.
-  Either grip, when the game shows a key to press (a scripted fight, jump or climb):
-                          presses the key the game waits for; keep squeezing where it wants
-                          the key hammered. In a fight a grip already held counts. In ordinary
-                          play let go and squeeze again, either hand (the gun isn't dropped
-                          meanwhile). "qte 0" in build\weapon.txt switches that off.
-  Empty hand at a door, a wire or a gun the game hands you (the AT4): reach for it and hold
-                          the grip (the button the game shows works too). The AT4 needs both
-                          hands empty: drop the rifle or put it on a shoulder first, then reach
-                          and hold the grip, or hold X (Index: left A).
-  Left stick              walk (click: sprint)
-  Right stick             turn; flick down: crouch; flick down and hold: prone; flick up: stand
-  Right stick's click     jump (crouched or prone: stand up); held 1 s: recenter; in the
-                          game's menus: Enter (it picks the row that's lit)
+  Grip at a gun on the ground: touch it, squeeze, and it's in your hand
+  Grip at a shoulder      draws the gun there; let go of a gun there, and it stays. Main gun on the
+                          right, a second gun or the rocket launcher on the left (with a second
+                          gun there, the launcher hangs behind your neck). At a shoulder that's
+                          taken, the gun falls. "holsters 0" in build\holsters.txt: no holsters
+  Grip at your left ribs  the knife, with no gun in your hands. Its point kills: push it in, or
+                          throw it. After five seconds it's back in its sheath
+  Either grip, when a sign shows [GRIP]: a fight, a jump, a climb. Squeeze once, hold, or again
+                          and again, as it shows. In ordinary play let go first and squeeze
+                          afresh (the gun isn't dropped meanwhile)
+  A free hand's grip      one quick click opens a door or cuts a wire, wherever the hand is. The
+                          AT4 needs both hands empty: put your rifle on a shoulder first
+  Left stick              walk; one click: sprint, until you ease the stick back
+  Right stick             turn; flick down: crouch; hold down: lie down; flick up: stand up
+  Right stick's click     jump (crouched or lying: stand up); held 1 s: recenter
   Magazine button         tap: drop the magazine; hold: the game's own reload, or "HOLD [R]"
                           (Quest: X; Index: left A; Steam Frame: X); on the Quest and the
-                          Index also the right A, with the gun in your right hand by its grip
+                          Index also the right A, with the gun in your right hand
   Use (the game's E)      Quest: Y; Index: left B; Steam Frame: Y. Hold it 0.7 s: switch weapons
   Jump (the game's Space) the right stick's click (A never jumps)
-  Keyboard                F8 VR view / flat screen, F9 recenter, End god mode off / on,
-                          Page Up / Page Down held half a second with the headset on: the
-                          picture's zoom (double vision, a world too big or small;
-                          remembered) (with the game's window in front)
+  B (right hand)          tap: the gun's next fire mode; hold 1.5 s: the pause menu, with VR
+                          SETTINGS beside it. Point with a hand, its trigger is the click
+  Claymore (Night Shift)  grip at the right side of your chest; hold it over the ground and pull
+                          that hand's trigger
+  Grenade                 grip at the left side of your chest, the pin with the other hand's
+                          trigger, then throw
+  Ladders                 walk into one, squeeze its sides or rungs with empty hands, pull down
+  Keyboard                F8 VR view / flat screen, F9 recenter, End god mode off / on, Home one
+                          eye or both on the monitor, Page Up / Page Down held half a second
+                          with the headset on: the picture's zoom (double vision, a world too
+                          big or small; remembered)
   No aim button: bring the gun up to your eye and look through its sights.
+  Another controller (Reverb G2, Windows Mixed Reality, Vive, Pico 4)? README.md has its buttons.
+
+  A mounted gun           keep grip squeezed at its handles, one hand or both; either trigger fires
+  The tank                left stick drives, its click is the boost; right stick turns the turret,
+                          right trigger fires, left trigger held zooms, A (right hand) changes
+                          between cannon and machine gun
+  The tank's inside       new: squeeze both grips beside your face and push your arms out, and you
+                          sit back in it. Pull its upper screen to your face to go back. On its
+                          plate sits a toy dinosaur, yours to play with
+  The jet                 your head aims; right trigger fires, left trigger throws flares; flick
+                          the left stick left for the gun, right for the missiles; takeoff: a real
+                          thumbs up, or the use button
+  The jet's camera        right stick aims, left trigger goes closer, right trigger fires
+
+SWITCH THINGS ON AND OFF
+Nearly everything has a word. Write it on a line of its own in build\weapon.txt (with Notepad, also
+while the game runs); take the line out, and all is as it was. README.md has the words, under
+"Switch things on and off".
 
 WORTH TRYING
-Operation Swordbreaker's parking lot: stand beside the van, facing it, when the RPG hits it:
-its blast throws you back ("vanknock 0" in build\weapon.txt switches that off).
+- Lay an empty hand on a wall, a car or a desk, and slide it round the edge.
+- Operation Swordbreaker's parking lot: stand beside the van, facing it, when the rocket hits it.
+  The blast throws you back ("vanknock 0": only at the van's two ends, as in the plain game).
+- Going Hunting: give the deck crew a thumbs up. They have waited since 2011.
 
 CAMPAIGN ONLY: the mod refuses to load into multiplayer or co-op. Never use it online. Once in,
 it stays in that game until it closes: close the game before you play online, and never join a
@@ -313,12 +342,10 @@ The launcher window says what to do. If it can't find Battlefield 3 by itself, i
 game's folder (the one with bf3.exe in it): paste it and press Enter. If the game starts but VR
 doesn't work, it freezes, or the headset stays black in a level: open build\launch.log. It says
 step by step whether the VR launch worked (8 steps, the last a level in the headset), and what to
-try for a step that failed. Its lines are also in build\bf3vr.log, starting with LAUNCH.
-README.md has the full
-controls, what to expect in each mission and a troubleshooting list. To report a problem, open
-an issue at
+try for a step that failed. README.md has the full controls, what to expect in each mission and a
+troubleshooting list. To report a problem, open an issue at
 https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/issues
-and attach build\bf3vr.log and build\injector.log (copy them first: the next start replaces them).
+and attach the "BF3 VR report.txt" that "Make a report.bat" makes: the logs are in it.
 '@
 WriteText (Join-Path $dist 'START HERE.txt') $startHere.Replace('<VERSION>', $Version)
 
@@ -379,7 +406,7 @@ try {
 # and a zip without it came out as if all was well).
 $zipRead = [IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = @($zipRead.Entries | ForEach-Object { $_.FullName }) } finally { $zipRead.Dispose() }
-foreach ($must in 'build/injector.exe', 'build/bf3vr.dll', 'build/gamesounds.exe', 'build/gunshape.exe', 'build/gamesettings.txt', 'Start BF3 VR.bat', 'Start BF3 VR (VDXR).bat', 'Make a report.bat', 'tools/report.ps1', 'tools/launch_vr.ps1', 'tools/gamesettings.ps1') {
+foreach ($must in 'build/injector.exe', 'build/bf3vr.dll', 'build/gamesettings.txt', 'Start BF3 VR.bat', 'Start BF3 VR (VDXR).bat', 'Make a report.bat', 'tools/report.ps1', 'tools/launch_vr.ps1', 'tools/gamesettings.ps1', 'tools/startwatch.ps1') {
     if ($inZip -notcontains "$name/$must") { $zipProblems += "$must isn't in the zip" }
 }
 if ($zipProblems) {

@@ -23,6 +23,7 @@ struct Eye {
     float tanHalfFovY = 0.0f;   // tan of half the angle top to bottom
     float aspect = 1.0f;        // the picture's width over its height
     float nearPlane = 0.06f;    // metres (the game's own 6 cm)
+    float right = 0.0f, up = 0.0f;  // how far the eye's window was moved (views.h OffCentre: shares of the picture's width and height); 0 0 centred
 };
 
 struct Clip4 {
@@ -49,8 +50,9 @@ inline bool Clip(const Pose& head, const Eye& eye, const V3& point, Clip4& out) 
     const float depth = -p.z;
     if (!(depth >= eye.nearPlane) || !std::isfinite(p.x) || !std::isfinite(p.y))
         return false;
-    out.x = p.x / (eye.tanHalfFovY * eye.aspect);
-    out.y = p.y / eye.tanHalfFovY;
+    // (A window moved right has what's straight ahead that much left of its middle: a share of the picture is two of clip space.)
+    out.x = p.x / (eye.tanHalfFovY * eye.aspect) - 2.0f * eye.right * depth;
+    out.y = p.y / eye.tanHalfFovY - 2.0f * eye.up * depth;
     out.w = depth;
     out.z = depth * 0.5f;
     return true;

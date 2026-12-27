@@ -9,13 +9,25 @@
 #include <cstring>
 
 #include "camera.h"
+#include "fardetail.h"
+#include "fullcamrun.h"
 #include "gamebuild.h"
 #include "cockpit.h"
 #include "headmove.h"
+#include "jethuddraw.h"
+#include "jetseat.h"
 #include "skin.h"
 #include "input.h"
+#include "tankrun.h"
 #include "log.h"
 #include "mountseat.h"
+#include "podhalf.h"
+#include "podrun.h"
+#include "proneaimrun.h"
+#include "roofrun.h"
+#include "seatroomrun.h"
+#include "jetgripsrun.h"
+#include "viewturn.h"
 
 namespace {
 
@@ -32,7 +44,7 @@ constexpr uint8_t kBuildViewsStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81
 constexpr size_t kViewSize = 0x1100;
 constexpr size_t kMainCamera = 0x30, kCullCamera = 0x4B0, kFirstPersonCamera = 0x930, kCameraSize = 0x480;
 constexpr size_t kFovPair = 0x48, kAspect = 0x58;
-constexpr size_t kViewport = 0x10;  // x, y, width, height (int32 each)
+constexpr size_t kViewport = 0x10;  // x, y, width, height (16 bits each: its second 32-bit word read 157288800 = 0x09600960, 2400 and 2400)
 
 // GameRenderSettings, as the view builder reads it: [[bf3.exe+1F84D78]+0x3C], recognised by its
 // vtable; SplitScreenTestViewCount at +0x40 (BF3's type tables).
@@ -44,13 +56,32 @@ using BuildViewsFn = void(__fastcall*)(void* self, void* edx, void* source, uint
 BuildViewsFn g_buildViews = nullptr;
 bool g_hooked = false;
 std::atomic<bool> g_want{false}, g_active{false};
+std::atomic<bool> g_one{false};  // the pod's screen: one view asked for in per-eye stereo (SetOne; podrun.h)
 std::atomic<float> g_offset[2] = {0.0f, 0.0f};
-std::atomic<float> g_fov{0.0f};  // what the eyes were last built with
+std::atomic<float> g_fov{0.0f};  // what the eyes were last built with, as the headset shows it
+std::atomic<float> g_drawnFov{0.0f};  // the same as drawn: narrower in the tank's own zoom alone
 std::atomic<int32_t> g_rightAt{0};  // where the game put the second view (x), before MakeEyes moved it
 std::atomic<float> g_nearPlane{0.0f};  // weapon.txt "nearplane": metres, for a test; 0 the game's own (6 cm), which is what the eyes have
 // weapon.txt "offcentre": how far each eye's window is moved outward and down (shares of its own width and height: two floats kept as one number, so both change together); 0 0 not
 // at all.
 std::atomic<uint64_t> g_offCentre{0};
+// Where the move comes from (views::OffCentreFrom: weapon.txt's numbers, "auto", no line), and the headset's own field's move (outward, down: SetHeadsetField) with whether the
+// headset needs it.
+std::atomic<int> g_offCentreFrom{static_cast<int>(views::OffCentreFrom::kDefault)};
+std::atomic<uint64_t> g_headsetOffCentre{0};
+std::atomic<bool> g_headsetNeeds{false};
+
+// The move asked for now: weapon.txt's numbers, else the headset's own field's where the line says "auto" or, with no line, where the headset needs it (else 0 0).
+views::OffCentreFrom AskedOffCentre(float& outward, float& down) {
+    const auto from = static_cast<views::OffCentreFrom>(g_offCentreFrom.load(std::memory_order_relaxed));
+    const bool headset = from == views::OffCentreFrom::kAuto || (from == views::OffCentreFrom::kDefault && g_headsetNeeds.load(std::memory_order_relaxed));
+    const uint64_t packed = (from == views::OffCentreFrom::kGiven ? g_offCentre : g_headsetOffCentre).load(std::memory_order_relaxed);
+    float both[2] = {};
+    if (from == views::OffCentreFrom::kGiven || headset)
+        std::memcpy(both, &packed, sizeof(both));
+    outward = both[0], down = both[1];
+    return from;
+}
 // Each eye's window as last built with the mod's move in it (to the right and up: the game's own numbers), for what the headset is told; whether the mod moved it at all.
 std::atomic<float> g_window[2][2] = {};
 std::atomic<bool> g_windowMoved{false};
@@ -62,6 +93,9 @@ bool g_haveCameras = false;
 uint32_t g_builds = 0;
 // Each eye's picture as the first view's viewport was last built (views::EyeSize): width and height kept as one number, so both change together.
 std::atomic<uint64_t> g_eyeSize{0};
+
+constexpr int32_t kLeastEye = 256, kMostEye = 16384;
+bool IsEyeSize(int32_t w, int32_t h) { return w >= kLeastEye && w <= kMostEye && h >= kLeastEye && h <= kMostEye; }
 
 bool LooksLikeFov(float v) { return v > 0.2f && v < 2.8f; }
 
@@ -75,9 +109,9 @@ void WriteFov(uint8_t* camera, float fov) {
     auto f = reinterpret_cast<float*>(camera + kFovPair);
     if (fov > 0.0f && LooksLikeFov(f[0]) && LooksLikeFov(f[1])) {
         const float test = g_detailFov.load(std::memory_order_relaxed);
-        const float detail = test > 0.0f ? test : g_detailBase.load(std::memory_order_relaxed);
+        const float detail = test > 0.0f ? test : tankrun::Narrowed(g_detailBase.load(std::memory_order_relaxed));  // (the tank's zoom: finer with it)
         f[0] = fov;
-        f[1] = detail > 0.0f ? detail : fov;
+        f[1] = test > 0.0f ? test : fardetail::Angle(detail > 0.0f ? detail : fov, fardetail::Now());  // (weapon.txt fardetail: 1, nothing changed)
     }
 }
 
@@ -141,10 +175,10 @@ void MoveWindows(uint8_t* const eye[2]) {
     static int s_state = 0;  // as last said: 0 centred, 1 moved, 2 asked for but these cameras' windows can't be moved
     static float s_said[4] = {};
     static bool s_saidFirstPerson = false;
-    float asked[2];
-    const uint64_t packed = g_offCentre.load(std::memory_order_relaxed);
-    std::memcpy(asked, &packed, sizeof(asked));
-    const float outward = asked[0], down = asked[1];
+    float outward = 0.0f, down = 0.0f;
+    const views::OffCentreFrom from = AskedOffCentre(outward, down);
+    static const char* const kFrom[] = {"weapon.txt offcentre", "offcentre auto: the headset's own field", "the headset's own field: a headset that needs it"};
+    const char* const why = kFrom[static_cast<int>(from)];
     const bool wanted = outward != 0.0f || down != 0.0f;
     bool leftover[3] = {}, movable[3] = {};
     for (int k = 0; k < 3; ++k) {
@@ -177,7 +211,7 @@ void MoveWindows(uint8_t* const eye[2]) {
     g_windowMoved.store(place, std::memory_order_relaxed);
     if (!wanted) {
         if (s_state != 0)
-            Log("Views: each eye's picture drawn centred again (weapon.txt offcentre 0 0): nothing written to the cameras' windows");
+            Log("Views: each eye's picture drawn centred again (%s: 0 0): nothing written to the cameras' windows", why);
         s_state = 0;
         return;
     }
@@ -186,9 +220,9 @@ void MoveWindows(uint8_t* const eye[2]) {
             const int k = movable[0] ? 1 : 0;
             uint32_t kind = 0;
             std::memcpy(&kind, eye[0] + kCameras[k] + kKind, sizeof(kind));
-            Log("Views: the eyes' pictures left centred (weapon.txt offcentre %.6f %.6f asked): the %s camera is not one whose window is known to move by its offset (kind %u, depth "
+            Log("Views: the eyes' pictures left centred (%s %.6f %.6f asked): the %s camera is not one whose window is known to move by its offset (kind %u, depth "
                 "along its back row %u, the game's own offset %.4f %.4f)",
-                outward, down, k == 0 ? "main" : "cull", kind, static_cast<unsigned>(eye[0][kCameras[k] + kDepthAlongBack]), s_kept[k].game[0], s_kept[k].game[1]);
+                why, outward, down, k == 0 ? "main" : "cull", kind, static_cast<unsigned>(eye[0][kCameras[k] + kDepthAlongBack]), s_kept[k].game[0], s_kept[k].game[1]);
         }
         s_state = 2;
         return;
@@ -200,18 +234,21 @@ void MoveWindows(uint8_t* const eye[2]) {
     }
     const float* gameOwn = s_kept[0].game;
     const bool firstPerson = movable[2];
-    if (s_state != 1 || s_said[0] != outward || s_said[1] != down || s_said[2] != gameOwn[0] || s_said[3] != gameOwn[1] || s_saidFirstPerson != firstPerson) {
+    static views::OffCentreFrom s_saidFrom = views::OffCentreFrom::kGiven;
+    if (s_state != 1 || s_said[0] != outward || s_said[1] != down || s_said[2] != gameOwn[0] || s_said[3] != gameOwn[1] || s_saidFirstPerson != firstPerson ||
+        s_saidFrom != from) {
         float left[4], right[4];
         WindowAngles(eye[0] + kMainCamera, left);
         WindowAngles(eye[1] + kMainCamera, right);
         const auto* main = reinterpret_cast<const float*>(eye[0] + kMainCamera);
-        Log("Views: each eye's picture drawn off-centre (weapon.txt offcentre %.6f %.6f): its window moved that share of its width outward and of its height down, on the game's own "
+        Log("Views: each eye's picture drawn off-centre (%s %.6f %.6f): its window moved that share of its width outward and of its height down, on the game's own "
             "offset of %.4f %.4f, in its main and cull cameras%s; the left eye's picture reaches %.2f degrees left, %.2f right, %.2f up, %.2f down, the right eye's %.2f, %.2f, %.2f, "
             "%.2f (from an angle of %.2f degrees, aspect %.4f); the headset is told each eye's own",
-            outward, down, gameOwn[0], gameOwn[1], firstPerson ? " and its first-person camera" : " (not its first-person camera: another kind)", left[0], left[1], left[2], left[3],
+            why, outward, down, gameOwn[0], gameOwn[1], firstPerson ? " and its first-person camera" : " (not its first-person camera: another kind)", left[0], left[1], left[2], left[3],
             right[0], right[1], right[2], right[3], main[kFovPair / 4] * 57.29578f, main[kAspect / 4]);
         s_said[0] = outward, s_said[1] = down, s_said[2] = gameOwn[0], s_said[3] = gameOwn[1];
         s_saidFirstPerson = firstPerson;
+        s_saidFrom = from;
     }
     s_state = 1;
 }
@@ -235,20 +272,18 @@ void MakeEyes(uint8_t* views) {
         place[0] = 0;
     }
     // Each eye's picture: the first view's viewport (its own, never moved), for skyrays.cpp; said when it comes to a size not said last (a build without
-    // one between two with it says nothing more).
-    {
-        const auto* first = reinterpret_cast<const int32_t*>(eye[0] + kViewport);
-        const uint32_t w = first[2] > 0 && first[2] <= 16384 ? static_cast<uint32_t>(first[2]) : 0u;
-        const uint32_t h = first[3] > 0 && first[3] <= 16384 ? static_cast<uint32_t>(first[3]) : 0u;
-        // (A view the game is still filling in has stray numbers there, 4 x 32 or 4 x 61: one frame at a spawn or a switch, #102. No picture is that small.)
-        const uint64_t size = w >= 64 && h >= 64 ? (static_cast<uint64_t>(w) << 32 | h) : 0u;
-        if (size || !w || !h)
-            g_eyeSize.store(size, std::memory_order_relaxed);
+    // one between two with it says nothing more). Its numbers are 16 bits each: read as 32-bit ones it said "7 x 6" in every log from 2026-11-25 to
+    // 2026-12-17 (the sky's rays never went in: "the eyes' pictures 7 x 6" against the sky's 2400 x 2400, the Pimax player's off-centre sky the game's).
+    // Nothing under 256 (kLeastEye) is one: the last good size stays (the first build of two views after the pod's one, 2026-12-21 21:20).
+    if (const auto* first = reinterpret_cast<const uint16_t*>(eye[0] + kViewport); IsEyeSize(first[2], first[3])) {
+        const uint32_t w = first[2], h = first[3];
+        const uint64_t size = static_cast<uint64_t>(w) << 32 | h;
+        g_eyeSize.store(size, std::memory_order_relaxed);
         static uint64_t s_said = 0;
-        if (size && size != s_said) {
+        if (size != s_said) {
             s_said = size;
-            Log("Views: each eye's picture %d x %d (the first view's viewport at %d, %d; the game put the second at x %d)", first[2], first[3], first[0], first[1],
-                g_rightAt.load(std::memory_order_relaxed));
+            Log("Views: each eye's picture %u x %u (the first view's viewport at %u, %u; the game put the second at x %d)", w, h, static_cast<unsigned>(first[0]),
+                static_cast<unsigned>(first[1]), g_rightAt.load(std::memory_order_relaxed));
         }
     }
     const float* game = reinterpret_cast<const float*>(eye[0] + kMainCamera);
@@ -285,7 +320,7 @@ void MakeEyes(uint8_t* views) {
     // On a mounted gun (weapon.txt "mountgun 1", mountseat.h): the cameras at the gunner's eye, fixed to the vehicle, the head's move on top; never at the
     // game's camera, which swings on its arm as the gun turns and tilts (mounted_gun.md 4.2). Without it nothing changes here.
     float seatEye[3] = {};
-    const bool seat = camera::FrameSeatEye(seatEye);
+    const bool seat = roofrun::BuildEye(game, camera::FrameSeatEye(seatEye), seatEye);  // (at the Abrams' roof gun the eye by this build's tank: roofrun.h)
     // In a vehicle's cockpit (cockpit.h) the picture is the game's camera whole, the head on it. A build that comes with the rows the mod left there
     // (cockpit::RowsLeft) would have the head put on twice: those are made the last ones the game built.
     float rideSeat[3] = {};
@@ -312,6 +347,42 @@ void MakeEyes(uint8_t* views) {
     } else {
         s_haveRide = false;
     }
+    // Going Hunting's jet, its back seat (mountseat::JetBuild, jetseat.h; weapon.txt "jetseat 0": never): the cameras the jet's frame turned by the head
+    // (camera::SetFrameJet, TurnToHead), at the game's camera with the head's place in the room put into the jet's frame, squeezed into the cockpit
+    // (jetseat::HeadOffset); never headmove.h's walk and crouch there. Its transform not read or not sound this build: the picture as before. Its look
+    // gimbal is read from the game's rows unless they are the mod's own left from the build before number by number (headmove::ArmRowsAlike), never by
+    // rowsStale's yaw alone: there the head's rows and the game's differ in pitch and stand at one yaw as the steering keeps them (the review of the jet's
+    // first build, 2026-12-18: a nod with the yaws 0.02 degrees together read no gimbal at all).
+    // The player's own camera there (weapon.txt jeteye, the default): the eye at the seat's fixed point in the jet (seatMove, from the game's camera), the
+    // head's place on top; the game camera's own sway in the jet left out (the owner's "jitter up and down all the time", 2026-12-18). A scripted cockpit
+    // shot keeps its camera's place.
+    jetseat::Frame jet;
+    float seatMove[3] = {};
+    const bool rowsLeft = s_haveLeft && headmove::ArmRowsAlike(builtRows, s_leftRows);
+    const bool jetSeat = !ride && mountseat::JetBuild(game, static_cast<int>(viewturn::Classify(game, true)), rowsLeft, built.gameFov, jet, seatMove);
+    // (The targeting pod and the drone all round the player, weapon.txt "podfull": the same way, the game's own camera for the jet, enlarged by the zoom.)
+    const bool full = !ride && !jetSeat && fullcamrun::Build(game, static_cast<int>(viewturn::Classify(game, true)), rowsLeft, built.gameFov, jet);
+    const bool jetPicture = jetSeat || full;
+    const bool scriptedCamera = viewturn::Classify(game, true) == viewturn::kScripted;
+    float jetMove[3] = {}, jetHead[3] = {};
+    bool jetMoved = false;  // (this build's cameras moved by it: the jet's picture made)
+    if (jetPicture) {
+        const float rows9[9] = {jet.right[0], jet.right[1], jet.right[2], jet.up[0], jet.up[1], jet.up[2], jet.back[0], jet.back[1], jet.back[2]};
+        camera::SetFrameJet(rows9);
+        float place[3] = {};
+        bool known = false;
+        float head[3] = {};
+        if (!full && camera::FrameHeadPlace(place, known) && known) {
+            float offset[3];
+            jetseat::HeadOffset(place, offset);
+            std::memcpy(jetHead, place, sizeof(jetHead));
+            jetseat::OutOfJet(jet, offset, head);
+        }
+        for (float& h : head)
+            h /= tankrun::Magnify();  // (the tank's own zoom, tankzoom.h: 1 without)
+        for (int i = 0; i < 3; ++i)
+            jetMove[i] = seatMove[i] + head[i];
+    }
     for (int e = 0; e < 2; ++e) {
         auto main = reinterpret_cast<float*>(eye[e] + kMainCamera);
         auto cull = reinterpret_cast<float*>(eye[e] + kCullCamera);
@@ -322,6 +393,23 @@ void MakeEyes(uint8_t* views) {
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
                     m[12 + i] += seatEye[i] - gameEye[i];
+        // (The jet's picture only where TurnToHead made it: a camera it refuses, with no turn latched or a scripted one with weapon.txt "cutsceneturn 0",
+        // stays the game's own, unmoved, and headmove.h's walk goes on it as before.)
+        const bool jetTurned = jetPicture && camera::FrameJetTurned();
+        if (e == 0 && jetTurned && !full) {  // (not at a camera all round, the drone's or the pod's: there's no seat round the head there)
+            seatroomrun::Hold(jet, gameEye, seatMove, jetHead, main, fov, jetMove);  // (never through the seat's glass: seatroom.h)
+            jetgripsrun::NoteEye(jet, gameEye, jetMove, jetHead, scriptedCamera);     // (where the hands' room stands in the jet: jetgrips.h)
+        }
+        if (jetTurned)
+            for (float* m : {main, cull, firstPerson})
+                for (int i = 0; i < 3; ++i)
+                    m[12 + i] += jetMove[i];
+        // ... and the body lock's views with them, in a scripted cockpit shot (camera.cpp's jet branch gives its turn to the body lock): moved as far as
+        // the cameras, as headmove.h's move is noted elsewhere (camera::NoteBodyMove), or the body is carried with the head's lean.
+        if (e == 0 && jetTurned) {
+            camera::NoteBodyMove(jetMove);
+            jetMoved = true;
+        }
         // The head's place in the room moves all of them alike, once a build (headmove.h): the eyes' turns are the same.
         if (e == 0 && ride) {
             // (In the vehicle's own axes, not the ground's: a lean in a banked cabin goes with the cabin. The walk under the head sleeps meanwhile.)
@@ -336,24 +424,41 @@ void MakeEyes(uint8_t* views) {
                 cockpit::LeanWorld(lean, {rideSeat[0], rideSeat[1], rideSeat[2]}, headMove);
                 camera::NoteBodyMove(headMove);
             }
-        } else if (e == 0) {
-            headMoved = headmove::Build(seat ? seatEye : gameEye, gameBack, rowsStale, headMove);
         }
+        if (e == 0 && !ride && !jetTurned)
+            headMoved = headmove::Build(roofrun::WalkEye(seat ? seatEye : gameEye), gameBack, rowsStale, headMove);
+        if (e == 0 && !ride && !jetTurned)
+            headMoved = proneaimrun::View(headMove, headMoved);  // (lying at the sights, up with the gun by what the ground needs: proneaim.h)
+        if (e == 0 && !ride && seat && headMoved)
+            seatroomrun::AtGun(gameEye, rowsStale ? nullptr : built.gameRows, seatEye, main, fov, headMove);  // (never through the gun or the hull: gunroom.h)
         if (headMoved)
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
                     m[12 + i] += headMove[i];
         // The eye's place: along the head's right (the turned main camera's first row).
-        const float offset = g_offset[e].load(std::memory_order_relaxed);
+        // (the pod's own camera all round him, fullcam.h, or the tank's own zoom, tankzoom.h: never both)
+        const float share = g_offset[e].load(std::memory_order_relaxed) * (full ? fullcamrun::EyeShare() : 1.0f);
+        const float offset = full ? share : share / tankrun::Magnify();
         for (float* m : {main, cull, firstPerson})
             for (int i = 0; i < 3; ++i)
                 m[12 + i] += main[i] * offset;
         for (float* m : {main, cull, firstPerson})
-            WriteFov(reinterpret_cast<uint8_t*>(m), fov);
+            WriteFov(reinterpret_cast<uint8_t*>(m), full ? fov : tankrun::Narrowed(fov));
+        if (full)
+            for (float* m : {main, cull})
+                fullcamrun::WriteFov(m + kFovPair / 4, fov);
+        fardetail::PutTerrain(eye[e]);
         // The first-person camera keeps the whole picture's aspect; its half is the main view's.
         reinterpret_cast<float*>(eye[e] + kFirstPersonCamera + kAspect)[0] =
             reinterpret_cast<float*>(eye[e] + kMainCamera + kAspect)[0];
     }
+    // The jet's helmet display (jethuddraw.h): where this build's eyes and its game camera stand, for the glass drawn from the latter's place.
+    jethud::NoteBuild(jetMoved ? &jet : nullptr, gameEye, rowsLeft ? nullptr : built.gameRows, scriptedCamera,
+                      reinterpret_cast<const float*>(eye[0] + kMainCamera), reinterpret_cast<const float*>(eye[1] + kMainCamera),
+                      rowsLeft ? 0.0f : built.gameFov);
+    if (full)
+        fullcamrun::NoteEyes(gameEye, reinterpret_cast<const float*>(eye[0] + kMainCamera), reinterpret_cast<const float*>(eye[1] + kMainCamera));
+    tankrun::NoteEyes(gameEye, reinterpret_cast<const float*>(eye[0] + kMainCamera), reinterpret_cast<const float*>(eye[1] + kMainCamera));  // (the tank's sight)
     // weapon.txt "offcentre": each eye's window moved outward and down (MoveWindows); without it nothing is written.
     MoveWindows(eye);
     // The head's camera as the eyes are built: their turn (the same in both), their midpoint, their angle.
@@ -367,6 +472,9 @@ void MakeEyes(uint8_t* views) {
             built.headEye[i] = 0.5f * (left[12 + i] + right[12 + i]);
         camera::NoteBuildEyes(left + 12, right + 12);
         built.eyeFov = left[kFovPair / 4];
+        built.zoom = tankrun::Magnify();
+        built.shownFov = fov;
+        built.eyeShare = full ? fullcamrun::EyeShare() : 1.0f / built.zoom;
         built.eyeAspect = left[kAspect / 4];
         built.nearPlane = left[0x50 / 4];
         built.farPlane = left[0x54 / 4];
@@ -412,9 +520,11 @@ void MakeEyes(uint8_t* views) {
     // goes with the gun in the hand.
     {
         float firstPersonEye[3];
-        const bool carried = headMoved && camera::BodyTurnWanted();
+        // (in the jet's back seat the head's move is the jet's, jetMove: a scripted cockpit shot's body views are moved by it)
+        const float* moved = jetMoved ? jetMove : headMove;
+        const bool carried = (headMoved || jetMoved) && camera::BodyTurnWanted();
         for (int i = 0; i < 3; ++i)
-            firstPersonEye[i] = gameEye[i] + (carried ? headMove[i] : 0.0f);
+            firstPersonEye[i] = gameEye[i] + (carried ? moved[i] : 0.0f);
         skin::NoteWorldEye(firstPersonEye);
         // (the game camera's rows only when they are this build's own: rows the mod left there at the build before tell nothing of where the game's camera
         // looks, the review of lane-seat4-1202, its third finding)
@@ -423,7 +533,10 @@ void MakeEyes(uint8_t* views) {
     }
     // Read back: with two views the pointer chain to the render camera leads nowhere, and the
     // headset was told the game's own 55 degrees for a 100-degree picture (a small square, user).
-    float drawn = reinterpret_cast<float*>(eye[0] + kMainCamera + kFovPair)[0];
+    float drawn = full && fov > 0.0f ? fov : reinterpret_cast<float*>(eye[0] + kMainCamera + kFovPair)[0];  // (full: the angle the headset is told)
+    g_drawnFov.store(LooksLikeFov(drawn) ? drawn : 0.0f, std::memory_order_relaxed);
+    if (!full && tankrun::Magnify() > 1.0f && LooksLikeFov(drawn) && LooksLikeFov(fov))
+        drawn = fov;  // (magnified: drawn narrower, shown over the same view as ever)
     g_fov.store(LooksLikeFov(drawn) ? drawn : 0.0f, std::memory_order_relaxed);
 }
 
@@ -468,13 +581,18 @@ void LogDifferences(const uint8_t* views) {
 
 void __fastcall BuildViewsHook(void* self, void* edx, void* source, uint32_t* count, uint8_t* views) {
     g_buildViews(self, edx, source, count, views);
+    podrun::OnBuild(count ? *count : 0u, views ? reinterpret_cast<const float*>(views + kMainCamera) : nullptr,
+                    views ? reinterpret_cast<const float*>(views + kMainCamera + kFovPair)[0] : 0.0f);  // (the jet's pod seat: its camera as the game has it)
+    if (count && *count == 1 && views)
+        podhalf::Smaller(reinterpret_cast<int32_t*>(views + kViewport));  // (weapon.txt "podscale 2" in the jet's pod seat alone)
     bool eyes = g_want.load(std::memory_order_relaxed) && count && *count == 2 && views;
     if (eyes) {
         LogDifferences(views);
         MakeEyes(views);
     }
     // The renderer copies these views next; the camera breakpoints there leave them alone now.
-    camera::SetViewsMode(eyes);
+    // (With the pod's one view too: its camera stays the game's own, neither widened nor turned.)
+    camera::SetViewsMode(eyes || g_one.load(std::memory_order_relaxed));
     g_active.store(eyes, std::memory_order_relaxed);
 }
 
@@ -516,18 +634,21 @@ void SetViewCount(uint32_t count) {
 
 namespace views {
 
+void SetOne(bool one) { g_one.store(one, std::memory_order_relaxed); }
+
 void Update(bool want) {
     if (!g_hooked)
         Hook();
     want = want && g_buildViews;
+    const bool one = g_one.load(std::memory_order_relaxed);
     g_want.store(want, std::memory_order_relaxed);
     static ULONGLONG lastSet = 0;
     static bool lastWant = false;
     ULONGLONG now = GetTickCount64();
-    if (want != lastWant || now - lastSet >= 1000) {  // settings are rebuilt on level loads
+    if ((want && !one) != lastWant || now - lastSet >= 1000) {  // settings are rebuilt on level loads
         lastSet = now;
-        lastWant = want;
-        SetViewCount(want ? 2 : 1);
+        lastWant = want && !one;
+        SetViewCount(want && !one ? 2 : 1);
     }
     if (!want) {
         g_active.store(false, std::memory_order_relaxed);
@@ -545,6 +666,7 @@ void SetEyeOffsets(float left, float right) {
 float EyeOffset(int eye) { return eye == 0 || eye == 1 ? g_offset[eye].load(std::memory_order_relaxed) : 0.0f; }
 
 float RenderedFov() { return Active() ? g_fov.load(std::memory_order_relaxed) : 0.0f; }
+float DrawnFov() { return Active() ? g_drawnFov.load(std::memory_order_relaxed) : 0.0f; }
 
 bool RightEyeAtLeft() { return Active() && g_rightAt.load(std::memory_order_relaxed) != 0; }
 
@@ -567,12 +689,39 @@ void SetDetailBase(float degrees) {
         Log("Views: the eyes' level of detail picked as for a picture %.2f degrees wide, however wide it is drawn ([stereo] detail_fov)", degrees);
 }
 
-void SetOffCentre(float outward, float down) {
+void SetOffCentre(float outward, float down, OffCentreFrom from) {
     const auto kept = [](float v) { return std::isfinite(v) ? std::clamp(v, -0.45f, 0.45f) : 0.0f; };
     const float both[2] = {kept(outward), kept(down)};
     uint64_t packed = 0;
     std::memcpy(&packed, both, sizeof(both));
     g_offCentre.store(packed, std::memory_order_relaxed);
+    g_offCentreFrom.store(static_cast<int>(from), std::memory_order_relaxed);
+}
+
+void SetHeadsetField(float outward, float down, bool needs) {
+    const auto kept = [](float v) { return std::isfinite(v) ? std::clamp(v, -0.45f, 0.45f) : 0.0f; };
+    // Kept to a ten-thousandth: the angles a headset gives can move in their last digits from one locate to the next.
+    const auto rounded = [](float v) { return std::round(v * 10000.0f) / 10000.0f; };
+    const float both[2] = {rounded(kept(outward)), rounded(kept(down))};
+    uint64_t packed = 0;
+    std::memcpy(&packed, both, sizeof(both));
+    const bool changed = g_headsetOffCentre.exchange(packed, std::memory_order_relaxed) != packed;
+    if (g_headsetNeeds.exchange(needs, std::memory_order_relaxed) != needs || changed)
+        Log("Views: the headset's own field puts each eye's middle %.4f of its width outward and %.4f of its height down (%s)", both[0], both[1],
+            needs ? "a headset that needs its pictures so: drawn so unless weapon.txt's offcentre line says otherwise"
+                  : "drawn so only with weapon.txt offcentre auto");
+}
+
+bool OffCentreGiven() { return g_offCentreFrom.load(std::memory_order_relaxed) == static_cast<int>(OffCentreFrom::kGiven); }
+
+float OffCentreMost() {
+    if (!Active() || !g_windowMoved.load(std::memory_order_relaxed))
+        return 0.0f;
+    float most = 0.0f;
+    for (int e = 0; e < 2; ++e)
+        for (int a = 0; a < 2; ++a)
+            most = std::max(most, 2.0f * std::fabs(g_window[e][a].load(std::memory_order_relaxed)));
+    return std::isfinite(most) ? most : 0.0f;
 }
 
 bool OffCentre(int eye, float& right, float& up) {
@@ -580,6 +729,16 @@ bool OffCentre(int eye, float& right, float& up) {
         return false;
     right = g_window[eye][0].load(std::memory_order_relaxed);
     up = g_window[eye][1].load(std::memory_order_relaxed);
+    return true;
+}
+
+bool AskedWindow(int eye, float& right, float& up) {
+    float outward = 0.0f, down = 0.0f;
+    AskedOffCentre(outward, down);
+    if ((eye != 0 && eye != 1) || !std::isfinite(outward) || !std::isfinite(down) || (outward == 0.0f && down == 0.0f))
+        return false;
+    right = eye == 0 ? -outward : outward;  // (as Build places each eye's window: the left eye's to the left, the right eye's to the right, both down)
+    up = -down;
     return true;
 }
 

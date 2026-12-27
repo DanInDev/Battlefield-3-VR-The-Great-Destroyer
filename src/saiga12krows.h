@@ -18,6 +18,7 @@
 
 #include "handmag.h"
 #include "magposes.h"
+#include "sidelever.h"
 
 namespace saiga12krows {
 
@@ -70,6 +71,7 @@ inline constexpr handmag::Gun kMag{.top = {-0.002f, 0.029f, 0.445f}, .grab = {-0
                                    .back = {{-0.006f, 0.4073f}, {-0.069f, 0.4204f}, {-0.125f, 0.4331f}}, .leverHold = magposes::kSaiga12kLeverHold,
                                    .leverFingers = magposes::kSaiga12kLeverFingers, .leverUnderHold = magposes::kSaiga12kLeverUnderHold,
                                    .leverUnderFingers = magposes::kSaiga12kLeverUnderFingers, .baseHold = magposes::kSaiga12kBaseHold,
-                                   .baseFingers = magposes::kSaiga12kBaseFingers, .basePlate = magposes::kSaiga12kBasePlate};
+                                   .baseFingers = magposes::kSaiga12kBaseFingers, .basePlate = magposes::kSaiga12kBasePlate,
+                                   .rightLever = {sidelever::kSaiga12k[0], sidelever::kSaiga12k[1]}};
 
 }  // namespace saiga12krows

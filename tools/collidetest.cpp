@@ -57,6 +57,7 @@
 #include "../src/gunshape.h"
 #include "../src/handpose.h"
 #include "meshdump.h"
+#include "buildfolder.h"
 
 namespace {
 
@@ -806,10 +807,8 @@ RightRun RunRight(const Glove& g, const handpose::Fingers& fingers, float width,
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    // (The gun's shape is made by tools/gunshape.exe from the mesh dumps, which only a PC that recorded them has: issue #27.)
-    const wchar_t* const kOwnShape = L"build\\guns\\m416.bin";
-    const wchar_t* const kAuthorsShape = L"E:\\BF3 VR PROJECT\\build\\guns\\m416.bin";
-    std::wstring path;
+    const std::string build = buildfolder::With("guns\\m416.bin") + "\\guns\\m416.bin";
+    std::wstring path(build.begin(), build.end());
     std::string verbose;
     bool probe = false;
     for (int i = 1; i < argc; ++i) {
@@ -822,17 +821,10 @@ int main(int argc, char** argv) {
         else
             path.assign(argv[i], argv[i] + std::strlen(argv[i]));
     }
-    if (path.empty()) {
-        for (const wchar_t* p : {kOwnShape, kAuthorsShape})
-            if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
-                path = p;
-                break;
-            }
-        if (path.empty()) {
-            std::printf("SKIP every check: the gun's shape isn't there (%ls, nor %ls; tools/gunshape.exe makes it from the mesh dumps)\n", kOwnShape,
-                        kAuthorsShape);
-            return 0;
-        }
+    // (The gun's shape is made by tools/gunshape.exe from the mesh dumps, which only a PC that recorded them has: issue #27.)
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        std::printf("SKIP every check: the gun's shape isn't there (%ls; tools/gunshape.exe makes it from the mesh dumps)\n", path.c_str());
+        return 0;
     }
     if (!gunshape::Load(path.c_str())) {
         std::fprintf(stderr, "can't read the gun's shape from %ls\n", path.c_str());
@@ -1307,6 +1299,17 @@ int main(int argc, char** argv) {
                   "R3 far from the gun: not touching and no shift, a fresh glove 30 cm out every frame (%d of %d, the most %.1e m), and the pressed glove "
                   "(touching: %s) not touching, exactly no shift, its hand jumping 30 cm out (%s)",
                   still, frames3, most, wasTouching ? "yes" : "no", jumped ? "yes" : "no");
+            // R4: a bad number in the hand's place (none, endless, out of this world): the glove with its hand, and nothing of it kept for the next picture.
+            int bad = 0, kept = 0;
+            for (const float n : {std::nanf(""), INFINITY, 4.0e6f}) {
+                float worse[12], s4[3] = {1, 1, 1}, t4[3] = {};
+                std::memcpy(worse, toGun, sizeof(worse));
+                worse[3] = n;
+                bad += collide::KeepOut(gR.bones, worse, pressed, s4, t4) || s4[0] != 0.0f || s4[1] != 0.0f || s4[2] != 0.0f;
+                collide::KeepOut(gR.bones, toGun, pressed, s4, t4);
+                kept += !std::isfinite(Length(pressed.middle)) || !std::isfinite(Length(s4));
+            }
+            Check(bad == 0 && kept == 0, "R4 a hand's place that is no number, endless or 4,000 km off: the glove with its hand (%d of 3 not), nothing of it kept in the next picture (%d of 3 did)", bad, kept);
         }
     }
     std::printf("%d checks failed in all: %d in the scenarios, %d of the right glove's %d (R1-R3)\n", failed + g_rightFailed, failed, g_rightFailed,

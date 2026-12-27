@@ -51,6 +51,7 @@
 
 #include "../src/knifeprompt.h"
 #include "../src/knifestrike.h"
+#include "../src/knifeswing.h"
 
 namespace {
 
@@ -803,6 +804,46 @@ void RowsTakedown() {
         const bool speedOnly = byPromptSwing.first.began && !byPromptSwing.first.slash && byPromptSwing.second == 1;
         const bool slash = inPlay.first.began && inPlay.first.slash;
         const bool held = !speedOnlyInPlay.first.began && speedOnlyInPlay.first.swingBar == knifeprompt::Bar::kSwingOff;
+        {
+        // K17: the hand's way back after a stab (knifeswing.h Returns), frames of 14 ms, the body facing -z: how many of the way back's frames may strike, of so many.
+        const auto back = [](const float (&blade)[3], const float (&thrust)[3], int frames, int pause, const float (&then)[3], int thenFrames, bool bodyKnown = true) {
+            knifeswing::Thrust t;
+            const float heading[3] = {0, 0, -1}, still[3] = {0, 0, 0};
+            uint64_t now = 7000000;
+            int may = 0;
+            const auto step = [&](const float* v) { return !knifeswing::Returns(t, now += 14, bodyKnown ? heading : nullptr, blade, v); };
+            for (int i = 0; i < frames; ++i)
+                if (!step(thrust))
+                    return -1;  // (the thrust itself strikes as ever)
+            for (int i = 0; i < pause; ++i)
+                step(still);
+            for (int i = 0; i < thenFrames; ++i)
+                may += step(then);
+            return may;
+        };
+        const float level[3] = {0, 0, -0.3f}, down[3] = {0, -0.21f, -0.21f}, side[3] = {-0.3f, 0, 0};  // (as long as the blade is, as RoomWay gives it; and once ten times that)
+        const float longer[3] = {0, 0, -3.0f};
+        const int levelBack = back(level, {0, 0, -1.9f}, 15, 5, {0, 0.2f, 2.3f}, 12), lowBack = back(down, {0, -1.3f, -1.3f}, 12, 8, {0.3f, 1.9f, 1.1f}, 12),
+                  lowBlind = back(down, {0, -1.3f, -1.3f}, 12, 8, {0.3f, 1.9f, 1.1f}, 12, false), across = back(level, {0, 0, 0}, 0, 0, {2.5f, 0, 0}, 12),
+                  slashAfter = back(level, {0, 0, -1.9f}, 15, 5, {2.5f, 0, 0}, 12), windUp = back(side, {2.0f, 0, 0}, 15, 2, {-2.5f, 0, -0.5f}, 12),
+                  later = back(down, {0, -1.3f, -1.3f}, 12, 90, {0.3f, 1.9f, 1.1f}, 12), longBack = back(longer, {0, 0, -1.9f}, 15, 5, {0, 0.9f, 1.9f}, 12, false), upper = back(level, {0, 0, -1.9f}, 3, 5, {0, 2.5f, 0.3f}, 12), again = back(level, {0, 0, -2.4f}, 10, 0, {0, 0, -2.4f}, 10);
+        knifestrike::State rs;
+        knifestrike::In ri;
+        ri.mode = knifestrike::kModeAll, ri.hand = 1, ri.seen = ri.placed = true, ri.self = 7;
+        ri.tip[2] = -0.2f;
+        int asks[2] = {};
+        for (int r = 0; r < 2; ++r) {
+            rs = knifestrike::State{};
+            for (int i = 0; i < 80; ++i) {
+                ri.nowMs = 8000000 + 14 * static_cast<uint64_t>(i), ri.speed = i < 60 ? 0.0f : 3.0f, ri.returns = r && i >= 60, ri.tip[0] = i < 60 ? 0.0f : 0.04f * (i - 60);
+                asks[r] += knifestrike::Step(rs, ri).asks;
+            }
+        }
+        Report("K17", "a stab's way back strikes nothing: level, up from a low stab, that one with the body's heading not known; a slash does, after a stab too, after a wind-up, 1.3 s later, upward",
+               levelBack == 0 && lowBack == 0 && lowBlind == 0 && longBack == 0 && across == 12 && slashAfter == 12 && windUp == 12 && later == 12 && upper == 12 && again == 10 && asks[0] > 0 && asks[1] == 0,
+               "back %d, %d, %d, %d of 12; slashes %d, %d, %d, %d, %d; a thrust on and on %d of 10; casts asked %d, on the way back %d", levelBack, lowBack, lowBlind, longBack, across, slashAfter, windUp, later, upper, again,
+               asks[0], asks[1]);
+        }
         Report("K16", "a strike at a stealth kill's guard answers its prompt as the stealth kills are answered today (Fire tapped once at the prompt, "
                       "counted its own); the speed-only swing answers it too, and with no prompt presses nothing in play (the strike's slash does)",
                prompt && speedOnly && slash && held, "at the prompt %d, the speed-only swing %d, the strike in play %d, the speed-only swing in play held %d",
@@ -818,13 +859,13 @@ void RowsSource() {
         Report("S1", "the sources read", false, "src\\hands.cpp, input.cpp, xr_runtime.cpp, skin.cpp or ground.cpp NOT FOUND beside the build folder or here");
         return;
     }
-    // hands.cpp: the step once a frame after the aim's publishing; the blade from the knife's glove at its rest (Place, kHold.rel), in the world by the
-    // latest picture; the casts asked by Sweep with knifestrike's flags, each pending one's answer by SweepBack; barred in a scene, a fight, a seat, off
+    // hands.cpp: the step once a frame after the aim's publishing; the blade from the knife's glove at the rest it's drawn at (Place, RestOf), in the world by
+    // the latest picture; the casts asked by Sweep with knifestrike's flags, each pending one's answer by SweepBack; barred in a scene, a fight, a seat, off
     // foot; the strike handed on by its serial.
     const std::string update = BodyOf(hands, "void Update(const XrPosef& head) {");
     const std::string step = BodyOf(hands, "void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {");
     const bool handsOk = Before(update, "PublishAim(t, head, aim, headTurn, frameSeconds);", "KnifeStrikeStep(t, headPose);") &&
-                         Has(step, "knifehand::Place(in.hand, glove, kniferows::HoldOf(machete).rel, knife);") &&
+                         Has(step, "knifehand::Place(in.hand, glove, knifehand::RestOf(machete, !skin::KnifeHandLoose() && !skin::KnifeHandPath()), knife);") &&
                          Has(step, "Transform(knife, machete ? kniferows::kMacheteTip : knifestrike::kTip, tip);") &&
                          Has(step, "in.tipArm = machete ? knifestrike::kMacheteTipArm : knifestrike::kTipArm;") && Has(step, "const bool machete = g_knifeMachete;") &&
                          Has(step, "skin::LatestSeenFrom(seenFrom, origin)") &&
@@ -834,7 +875,7 @@ void RowsSource() {
                          Has(step, "in.on = input::KnifeSwingSpeed();") && Has(step, "in.hand = g_on ? g_knifeInHand : -1;") &&
                          Has(BodyOf(hands, "bool KnifeStrikeNew(uint32_t& seen, int& hand, float& speed) {"), "if (now < at || now - at > kStrikeFreshMs) {") &&
                          Has(step, "in.scene = g_scripted.load(std::memory_order_relaxed) || input::InCutscene();") &&
-                         Before(step, "in.scene = g_scripted.load(", "if (mode == knifestrike::kModeOff || in.hand < 0) {") &&
+                         Before(step, "in.scene = g_scripted.load(", "if ((mode == knifestrike::kModeOff && !stabkillrun::On()) || in.hand < 0) {") &&
                          Has(step, "KnifeStrikeTakedownSay(o, in.nowMs);") &&
                          Has(step, "if (g_strikeTest.load(std::memory_order_relaxed) && input::StandingIn() && (in.hand == 1 ? g_rightSeen : t.left)) {") &&
                          Has(BodyOf(hands, "void KnifeStrikePressed(bool pressed, const char* why) {"), "knifestrike::Unpressed(g_strike);");
@@ -849,10 +890,11 @@ void RowsSource() {
         Has(step, "const bool aimable = config::Get().controllerAim && config::Get().headTracking;") &&
         Has(step, "const bool made = b.status == 1 && b.hit && aimable && roomWay(b.point, way);") &&
         Has(step, "b.beyond = b.status == 1 && b.hit && (!made || !knifestrike::WithinAim(way, facing, limit, &yawOff, &pitchOff));") &&
-        Has(step, "const float limit = config::AimLimitDeg();") && Has(step, "if (o.aim && roomWay(o.aimAt, d)) {") &&
+        Has(step, "const float limit = config::AimLimitDeg();") && Has(step, "if (o.aim && !ownMan && roomWay(o.aimAt, d)) {") &&
+        Before(step, "const bool ownMan = o.strike && o.kind == knifestrike::Kind::kSoldier && knifereact::OwnSide(o.entity);", "if (o.strike && !ownMan) {") &&
         Has(step, "in.test = true;") && Has(step, "in.speed, in.nowMs, o.ask[i].fromEye);") && Has(step, "in.angular = ") &&
         Has(step, "serial != g_strikeTaken.load(std::memory_order_relaxed) && g_strikeMadeIn != g_updateSerial) {") &&
-        Before(step, "g_strikeMadeIn != g_updateSerial) {", "if (mode == knifestrike::kModeOff || in.hand < 0) {") &&
+        Before(step, "g_strikeMadeIn != g_updateSerial) {", "if ((mode == knifestrike::kModeOff && !stabkillrun::On()) || in.hand < 0) {") &&
         Has(step, "g_strikeMadeIn = g_updateSerial;") && Has(pressedBody, "knifestrike::Pressed(g_strike, GetTickCount64());") &&
         Has(BodyOf(hands, "bool KnifeStrikeNew(uint32_t& seen, int& hand, float& speed) {"), "g_strikeTaken.exchange(serial, std::memory_order_relaxed) == serial") &&
         Has(BodyOf(hands, "void KnifeStrikeSpend() {"), "knifestrike::Spend(g_strike);");
@@ -870,7 +912,7 @@ void RowsSource() {
                          Before(knifeStep, "const bool strike = KnifeStrikeTake(in);", "const knifeprompt::Out o = knifeprompt::Step(g_knife, in);") &&
                          Before(knifeStep, "const knifeprompt::Out o = knifeprompt::Step(g_knife, in);", "KnifeStrikeAfter(o, strike);") &&
                          Before(alone, "const bool strike = KnifeStrikeTake(in);", "const knifeprompt::Out o = knifeprompt::Step(g_knife, in);") &&
-                         Before(alone, "KnifeStrikeAfter(o, strike);", "KnifeAloneSend(o.fire);") &&
+                         Before(alone, "KnifeStrikeAfter(o, strike);", "KnifeAloneSend(KnifeFireOf(o, strike));") &&
                          Has(BodyOf(input, "bool KnifeAloneOn() {"), "(hands::KnifeStrikeMode() != 0 && hands::KnifeStrikeTest())") &&
                          Has(BodyOf(input, "void WatchPose() {"), "g_playerPhysics.store(g_pose.physics, std::memory_order_relaxed);") &&
                          Has(BodyOf(input, "uint32_t PlayerPhysics() {"), "return g_playerPhysics.load(std::memory_order_relaxed);");
@@ -880,13 +922,13 @@ void RowsSource() {
     // skin.cpp: the word (0 off, the default; 1; soldiers), off again with the line gone and with no file.
     const bool wordOk = Has(skin, "weaponwords::WordAt(line, \"knifestrike\")") && Has(skin, "weaponwords::WordAt(rest, \"soldiers\")") &&
                         Has(skin, "if (!sawKnifeStrike)\n        hands::SetKnifeStrike(knifestrike::kModeOff);") &&
-                        Has(skin, "hands::SetKnifeStrike(knifestrike::kModeOff);  // (the knife's real-time swings off, as with no line)");
+                        Has(skin, "const bool swings = knifereact::WordsEnd(false);") && Has(skin, "hands::SetKnifeStrike(swings ? knifestrike::kModeAll : knifestrike::kModeOff);");
     // ground.cpp: the sweeps cast first, along their own segment, kept by serial and never remembered as the ground.
     const std::string take = BodyOf(ground, "int TakeLocked(Request* out, ULONGLONG now) {");
     const std::string store = BodyOf(ground, "void StoreLocked(const Cast& c, uint32_t generation, ULONGLONG now) {");
     const bool groundOk = Has(take, "for (const Purpose p : {kForSweep, kForProbe,") &&
-                          Has(ground, "    if (q.purpose == kForSweep)\n        to = Vec4{{q.to[0], q.to[1], q.to[2], 0.0f}};") &&
-                          Before(store, "if (p == kForSweep) {", "const Ray ray = RayOf(c, now);") && Has(store, "slot.serial = c.asked.serial;");
+                          Has(ground, "    if (q.purpose == kForSweep || q.purpose == kForWay)\n        to = Vec4{{q.to[0], q.to[1], q.to[2], 0.0f}};") &&
+                          Before(store, "if (p == kForSweep || p == kForWay) {", "const Ray ray = RayOf(c, now);") && Has(store, "slot.serial = c.asked.serial;");
     Report("S1", "the wiring: hands.cpp's step after the aim's publishing (the blade at its rest in the knife's glove, in the world by the latest picture, "
                  "cast by Sweep with knifestrike's flags, answers by SweepBack, barred in scenes, fights, seats, off foot; a strike taken up late never "
                  "pressed; the game's own eye, the aim's limit, the test's cast from the eye, a strike no tap took up said, the watch from the press); "

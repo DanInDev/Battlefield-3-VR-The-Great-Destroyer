@@ -6,18 +6,20 @@
 //      program's folder), and the Javelin's (javelin.h);
 //   R  each row's bones at rest against the dump its shape was first made from (the bones its kept corners name, where each is on the frame
 //      bone, none turned), and shaperecipes::Apart: a kept bone 2 cm back or turned 2 degrees is not the gun at rest, half a millimetre is;
-//   M  the making, from a mesh dump as a capture (mesh_<count>_<start>_*.bin in the dump folder; the M416's gun_*.bin): the dump written to
-//      guns\make\<name>\, gunshape.exe run on it, its .tmp checked and renamed, gunshape::Reload and Use loading it; a damaged shape file
-//      replaced; and every way it can fail (no gunshape.exe, a mesh it refuses, a process stopped for taking too long, a grid that isn't the
-//      gun's, a capture short of a draw) leaving no file, nothing in guns\make, no .tmp, the "none" kept, and one line;
+//   M  the making, from a mesh dump as a capture (mesh_<count>_<start>_*.bin in the dump folder; the M416's gun_*.bin): its .tmp checked and
+//      renamed, gunshape::Reload and Use loading it, its bytes those of the shape the program made (<dump folder>\guns\<name>.bin); a damaged shape
+//      file replaced; and every way it can fail (a mesh or a palette that isn't whole, a grid that isn't the gun's, a capture short of a draw)
+//      leaving no file, no .tmp, the "none" kept, and one line (what the making does in the game's process: tools/shapecuttest.cpp);
 //   G  the whole path on a software graphics card (WARP), as in the game: Want, the draw noted with its buffers bound, the staging copies
 //      mapped without waiting, the thread, the shape loaded and Ready; a gun put away before its draw let go silently; one held and never
 //      drawn, drawn only as another's, with another mesh's buffers, or with a kept bone 2 cm off (a handle pulled) not taken, said once and
 //      waited for again later; then taken at rest.
 // Everything is written under a folder of its own in %TEMP%, removed at the end; the dump folder is only read.
-// Usage: shapemaketest [dump folder (default: this program's)] [all | rest]
+// Usage: shapemaketest [dump folder (default: this program's)] [all | rest] [kept <folder>]
 //   rest: nothing is tested: the rows of src/shaperecipes.h's kRest tables are written from the dumps (for a new gun's row).
-//   all: every recipe whose dump is there is made (about 2 minutes), not only the M16A4's, and each compared with <dump folder>\guns\<name>.bin.
+//   all: every recipe whose dump is there is made (about a minute), not only the M16A4's, and each compared with <dump folder>\guns\<name>.bin.
+//   kept: the shapes to compare with are in this folder instead (made by build\gunshape.exe from the same dumps: a shape in guns\ may be of another
+//      dump, or read back by the mod in the game).
 // The exit code is the number of failed checks. Parts whose files aren't there (no dumps: a fresh clone) are said and not counted.
 
 #include <windows.h>
@@ -40,6 +42,8 @@
 
 #include "../src/gunshape.h"
 #include "../src/javelin.h"
+#include "../src/m320alone.h"
+#include "../src/shapecut.h"
 #include "../src/shapemake.h"
 #include "../src/shaperecipes.h"
 
@@ -195,6 +199,11 @@ bool LoadCapture(const std::wstring& dumps, const Recipe& r, shapemake::Capture&
         c.ib = ReadAll(prefix + L"ib.bin"), c.vb = ReadAll(prefix + L"vb0.bin"), c.bones = ReadAll(prefix + L"bones.bin");
         if (c.ib.empty() || c.vb.empty() || c.bones.empty())
             return false;
+        // (The standalone M320's dump has its files' rest; the shape is of the gun as the game holds it: its front grip down, its leaf up.)
+        if (std::strcmp(r.name, m320alone::kShape) == 0 && c.bones.size() >= 4 * 48) {
+            std::memcpy(&c.bones[m320alone::kLatchBone * 48], m320alone::kLatchInPlay, 48);
+            std::memcpy(&c.bones[m320alone::kSightBone * 48], m320alone::kSightInPlay, 48);
+        }
         out.draws.push_back(std::move(c));
     }
     return true;
@@ -376,9 +385,9 @@ void TestTable(const std::wstring& source) {
         }
         Check(ok, "%-7s gunshape <dump> <out> %s %s", r.name ? r.name : "(null)", shaperecipes::CellArgument(r).c_str(), arguments.c_str());
     }
-    // What gunshape.exe builds a shape from: a solid of 2 mm voxels (under a coarser cell 0.6 of it) over its grid. Each row's within 32 million
-    // voxels, about 750 MB in that 32-bit tool, which stopped at about 1.3 GB (the Javelin's at 3 mm cells: 75 million): the Stinger's 26.1 million
-    // the most of a 3 mm row, the Javelin's 22.6 million at its 5 mm.
+    // What a shape is built from: a solid of 2 mm voxels (under a coarser cell 0.6 of it) over its grid. Each row's within 32 million voxels, 128 MB
+    // for a moment in the game's process (src/shapecut.h; about 750 MB in the 32-bit tools/gunshape.cpp, which stopped at about 1.3 GB, the Javelin's
+    // at 3 mm cells: 75 million): the Stinger's 26.1 million the most of a 3 mm row, the Javelin's 22.6 million at its 5 mm.
     double mostVoxels = 0.0;
     const char* mostName = "";
     for (const Recipe& r : shaperecipes::kRecipes) {
@@ -567,10 +576,10 @@ void TestRest(const std::wstring& dumps) {
 // ---- M: the making ----
 
 struct Places {
-    std::wstring dumps, exe, root, guns;
+    std::wstring dumps, root, guns, kept;
 };
 
-// Nothing left of a try that failed: no shape, no .tmp, nothing in guns\make, the "none" kept, one line.
+// Nothing left of a try that failed: no shape, no .tmp, the "none" kept, one line.
 void CheckNothing(const Places& at, const Recipe& r, const shapemake::Result& made, const char* what, const char* word) {
     const bool line = made.line.find("Gun shape: " + std::string(r.name) + "'s shape couldn't be made (") == 0 && made.line.find('\n') == std::string::npos &&
                       made.line.find("the hand goes through this gun, as before") != std::string::npos && made.line.find(word) != std::string::npos;
@@ -579,7 +588,10 @@ void CheckNothing(const Places& at, const Recipe& r, const shapemake::Result& ma
           "%s: no file, nothing left, none loaded, one line: %s", what, made.line.c_str());
 }
 
-bool MakeOne(const Places& at, const Recipe& r, bool compare) {
+// The making's memory from the heap and no rest: at this thread's own priority, for making them all in a minute (the mod's own way for the M16A4's).
+const shapecut::Host kQuick{[](void*, size_t bytes) { return std::calloc(1, bytes); }, [](void*, void* at, size_t) { std::free(at); }, [](void*) { return true; }, nullptr};
+
+bool MakeOne(const Places& at, const Recipe& r, bool compare, const shapecut::Host* host = nullptr) {
     shapemake::Capture capture;
     if (!LoadCapture(at.dumps, r, capture)) {
         std::printf("  (not made: %s, its dump isn't in %s)\n", r.name, Narrow(at.dumps).c_str());
@@ -587,29 +599,60 @@ bool MakeOne(const Places& at, const Recipe& r, bool compare) {
     }
     const std::wstring bin = at.guns + Wide(r.name) + L".bin";
     const ULONGLONG from = GetTickCount64();
-    const shapemake::Result made = shapemake::Make(r, capture, at.guns, at.exe);
+    const shapemake::Result made = shapemake::Make(r, capture, at.guns, host);
     const double seconds = static_cast<double>(GetTickCount64() - from) / 1000.0;
     const std::string refused = made.ok ? shapemake::Refused(bin, r) : "";
-    Check(made.ok && refused.empty() && !AnyTmp(at.guns) && FolderEmptyOrGone(at.guns + L"make\\"), "%-7s made in %.1f s, its grid the recipe's, no .tmp, guns\\make empty%s%s",
-          r.name, seconds, made.ok ? "" : ": ", made.ok ? refused.c_str() : made.line.c_str());
+    Check(made.ok && refused.empty() && !AnyTmp(at.guns), "%-9s made in %4.1f s (%4.1f s of work, %3u MB held), its grid the recipe's, no .tmp%s%s", r.name, seconds,
+          made.seconds, made.mostMb, made.ok ? "" : ": ", made.ok ? refused.c_str() : made.line.c_str());
     if (made.ok && compare) {
-        const std::wstring kept = at.dumps + L"guns\\" + Wide(r.name) + L".bin";
+        const std::wstring kept = (at.kept.empty() ? at.dumps + L"guns\\" : at.kept + L"\\") + Wide(r.name) + L".bin";
         if (Exists(kept))
-            std::printf("        %s the shape kept in %s\n", ReadAll(kept) == ReadAll(bin) ? "byte for byte" : "NOT the same bytes as", Narrow(kept).c_str());
+            Check(ReadAll(kept) == ReadAll(bin), "%-9s byte for byte the shape kept in %s", r.name, Narrow(kept).c_str());
     }
     return made.ok;
 }
 
+// A whole shape file of this grid, 1 cm of air everywhere.
+void WriteShape(const std::wstring& path, const int* n, float cell) {
+    std::string file("GSDF", 4);
+    const int version = 2;
+    const float origin[3] = {-0.1f, -0.2f, -0.1f};
+    file.append(reinterpret_cast<const char*>(&version), 4), file.append(reinterpret_cast<const char*>(n), 12);
+    file.append(reinterpret_cast<const char*>(origin), 12), file.append(reinterpret_cast<const char*>(&cell), 4);
+    const std::vector<int16_t> air(static_cast<size_t>(n[0]) * n[1] * n[2], 100);
+    file.append(reinterpret_cast<const char*>(air.data()), air.size() * 2);
+    WriteFile(path, file);
+}
+// A file made by an older row of its gun's (the standalone M320 with its front grip folded: 64 x 122 x 217) is no shape, so it's made again; the row's own
+// grid, and one a cell or two off it, is one; a name with no row loads as it is.
+void OldShape(const Places& at) {
+    const Recipe& m = *shaperecipes::Find(m320alone::kShape);
+    const std::wstring file = at.guns + Wide(m.name) + L".bin";
+    const int old[3] = {64, 122, 217}, near2[3] = {m.cells[0], m.cells[1] + shaperecipes::kCellsApart, m.cells[2]}, odd[3] = {5, 6, 7};
+    WriteShape(file, old, m.cell);
+    const bool refused = !gunshape::Reload(m.name) && !gunshape::Use(m.name);
+    WriteShape(file, m.cells, 0.004f);
+    const bool cell = !gunshape::Reload(m.name);
+    WriteShape(file, near2, m.cell);
+    const bool taken = gunshape::Reload(m.name) && gunshape::Use(m.name);
+    WriteShape(at.guns + L"norow.bin", odd, 0.003f);
+    const bool other = gunshape::Use("norow");
+    DeleteFileW(file.c_str()), DeleteFileW((at.guns + L"norow.bin").c_str());
+    Check(refused && cell && taken && other, "an old shape file, another grid than its row's: none, so it's made again; its row's own grid is taken, a name with no row too (%d %d %d %d)", refused, cell,
+          taken, other);
+}
+
 void TestMake(const Places& at, bool all) {
-    std::printf("M: the making (gunshape.exe: %s)\n", Narrow(at.exe).c_str());
+    std::printf("M: the making, from the guns' own meshes\n");
     const Recipe& r = *shaperecipes::Find("m16a4");
     shapemake::Capture capture;
-    if (!Exists(at.exe) || !LoadCapture(at.dumps, r, capture)) {
-        std::printf("  (not run: gunshape.exe or the M16A4's dump mesh_17013_312_*.bin isn't there)\n");
+    if (!LoadCapture(at.dumps, r, capture)) {
+        std::printf("  (not run: the M16A4's dump mesh_17013_312_*.bin isn't there)\n");
         return;
     }
     gunshape::SetFolder(at.guns.c_str());
     Check(!gunshape::Use(r.name), "no shape yet: Use says none");
+    OldShape(at);
     // What a crash left behind.
     CreateDirectoryW((at.guns + L"make").c_str(), nullptr);
     CreateDirectoryW((at.guns + L"make\\old").c_str(), nullptr);
@@ -620,33 +663,33 @@ void TestMake(const Places& at, bool all) {
     Check(!Exists(at.guns + L"make") && !Exists(at.guns + L"old.bin.tmp") && Exists(at.guns + L"kept.bin"), "a crash's guns\\make and .tmp swept, a shape kept");
     DeleteFileW((at.guns + L"kept.bin").c_str());
 
-    CheckNothing(at, r, shapemake::Make(r, capture, at.guns, at.root + L"nosuch.exe"), "no gunshape.exe", "isn't there");
     {
         shapemake::Capture broken = capture;
         broken.draws[0].vb.clear();
-        CheckNothing(at, r, shapemake::Make(r, broken, at.guns, at.exe), "a mesh gunshape.exe refuses", "gave up, code 1");
-        Check(ReadText(at.guns + L"gunshape.log").find("mesh dump isn't in") != std::string::npos, "guns\\gunshape.log has gunshape.exe's own words");
+        CheckNothing(at, r, shapemake::Make(r, broken, at.guns), "a mesh with no vertices", "isn't whole");
+        broken = capture;
+        broken.draws[0].ib.resize(2 * (r.draws[0].start + r.draws[0].count) - 2);
+        CheckNothing(at, r, shapemake::Make(r, broken, at.guns), "an index short of its draw", "isn't whole");
     }
-    CheckNothing(at, r, shapemake::Make(r, capture, at.guns, at.exe, 1), "gunshape.exe stopped after 1 ms", "took too long");
     {
         Recipe other = r;
         other.cells[2] += 10;
-        CheckNothing(at, other, shapemake::Make(other, capture, at.guns, at.exe), "a grid 10 cells longer than the gun's", "another pose or mesh");
+        CheckNothing(at, other, shapemake::Make(other, capture, at.guns), "a grid 10 cells longer than the gun's", "another pose or mesh");
     }
     {
         shapemake::Capture none;
-        CheckNothing(at, r, shapemake::Make(r, none, at.guns, at.exe), "a capture with no draw", "wasn't all read");
+        CheckNothing(at, r, shapemake::Make(r, none, at.guns), "a capture with no draw", "wasn't all read");
     }
     {
-        // A palette short of the frame bone, and one a bone short of what the draw's vertices name: gunshape.exe refuses both (and reads
-        // nothing past the palette's end).
+        // A palette short of the frame bone, and one a bone short of what the draw's vertices name: both refused (and
+        // nothing read past the palette's end).
         shapemake::Capture cut = capture;
         cut.draws[0].bones.resize(48 * static_cast<size_t>(r.frameBone));
-        CheckNothing(at, r, shapemake::Make(r, cut, at.guns, at.exe), "a palette short of the frame bone", "gave up, code 1");
+        CheckNothing(at, r, shapemake::Make(r, cut, at.guns), "a palette short of the frame bone", "bones are short");
         const Recipe& high = *shaperecipes::Find("an94");  // (its frame bone 0, its vertices name bones up to 5)
         if (LoadCapture(at.dumps, high, cut)) {
             cut.draws[0].bones.resize(48 * static_cast<size_t>(high.draws[0].bones - 1));
-            CheckNothing(at, high, shapemake::Make(high, cut, at.guns, at.exe), "a palette one bone short of what its vertices name", "gave up, code 1");
+            CheckNothing(at, high, shapemake::Make(high, cut, at.guns), "a palette one bone short of what its vertices name", "bones are short");
         }
     }
     // A damaged shape file is replaced.
@@ -669,7 +712,7 @@ void TestMake(const Places& at, bool all) {
     if (all)
         for (const Recipe& other : shaperecipes::kRecipes)
             if (&other != &r)
-                MakeOne(at, other, true);
+                MakeOne(at, other, true, &kQuick);
 }
 
 // ---- G: on a graphics card ----
@@ -709,8 +752,8 @@ void TestCard(const Places& places) {
     const Recipe& never = *shaperecipes::Find("m4a1");
     const Recipe& notOwn = *shaperecipes::Find("ak74");
     shapemake::Capture dump, rpk;
-    if (!Exists(at.exe) || !LoadCapture(at.dumps, r, dump) || !LoadCapture(at.dumps, wrongOne, rpk)) {
-        std::printf("  (not run: gunshape.exe or the AN-94's and RPK's dumps aren't there)\n");
+    if (!LoadCapture(at.dumps, r, dump) || !LoadCapture(at.dumps, wrongOne, rpk)) {
+        std::printf("  (not run: the AN-94's and RPK's dumps aren't there)\n");
         return;
     }
     ID3D11Device* device = nullptr;
@@ -721,7 +764,7 @@ void TestCard(const Places& places) {
         return;
     }
     const DWORD settle = 200, drawWait = 600, retry = 400;
-    shapemake::ForTools(at.guns.c_str(), at.exe.c_str(), settle, drawWait, retry);
+    shapemake::ForTools(at.guns.c_str(), settle, drawWait, retry);
     gunshape::SetFolder(at.guns.c_str());
     auto frames = [&](DWORD ms) {
         for (const ULONGLONG until = GetTickCount64() + ms; GetTickCount64() < until; Sleep(5))
@@ -850,7 +893,7 @@ void TestCard(const Places& places) {
     // What came back from the graphics card is the dump itself: the shape made straight from the dump is the same file.
     const std::wstring direct = at.root + L"direct\\";
     CreateDirectoryW(direct.substr(0, direct.size() - 1).c_str(), nullptr);
-    const shapemake::Result straight = shapemake::Make(r, dump, direct, at.exe);
+    const shapemake::Result straight = shapemake::Make(r, dump, direct);
     Check(straight.ok && ReadAll(direct + L"an94.bin") == ReadAll(at.guns + L"an94.bin"), "read back from the graphics card, byte for byte the shape made straight from the dump");
     shapemake::Holding(r.name, false);
     Check(!shapemake::g_frameWork.load() && shapemake::g_wantDraw.load() == 0, "made: nothing more done a frame, no draw waited for, held or not");
@@ -892,6 +935,8 @@ int wmain(int argc, wchar_t** argv) {
             all = true;
         else if (!wcscmp(argv[a], L"rest"))
             rest = true;
+        else if (!wcscmp(argv[a], L"kept") && a + 1 < argc)
+            at.kept = argv[++a];
         else
             at.dumps = argv[a];
     }
@@ -901,7 +946,6 @@ int wmain(int argc, wchar_t** argv) {
         PrintRest(at.dumps);
         return 0;
     }
-    at.exe = own + L"gunshape.exe";
     wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);
     at.root = std::wstring(temp) + L"shapemaketest_" + std::to_wstring(GetCurrentProcessId()) + L"\\";

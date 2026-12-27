@@ -145,7 +145,7 @@ int main() {
           "its kHeldKinds row and its box's, spout's, belt's and cover's bones");
     Check(togetherpolicy::ServerTriedRow(22) && skin.find("kOptInM60 = kOptInM39 + 1") != std::string::npos,
           "together mode only: its opt-in (22) tried on our server, no campaign word");
-    Check(skin.find("m60rows::kSpreadRow + 1 == m40a5rows::kSpreadRow && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed") != std::string::npos,
+    Check(skin.find("m60rows::kSpreadRow + 1 == m40a5mprows::kSpreadRow && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed") != std::string::npos,
           "its spread row after the M39's, the M40A5's after it, at its 560 m/s");
 
     std::printf("3 the dump\n");

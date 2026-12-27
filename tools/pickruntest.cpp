@@ -28,9 +28,21 @@
 //       box taken only with "3p" and the gun's last part in its name, read twice a second apart
 //   R14 GameWouldTake 1, 0, -1; SlotOf by name, any case; ActiveSlot -1 without "slots 1"
 //   R15 pickups.txt: each key; deleted: every default; take once per write
+//   R22 a take given its slot (Put: twoholsters.h): into slot 5 with both rifles and the M320 left alone; refused, nothing written, as the slot's gun or the
+//       entries aren't as planned; the entries put back as the game swaps nothing; the pickup kept for its body (keep), offered to no hand, gone when
+//       asked or 2 s on; never kept with a gun going into it
+//   R25 a swap (Put::swap, floorswap.h): the gun given up made an entry before the take by the game's own function (a stand-in), the pickup left as it
+//       is for the hand; asked, or 180 ticks on, that gun in it by the game's own copy (never by its bytes) with the mod's count, its slot and a whole
+//       time, marked for the client, its body and itself put where the gun lies, at rest or awake: offered there; its body not wanted: the game's own
+//       swap, moved after it; a body of another kind, a fixed one, none, too far; the pickup gone, another gun in it, another life, pickups off, a take
+//       that swaps nothing, two swaps in a row; the code not as read, a fault: the game's own swap
+//   R26 the same frame by frame with the client's pose of a pickup (src/floorcarry.cpp, compiled in too) and the hands' steps (src/floorswap.h): what is
+//       seen of both guns in every picture of 2 s, a pickup's change reaching the client 5 frames late: the taken one in the hand from the squeeze and
+//       nowhere else, the one given up in one place, where it lies, in every one; by its body, by its kept draws, two of one kind, one still falling;
+//       the game's own swap: the empty hand and the gun seen twice (day-1-rest, 2026-12-22)
 //   R16 no log line the self-test would take for a failure, but the fault lines
 //   R17 pickups.txt's "parts" (src/pickparts.cpp, compiled in too): 0 to 4 read, off or level 0 makes it 0, no other key moved by it, no key
-//       the start of another, "parts" no part of another nor another of it; no line: never a word of it said in any row
+//       the start of another, "parts" no part of another nor another of it; no line: the code's own level (pickparts::kByDefault)
 //   R18 a scripted use point (the AT4's hand-over): published; a hand's use served at the next tick with the game's use (a stand-in); its outcome
 //       the game's thread's own (a stale tick doesn't lose it); taken and under way: waits, 5 s at most; not taken in 1 s: given up and passed by;
 //       each refusal, on either thread; only a prompt a hand uses (the roof's pose prompts, holds, 300 m prompts, jumps: never asked); the soldier
@@ -42,6 +54,8 @@
 //   R21 the missions' surveys (PLAN.md A13): the level's own pickups of the six missions left (Guillotine's Javelin into the empty slot 5, Kaffarov's
 //       pool-house AEK-971 for the M82A3, The Great Destroyer's jammed-door M1014 for the M9): their victims and swaps; every script's kit they list
 //       (the mortar, SP_Bank, the bridge's M4A1, the drogue, the sniper kit, the kick's two AKS-74u, the sewer's SG 553, the climb's M9): no swap told
+//   R23 the level fixes (src/levelfixrun.h) ride the hook: with dropped guns off it goes in once they want it, pickups' own tick never runs,
+//       theirs runs for the player's soldier alone; with pickups on, both; not wanted: nothing of theirs, and with pickups off no hook
 // Usage: pickruntest [log]   (log: a failed check shows what was logged since its row began)
 
 #include <windows.h>
@@ -51,6 +65,7 @@
 #include <cstring>
 #include <cwchar>
 #include <string>
+#include <map>
 #include <vector>
 
 // MinHook as pickups.cpp calls it: the hook made in the test (the detour is called directly; the game's update is the test's own).
@@ -69,7 +84,9 @@ static ULONGLONG FakeTicks() {
 #define GetTickCount64 FakeTicks
 #include "../src/pickups.cpp"
 #include "../src/pickparts.cpp"
+#include "../src/floorcarry.cpp"
 #undef GetTickCount64
+#include "../src/floorswap.h"
 
 namespace {
 
@@ -142,7 +159,7 @@ struct Blueprint {
     uint32_t at = 0;
     const char* name = "";
 };
-Blueprint g_m416, g_m320, g_an94, g_rpk, g_stinger, g_odd;
+Blueprint g_m416, g_m320, g_an94, g_rpk, g_stinger, g_odd, g_ak;
 
 struct Entry {
     uint32_t blueprint;
@@ -166,6 +183,7 @@ std::vector<uint32_t> g_notAllowed;
 int g_carried[10] = {};  // the count each outgoing gun had at the take
 bool g_gameTakes = false, g_rHeld = false;
 uint32_t g_retargetTo = 0;
+int g_marked = 0;  // what of a pickup the client has been told of since it last looked (R26): the mark's bits
 
 uint32_t MakeBlueprint(const char* name) {
     const uint32_t bp = Alloc(0x40), data = Alloc(0x120);
@@ -221,6 +239,8 @@ void SetContent(uint32_t entity, const std::vector<Entry>& entries, uint32_t beg
     }
     Put<uint32_t>(entity + beginAt, list);
     Put<uint32_t>(entity + endAt, list + 0xC0 * static_cast<uint32_t>(entries.size()));
+    if (beginAt == 0x9C)
+        Put<uint32_t>(entity + 0xA4, list + 0xC0 * static_cast<uint32_t>(entries.size()));  // (no room for one more)
 }
 
 struct PickupSpec {
@@ -239,6 +259,7 @@ uint32_t MakePickup(const PickupSpec& s) {
     Put<int>(data + 0x84, -1);
     Put<float>(data + 0x88, s.ttl);
     Put<float>(data + 0x90, 2.5f);
+    Put<uint8_t>(e + 0x125, !s.placed);  // (somebody let it fall: 008B4180)
     Put<uint8_t>(data + 0x98, s.unspawn), Put<uint8_t>(data + 0x9A, s.force), Put<uint8_t>(data + 0x9F, s.contentStatic),
         Put<uint8_t>(data + 0xA2, s.replaceAll);
     SetContent(e, s.content);
@@ -328,9 +349,9 @@ void __fastcall FakeTake(void* pickupP, void*, void* soldierP) {
         if (t.slot >= 0 && t.slot < 10)
             SetSlot(t.slot, t.blueprint ? MakeWeapon(t.blueprint, t.clip >= 0 ? t.clip : 30, t.spare >= 0 ? t.spare : 90, 2) : 0);
     if (!keep)
-        SetContent(e, back);
+        SetContent(e, back), g_marked |= 4;
     Put<float>(e + 0x10C, Get<float>(data + 0x88));
-    if (unspawn || back.empty())
+    if (unspawn || (back.empty() && !keep))
         RemovePickup(e);
 }
 
@@ -384,6 +405,124 @@ void __fastcall FakeUpdate(void* comp, void*, void*) {
                 SetTarget(0);
         }
     }
+}
+
+// ---- A swap's functions (pickups.cpp's kSwapCode), each saying in g_calls what it was given ----
+std::string g_calls;
+bool g_putFault = false, g_placeFault = false;
+uint32_t g_human = 0;  // what the last gun put into a pickup was given of its player
+void Call(const char* format, ...) {
+    char text[80];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    g_calls += (g_calls.empty() ? "" : " ") + std::string(text);
+}
+uint32_t U32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+// An entry's own part (the game's fittings) holds its own address: made or copied, it's the entry's; moved by its bytes, another's.
+void OwnPart(uint32_t entry) {
+    Put<uint32_t>(entry + 4, entry);
+}
+bool OwnParts(uint32_t entity) {
+    for (uint32_t q = Get<uint32_t>(entity + 0x9C); q < Get<uint32_t>(entity + 0xA0); q += 0xC0)
+        if (Get<uint32_t>(q + 4) != q)
+            return false;
+    return true;
+}
+// 008AAED0: the weapon's gun (none: an empty entry) onto the end of the pickup's content.
+void __fastcall FakePutInto(void* pickupP, void*, void* weaponP, int human, int slot, int alt, int linked, int how) {
+    if (g_putFault) {
+        volatile int* nowhere = nullptr;
+        *nowhere = 1;
+    }
+    const uint32_t e = U32(pickupP), w = U32(weaponP), q = Get<uint32_t>(e + 0xA0);
+    g_human = static_cast<uint32_t>(human);
+    if (q + 0xC0 > Get<uint32_t>(e + 0xA4) || !Get<uint32_t>(e + 0x14)) {
+        Call("P!");
+        return;
+    }
+    Put<uint32_t>(q, w ? Get<uint32_t>(Get<uint32_t>(w + 0x14) + 0x13C) : 0);
+    OwnPart(q);
+    Put<int>(q + 0xA8, slot), Put<int>(q + 0xAC, alt), Put<int>(q + 0xB0, linked);
+    const uint32_t firing = w ? Get<uint32_t>(w + 0x128) : 0;
+    Put<int>(q + 0xB4, firing && how ? Get<int>(firing + 0xF4) : -1), Put<int>(q + 0xB8, firing && how ? Get<int>(firing + 0xF8) : -1);
+    Put<uint32_t>(e + 0xA0, q + 0xC0);
+    if (Get<uint32_t>(e + 0x84 + 8))
+        Call("M4");  // (the real one marks the pickup it's given, when there's someone to tell)
+    Call("P%d", slot);
+}
+void* __fastcall FakeCopyEntry(void* to, void*, const void* from) {
+    std::memcpy(to, from, 0xC0);
+    OwnPart(U32(to));
+    Call("C");
+    return to;
+}
+void __cdecl FakeUndoEntries(void* begin, void* end, int) {
+    Call("U%d", static_cast<int>((U32(end) - U32(begin)) / 0xC0));
+    for (uint32_t q = U32(begin); q < U32(end); q += 0xC0)
+        Put<uint32_t>(q, 0xDEADDEADu);
+}
+void __fastcall FakeMark(void* network, void*, int bits) {
+    if (Get<uint32_t>(U32(network) + 8))
+        Call("M%d", bits), g_marked |= bits;
+}
+void __fastcall FakePlacePickup(void* pickupP, void*, const float* m) {
+    if (U32(m) & 15)
+        Call("T!");
+    std::memcpy(reinterpret_cast<void*>(static_cast<uintptr_t>(Get<uint32_t>(U32(pickupP) + 0x1C))), m, 64);
+    Call("T");
+    FakeMark(reinterpret_cast<uint8_t*>(pickupP) + 0x84, nullptr, 1);
+}
+void __fastcall FakePlaceBody(void* bodyP, void*, const float* m) {
+    if (g_placeFault) {
+        volatile int* nowhere = nullptr;
+        *nowhere = 1;
+    }
+    if (U32(m) & 15)
+        Call("B!");
+    std::memcpy(reinterpret_cast<uint8_t*>(bodyP) + 0x20, m, 64);
+    Call("B");
+}
+// The game's physics of a pickup's body left awake: it comes down, its pickup with it, onto the ground there: g_groundAt, and that far over it where the game's own things lie higher than the
+// mod's rays have it (g_groundUp: the street outside Comrades' lobby, 2 cm).
+std::map<uint32_t, uint32_t> g_pickupOf;  // (a body's)
+float g_groundAt = 0.0f, g_groundUp = 0.0f;
+struct { uint32_t pickup = 0; float speed = 0.0f; } g_falls;
+void Fall(ULONGLONG ms) {
+    if (!g_falls.pickup)
+        return;
+    const uint32_t pickup = g_falls.pickup;
+    float& y = reinterpret_cast<float*>(static_cast<uintptr_t>(Get<uint32_t>(pickup + 0x1C)))[13];
+    const float ground = g_groundAt + g_groundUp, s = static_cast<float>(ms) / 1000.0f;
+    g_falls.speed += 9.81f * s, y -= g_falls.speed * s;
+    if (y <= ground)
+        y = ground, g_falls.pickup = 0;
+    if (Get<uint32_t>(pickup + 0x84 + 8))
+        g_marked |= 1;
+}
+void __fastcall FakeSleepBody(void* bodyP, void*, int asleep) {
+    Call(asleep ? "asleep" : "awake");
+    g_falls = {asleep ? 0 : g_pickupOf[U32(bodyP)], 0.0f};
+}
+void __fastcall FakeUpdateEvery(void*, void*, int ticks) {
+    Call("E%d", ticks);
+}
+// Another kind of body's setTransform.
+void __fastcall FakeOtherBody(void*, void*, const float*) {
+    Call("other");
+}
+// A pickup with someone to tell and a physics body: its table's slots 21 and 30, its rigid body's motion.
+void GiveBody(uint32_t entity, bool other = false, int motion = 2) {
+    const uint32_t body = Alloc(0x100), table = Alloc(0x100), rigid = Alloc(0x100);
+    Put<uint32_t>(body, table);
+    Put<uint32_t>(table + 0x54, other ? Fn(&FakeOtherBody) : Fn(&FakePlaceBody)), Put<uint32_t>(table + 0x78, Fn(&FakeSleepBody));
+    Put<uint32_t>(body + 0xA0, rigid);
+    Put<uint8_t>(rigid + 0xE8, static_cast<uint8_t>(motion));
+    Put<uint32_t>(entity + 0x120, body);
+    g_pickupOf[body] = entity;
 }
 
 int g_hooks = 0, g_enables = 0;
@@ -464,6 +603,41 @@ void Swapped(const pickups::Swap& swap) {
     g_told.push_back(swap);
 }
 }  // namespace ammo
+// The level fixes (src/levelfixrun.h) as pickups.cpp calls them: whether they want the hook (the test's), and each tick they're given.
+namespace levelfix {
+bool g_testWanted = false;
+std::vector<uint32_t> g_testTicks;
+bool Wanted() {
+    return g_testWanted;
+}
+void GameTick(uint32_t soldier) {
+    g_testTicks.push_back(soldier);
+}
+}  // namespace levelfix
+// The knife's stab that kills (src/stabkillrun.h), the same way.
+namespace stabkillrun {
+bool g_testWanted = false, g_testPrompt = false;
+std::vector<uint32_t> g_testTicks;
+bool Wanted() {
+    return g_testWanted;
+}
+void GameTick(uint32_t soldier, bool firePrompt) {
+    g_testTicks.push_back(soldier);
+    g_testPrompt = firePrompt;
+}
+}  // namespace stabkillrun
+
+// The loose things a hand pushes or carries (src/loosepushrun.h), the same way.
+namespace loosepushrun {
+bool g_testWanted = false;
+int g_testTicks = 0;
+bool Wanted() {
+    return g_testWanted;
+}
+void GameTick() {
+    ++g_testTicks;
+}
+}  // namespace loosepushrun
 
 namespace {
 
@@ -515,6 +689,10 @@ void ResetPickups() {
         h = 0;
     g_heldCount = 0;
     g_ask = Ask{};
+    g_finishing = 0, g_finishAsked = 0, g_keptTicks = 0;
+    g_swapState = 0, g_swapDead = false, g_swapFaultCode = 0, g_oddBody = 0, g_swapFaultSaid = false, g_oddBodySaid = 0;
+    g_liesLock.seq.store(0), g_liesLock.value = Lies{}, g_settledLock.seq.store(0), g_settledLock.value = SettledRing{};
+    g_aside = Aside{}, g_asideWaits = false, g_settledScratch = SettledRing{}, g_settled = SettledRing{};
     g_askPosted = 0;
     g_useAsk = UseAsk{};
     g_useAskPosted = 0, g_useState = 0, g_useDead = false;
@@ -583,6 +761,7 @@ void Scene() {
     g_takeMode = kSwap;
     g_takes = g_updates = g_allows = g_checkCalls = g_gateCalls = 0;
     g_allowFault = false, g_check = true, g_gateUp[0] = g_gateUp[1] = g_gateUp[2] = false;
+    g_calls.clear(), g_putFault = g_placeFault = false, g_human = 0;
     g_notAllowed.clear();
     g_gameTakes = false, g_rHeld = false, g_retargetTo = 0;
     g_hooks = g_enables = 0;
@@ -599,6 +778,7 @@ void Scene() {
     g_rpk = {MakeBlueprint("Weapons/RPK/RPK"), "RPK-74M"};
     g_stinger = {MakeBlueprint("Weapons/FIM92A/FIM92A_SP_Valley"), "Stinger"};
     g_odd = {MakeBlueprint("Weapons/Odd/Oddgun"), "Oddgun"};
+    g_ak = {MakeBlueprint("Weapons/AK74M/AK74"), "AK-74M"};
 
     // The server world: its pickups' segment.
     g_worldCell = Alloc(4), g_world = Alloc(0x900), g_type = Alloc(0x20);
@@ -634,6 +814,9 @@ void Scene() {
     Put<uint32_t>(g_soldier + 0x4EC, g_weapons);
     SetSlot(0, MakeWeapon(g_m416.at, 31, 120, 2));
     SetSlot(2, MakeWeapon(g_m320.at, 1, 3, 3));
+    const uint32_t player = Alloc(0x400);
+    Put<uint8_t>(player + 0x318, 1);
+    Put<uint32_t>(g_soldier + 0x108, player);
     // Its three gates.
     for (int i = 0; i < 3; ++i)
         g_gateTable[i] = Alloc(0x20);
@@ -663,6 +846,7 @@ void Scene() {
     g_tWords[0] = {g_fakeFloat, 0x3ECCCCCD, 4, "the hold (0.4 s)"};
     g_tWords[1] = {g_fakeClass, kPickupClass, 2, "the server pickup's class id"};
     pickups::g_checks = {g_tCode, 1, g_tBytes, 1, g_tWords, 2};
+    pickups::g_swapChecks = {g_tCode, 1, nullptr, 0, nullptr, 0};
     g_updateStart = Alloc(16);
     std::memcpy(reinterpret_cast<void*>(static_cast<uintptr_t>(g_updateStart)), pickups::kUpdateStart, sizeof(pickups::kUpdateStart));
 
@@ -672,6 +856,8 @@ void Scene() {
     a.pickupVt = kPickupVt, a.clientPickupVt = kClientPickupVt, a.componentVt = kComponentVt, a.soldierVt = kSoldierVt, a.firingVt = kFiringVt;
     a.dropDataVt = kDropDataVt, a.placedDataVt = kPlacedDataVt, a.pickupType = g_type, a.clientPickupType = g_clientType;
     a.update = g_updateStart, a.take = Fn(&FakeTake), a.allow = Fn(&FakeAllow), a.check = Fn(&FakeCheck);
+    a.putInto = Fn(&FakePutInto), a.copyEntry = Fn(&FakeCopyEntry), a.undoEntries = Fn(&FakeUndoEntries), a.mark = Fn(&FakeMark);
+    a.placePickup = Fn(&FakePlacePickup), a.placeBody = Fn(&FakePlaceBody), a.sleepBody = Fn(&FakeSleepBody), a.updateEvery = Fn(&FakeUpdateEvery);
     OwnCode(a.codeFrom, a.codeTo);
     a.rdataFrom = reinterpret_cast<uintptr_t>(g_arena), a.rdataTo = reinterpret_cast<uintptr_t>(g_arena) + kArena;
 }
@@ -688,6 +874,7 @@ void Step(int frames = 1, ULONGLONG ms = 14) {
     for (int i = 0; i < frames; ++i) {
         g_now += ms;
         Hook();
+        Fall(ms);
         pickups::OnFrame();
     }
 }
@@ -760,10 +947,15 @@ void RealTables(const wchar_t* file, gamebuild::Build build, const char* id) {
     auto at = [&](uintptr_t va, size_t n) -> const uint8_t* {
         return va >= 0x400000 && va - 0x400000 + n <= img.size() ? img.data() + (va - 0x400000) : nullptr;
     };
-    int codes = 0, bytes = 0, words = 0;
+    int codes = 0, bytes = 0, words = 0, swaps = 0;
     for (const pickups::Code& c : pickups::kCode)
         if (const uint8_t* p = at(c.at, c.size); p && pickups::Fnv(p, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv))
             ++codes;
+        else
+            std::printf("      not as read in %ls: %s\n", file, c.what);
+    for (const pickups::Code& c : pickups::kSwapCode)
+        if (const uint8_t* p = at(c.at, c.size); p && pickups::Fnv(p, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv))
+            ++swaps;
         else
             std::printf("      not as read in %ls: %s\n", file, c.what);
     for (const pickups::Bytes& b : pickups::kBytes)
@@ -789,6 +981,17 @@ void RealTables(const wchar_t* file, gamebuild::Build build, const char* id) {
     Check(codes == static_cast<int>(std::size(pickups::kCode)) && bytes == static_cast<int>(std::size(pickups::kBytes)) &&
               words == static_cast<int>(std::size(pickups::kWords)),
           id, what);
+    snprintf(what, sizeof(what), "the swap's own table against build\\%ls (%s): %d of %d functions as read", file, gamebuild::Name(build), swaps,
+             static_cast<int>(std::size(pickups::kSwapCode)));
+    Check(swaps == static_cast<int>(std::size(pickups::kSwapCode)), id, what);
+    // The body's table it moves by: a DynamicPhysicsEntity's, whose slots 21 and 30 are the two of them.
+    const uint32_t dynamicVt = build == gamebuild::kOriginal ? 0x020841B8 : 0x02084218;
+    uint32_t place = 0, sleep = 0;
+    if (const uint8_t* p = at(dynamicVt, 0x80))
+        std::memcpy(&place, p + pickups::kSlotPlace, 4), std::memcpy(&sleep, p + pickups::kSlotSleep, 4);
+    Check(place && place == gamebuild::MapVa(build, static_cast<uint32_t>(pickups::kOriginalAt.placeBody)) &&
+              sleep == gamebuild::MapVa(build, static_cast<uint32_t>(pickups::kOriginalAt.sleepBody)),
+          id, "a dropped gun's body's table (a DynamicPhysicsEntity's) holds the two functions it's put somewhere and to sleep by");
     gamebuild::Set(gamebuild::kOriginal);
 }
 
@@ -954,7 +1157,11 @@ void R4() {
         Step();
         pickups::Kind kindE = pickups::kNoKind;
         int entriesE = 0;
-        const bool haveE = pickups::GameTargetTake(entriesE, slot, gun, all, gone, nullptr, nullptr, &kindE);
+        int altE[pickups::kMostContent] = {}, linkedE[pickups::kMostContent] = {};
+        const bool haveE = pickups::GameTargetTake(entriesE, slot, gun, all, gone, nullptr, nullptr, &kindE, altE, linkedE);
+        const uint32_t firstE = Get<uint32_t>(e + 0x9C);
+        Check(haveE && altE[0] == Get<int>(firstE + 0xAC) && linkedE[0] == Get<int>(firstE + 0xB0) && altE[1] == Get<int>(firstE + 0xC0 + 0xAC) &&
+                  linkedE[1] == Get<int>(firstE + 0xC0 + 0xB0), "R4", "... each entry's other slot and the slot it follows");
         Check(have && entries == 2 && slot[0] == 0 && gun[0] && slot[1] == 2 && !gun[1] && !all && !gone && std::strcmp(name, "AN-94") == 0 && haveR &&
                   entriesR == 2 && allR && !goneR,
               "R4", "the game's target's take: its entries (the AN-94 for slot 0, a null one for slot 2), its flags (ReplaceAllContent read), its name");
@@ -1017,8 +1224,11 @@ void R5() {
     const pickups::Pickup* ps = InCensus(st);
     const pickups::Pickup* pf = InCensus(distant);
     Check(pn && pn->first == 1 && pn->contents == 2 && pn->content[1].blueprint == g_an94.at && std::strcmp(pn->content[1].name, "Weapons/AN94/AN94") == 0 &&
-              pn->content[1].slot == 0 && std::fabs(pn->content[1].rotation[2] - 88.0f) < 1e-4f && std::fabs(pn->content[1].offset[1] - 0.025f) < 1e-6f,
-          "R5", "first skips a null entry; the entry's name, slot and PickupSettings");
+              pn->content[1].slot == 0,
+          "R5", "first skips a null entry; the entry's name and slot");
+    Check(pn && pn->content[1].rotation[2] == 0.0f && pn->content[1].offset[1] == 0.0f && ps && std::fabs(ps->content[0].rotation[2] - 88.0f) < 1e-4f &&
+              std::fabs(ps->content[0].offset[1] - 0.025f) < 1e-6f,
+          "R5", "the PickupSettings' turn and offset are the level's own gun's, not one's that somebody let fall");
     Check(pn && pn->allowed && pn->eligible && pb && !pb->allowed && pf && !pf->allowed && !pf->eligible, "R5",
           "allowed and eligible within 3 m by the game's own getter and check; not allowed: false; 5 m off: neither");
     Check(pk && pk->keepsNoPlace && ps && !ps->keepsNoPlace && ps->kind == pickups::kPlaced && pk->kind == pickups::kDrop && ps->unspawnOnPickup &&
@@ -1100,7 +1310,7 @@ void R6() {
     Check(Said("Pickups: your M416 kept where it lies until you take it (pickup_own_seconds)") == 1, "R6", "the player's own: said once");
     float drawn[12];
     pickups::SwapDrawn(s, drawn);
-    Check(std::fabs(drawn[7] - (65.0f + 0.025f)) < 1e-4f && std::fabs(drawn[3] - 1261.0f) < 1e-3f, "R6", "SwapDrawn: where it lay, 2.5 cm up");
+    Check(std::fabs(drawn[7] - 65.0f) < 1e-4f && std::fabs(drawn[3] - 1261.0f) < 1e-3f, "R6", "SwapDrawn: where it lay");
     pickups::Swap again;
     Check(!pickups::NextSwap(s.serial, again), "R6", "no swap newer");
     Reach(2);
@@ -1207,6 +1417,714 @@ void R7() {
     const uint32_t first = pickups::RequestTake(e, g_an94.at, 0, &why);
     Check(first && pickups::RequestTake(e, g_an94.at, 1, &why) == 0 && std::strcmp(why, "a request already waiting") == 0, "R7",
           "RequestTake: one waiting already: refused");
+}
+
+// A take given its slot (Put), and one whose pickup is kept for its body.
+pickups::Put PutInto(int slot, bool keep) {
+    pickups::Put put;
+    put.entries = 2, put.slot[0] = slot, put.gun[0] = true, put.slot[1] = 3, put.gun[1] = false;
+    put.gunSlot = slot, put.gunSlotWeapon = Weapon(slot), put.keep = keep;
+    return put;
+}
+void R22() {
+    const char* why = "";
+    Scene();
+    Up();
+    SetSlot(1, MakeWeapon(g_rpk.at, 10, 10, 3));
+    uint32_t e = MakePickup(Drop(1.0f, g_an94));
+    const uint32_t m416 = Weapon(0), rpk = Weapon(1), m320 = Weapon(2);
+    Reach(2);
+    pickups::Put put = PutInto(5, false);
+    uint32_t request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+    pickups::SetReaching(true);
+    Step();
+    pickups::Swap s;
+    Check(request && pickups::Outcome(request) == 1 && Weapon(0) == m416 && Weapon(1) == rpk && Weapon(2) == m320 && BlueprintIn(5) == g_an94.at &&
+              pickups::NextSwap(0, s) && s.taken.slot == 5 && s.changed == 1 && !s.bodyKept && !InWorldNow(e),
+          "R22", "put into slot 5: both rifles and the M320 where they were, nothing left on the ground");
+    // Not as planned: refused, the entries untouched.
+    Scene();
+    Up();
+    e = MakePickup(Drop(1.0f, g_an94));
+    Reach(2);
+    put = PutInto(1, false);
+    request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+    SetSlot(1, MakeWeapon(g_rpk.at, 10, 10, 3));
+    pickups::SetReaching(true);
+    Step();
+    uint32_t begin = Get<uint32_t>(e + 0x9C);
+    Check(request && pickups::Outcome(request, &why) == -1 && std::strcmp(why, "your guns' slots changed meanwhile") == 0 && g_takes == 0 && Get<int>(begin + 0xA8) == 0 &&
+              Get<int>(begin + 0xC0 + 0xA8) == 2,
+          "R22", "a gun in the slot meant to be empty: refused, nothing written");
+    Scene();
+    Up();
+    e = MakePickup(Drop(1.0f, g_an94));
+    Reach(2);
+    put = PutInto(1, false);
+    put.entries = 1;
+    request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+    pickups::SetReaching(true);
+    Step();
+    Check(request && pickups::Outcome(request, &why) == -1 && std::strcmp(why, "its content isn't as it was") == 0 && g_takes == 0, "R22",
+          "another number of entries: refused");
+    // The game swaps nothing: the entries as they were.
+    Scene();
+    Up();
+    e = MakePickup(Drop(1.0f, g_an94));
+    begin = Get<uint32_t>(e + 0x9C);
+    const int alt = Get<int>(begin + 0xAC);
+    Reach(2);
+    put = PutInto(5, true);
+    request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+    g_takeMode = kNothing;
+    pickups::SetReaching(true);
+    Step();
+    g_takeMode = kSwap;
+    const uint32_t data = Get<uint32_t>(e + 0x14);
+    Check(pickups::Outcome(request, &why) == -1 && std::strcmp(why, "the game swapped nothing") == 0 && g_takes == 1 && Get<int>(begin + 0xA8) == 0 &&
+              Get<int>(begin + 0xAC) == alt && Get<int>(begin + 0xC0 + 0xA8) == 2 && Get<uint8_t>(data + 0x9F) == 0,
+          "R22", "the game swapped nothing: each entry's slot and other slot as they were, its data too");
+    Reach(2);
+    pickups::Reach near1[4];
+    const float eye[3] = {g_soldierAt[0], g_soldierAt[1] + 1.6f, g_soldierAt[2]};
+    Check(pickups::Reachable(eye, 3.0f, near1, 4) == 1, "R22", "... and it's a hand's to take still");
+    // Kept for its body.
+    for (int asked = 0; asked < 2; ++asked) {
+        Scene();
+        Up();
+        e = MakePickup(Drop(1.0f, g_an94));
+        Reach(2);
+        put = PutInto(5, true);
+        const uint32_t before = pickups::NewestSwap();
+        request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+        pickups::SetReaching(true);
+        Step();
+        const bool got = pickups::NextSwap(before, s) && s.bodyKept && !s.removed;
+        const bool there = InWorldNow(e) && Get<uint8_t>(Get<uint32_t>(e + 0x14) + 0x9F) == 0 && Left(e) > 10.0f;
+        Reach(2);
+        const int offered = pickups::Reachable(eye, 3.0f, near1, 4);
+        Check(pickups::Outcome(request) == 1 && got && there && offered == 0 && BlueprintIn(5) == g_an94.at, "R22", "kept for its body: taken, still there, offered to no hand");
+        g_now += 60000;  // (a pause menu: no tick)
+        Step();
+        Check(Left(e) > 10.0f, "R22", "a minute with no tick is no time: it stays");
+        if (asked)
+            pickups::FinishTake(e);
+        else
+            Step(pickups::kKeptMostTicks);
+        Step();
+        Check(Left(e) < 0.02f, "R22", asked ? "asked: its time run out at the next tick" : "never asked: run out 120 ticks on");
+        // Gone, and another pickup made at its very address before the next tick: another place, or another gun.
+        const uint32_t place = Get<uint32_t>(e + 0x1C) + 48;
+        Put<uint32_t>(Get<uint32_t>(e + 0x9C), asked ? g_rpk.at : g_an94.at);
+        if (!asked)
+            Put<float>(place, Get<float>(place) + 5.0f);
+        Put<float>(e + 0x10C, 25.0f);
+        Step(5);
+        Check(Left(e) > 20.0f && pickups::g_finishing.load() == 0, "R22", asked ? "another gun's pickup at its address: left alone" : "one of its kind elsewhere at its address: left alone");
+        Reach(2);
+        if (asked)  // (the other lies out of reach)
+            Check(pickups::Reachable(eye, 3.0f, near1, 4) == 1, "R22", "... and a hand's to take");
+        RemovePickup(e);
+        Put<uint32_t>(e, 0);
+        Reach(2);
+    }
+    Scene();
+    Up();
+    e = MakePickup(Drop(1.0f, g_an94));
+    Reach(2);
+    put = PutInto(0, true);
+    request = pickups::RequestTake(e, g_an94.at, 1, &why, &put);
+    pickups::SetReaching(true);
+    Step();
+    const uint32_t left = Get<uint32_t>(e + 0x9C);
+    Check(pickups::Outcome(request) == 1 && InWorldNow(e) && Get<uint32_t>(left) == g_m416.at, "R22", "into a full slot: never kept so, the M416 is in the pickup");
+}
+
+// The three places full: an AK-74M in slot 5 (22 loaded, 17 by the mod's count, 150 spare), let go of 0.44 m from an AN-94 that lies 1 m off.
+struct Given {
+    uint32_t pickup = 0, begin = 0, gun = 0;  // the pickup, its first entry, the gun in it
+    float lies[12] = {};
+};
+void LiesTurned(float x, float y, float z, float* out12) {
+    const float level[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1}, none[3] = {}, turn[3] = {74.0f, -31.0f, 158.0f};
+    pickrules::DrawnPose(level, none, turn, out12);
+}
+Given StartSwap(bool body = true, float ttl = 180.0f, const Blueprint* gun = nullptr) {
+    Scene();
+    g_falls = {}, g_pickupOf.clear();
+    Up();
+    SetSlot(1, MakeWeapon(g_rpk.at, 10, 10, 3));
+    SetSlot(5, MakeWeapon(g_ak.at, 22, 150, 2));
+    g_handOver[5] = 17;
+    Given g;
+    g.gun = (gun ? *gun : g_an94).at;
+    PickupSpec spec = Drop(1.0f, gun ? *gun : g_an94);
+    spec.ttl = ttl, spec.left = ttl > 0.0f ? 3.0f : 0.0f;  // (its time nearly over)
+    g.pickup = MakePickup(spec);
+    g.begin = Get<uint32_t>(g.pickup + 0x9C);
+    Put<uint32_t>(g.pickup + 0x84 + 8, 0x1234);  // (someone to tell)
+    if (body)
+        GiveBody(g.pickup);
+    LiesTurned(g_soldierAt[0] + 1.29f, g_soldierAt[1] + 0.04f, g_soldierAt[2] - 0.33f, g.lies);
+    g_groundAt = g.lies[7], g_groundUp = 0.0f;
+    Reach(2);
+    g_calls.clear();
+    Mark();
+    return g;
+}
+uint32_t AskSwap(const Given& g, bool keep, bool rests = true, bool swap = true) {
+    pickups::Put put = PutInto(5, keep);
+    put.swap = swap, put.lies = true, put.rests = rests;
+    std::memcpy(put.at, g.lies, sizeof(put.at));
+    const char* why = "";
+    const uint32_t request = pickups::RequestTake(g.pickup, g.gun ? g.gun : g_an94.at, 1, &why, &put);
+    pickups::SetReaching(true);
+    Step();
+    return request;
+}
+// The gun given up in it, as the game's own take would have put it there.
+bool HoldsAk(const Given& g) {
+    const uint32_t q = Get<uint32_t>(g.pickup + 0x9C);
+    return Get<uint32_t>(q) == g_ak.at && Get<int>(q + 0xA8) == 5 && Get<int>(q + 0xAC) == -1 && Get<int>(q + 0xB4) == 17 && Get<int>(q + 0xB8) == 150;
+}
+// Offered to a hand once, that gun, drawn there (its turn within 2e-5, its place within 0.2 mm at 1.4 km from the world's middle).
+bool OfferedThere(const Blueprint& gun, const float* at12) {
+    const float eye[3] = {g_soldierAt[0], g_soldierAt[1] + 1.6f, g_soldierAt[2]};
+    pickups::Reach r[4];
+    if (pickups::Reachable(eye, 3.0f, r, 4) != 1 || r[0].blueprint != gun.at)
+        return false;
+    for (int i = 0; i < 12; ++i)
+        if (std::fabs(r[0].drawn[i] - at12[i]) > (i % 4 == 3 ? 2e-4f : 2e-5f))
+            return false;
+    return true;
+}
+void R25() {
+    const char* why = "";
+    pickups::Swap s;
+    const float eye[3] = {g_soldierAt[0], g_soldierAt[1] + 1.6f, g_soldierAt[2]};
+    pickups::Reach near1[4];
+    // Asked by the hand: where the hand said it lies, or where it has come to lie since.
+    for (int told = 0; told < 2; ++told) {
+        Given g = StartSwap();
+        const uint32_t m416 = Weapon(0), rpk = Weapon(1), m320 = Weapon(2);
+        const uint32_t request = AskSwap(g, true);
+        Check(pickups::Outcome(request) == 1 && pickups::NextSwap(0, s) && s.bodyKept && s.stays && !s.removed && s.changed == 1 && s.slot[0] == 5 &&
+                  s.cameBlueprint[0] == g_an94.at && s.wentBlueprint[0] == g_ak.at && BlueprintIn(5) == g_an94.at && Weapon(0) == m416 && Weapon(1) == rpk &&
+                  Weapon(2) == m320,
+              "R25", "a full place's swap: the AN-94 in slot 5 for the AK-74M, the other guns as they were; told as a swap, its gun staying");
+        Check(g_calls == "P5 P3" && g_human == 1 && g_carried[5] == 17, "R25",
+              "the guns it gives up made entries of ours before the take (with the mod's count, for a player), nothing of the pickup's own touched");
+        Check(Get<uint32_t>(g.pickup + 0x9C) == g.begin && Get<uint32_t>(g.begin) == g_an94.at && Get<uint8_t>(Get<uint32_t>(g.pickup + 0x14) + 0x9F) == 0 &&
+                  Left(g.pickup) == 180.0f,
+              "R25", "the pickup the AN-94's still, as the client has it: its body for the hand; its time whole again");
+        Check(pickups::SwapSettled(s.serial) == 0 && pickups::Reachable(eye, 3.0f, near1, 4) == 0 &&
+                  Said("Pickups: the game took it (#1, the right hand): the AN-94 into slot 5; the AK-74M given up, staying where you let go of it; its entry named slot 5") == 1,
+              "R25", "not in it yet: offered to no hand; its line");
+        if (told) {
+            LiesTurned(g_soldierAt[0] + 1.49f, g_soldierAt[1] + 0.02f, g_soldierAt[2] - 0.61f, g.lies);
+            g_groundAt = g.lies[7], g_groundUp = 0.0f;
+            pickups::LiesAt(g.pickup, g.lies, true);
+        }
+        Reach(20);
+        Check(g_calls == "P5 P3" && Get<uint32_t>(g.begin) == g_an94.at && pickups::SwapSettled(s.serial) == 0, "R25", "20 ticks on, not asked: waits");
+        g_calls.clear();
+        pickups::FinishTake(g.pickup);
+        Reach();
+        Check(HoldsAk(g) && OwnParts(g.pickup) && Get<uint32_t>(g.pickup + 0x9C) == g.begin && Get<uint32_t>(g.pickup + 0xA0) == g.begin + 2 * 0xC0 &&
+                  Get<uint32_t>(g.begin + 0xC0) == 0 && Get<int>(g.begin + 0xC0 + 0xA8) == 3 && Left(g.pickup) == 180.0f,
+              "R25", "asked: the AK-74M in it for slot 5 with the mod's 17 and its 150, by the game's own copy, in the pickup's own room; a whole time");
+        Check(g_calls == "U2 C C B awake T M1 E1 M4", "R25",
+              "in this order: its entries undone, ours copied in; its body put there 3 cm up and awake, itself, its update each tick again; the client told of both");
+        Check(pickups::SwapSettled(s.serial, &why) == 1 && !why[0] && pickups::g_finishing.load() == 0 &&
+                  Said(told ? "Pickups: your AK-74M lies where you let go of it, in the game's own pickup (#1): moved 0.78 m from where the AN-94 lay, 0.29 s after the take"
+                            : "Pickups: your AK-74M lies where you let go of it, in the game's own pickup (#1): moved 0.44 m from where the AN-94 lay, 0.29 s after the take") == 1,
+              "R25", told ? "settled where it had come to lie since, said once" : "settled where the hand said it lies, said once");
+        Reach(12);
+        Check(OfferedThere(g_ak, g.lies), "R25", "offered to a hand again, the AK-74M, drawn just where it lies once it has come down");
+        // Taken up again from there: the usual way.
+        pickups::Put back = PutInto(5, false);
+        const uint32_t again = pickups::RequestTake(g.pickup, g_ak.at, 1, &why, &back);
+        Reach();
+        Check(pickups::Outcome(again) == 1 && BlueprintIn(5) == g_ak.at && Loaded(5) == 17, "R25", "... and taken up again: the AK-74M in slot 5 with its 17");
+    }
+    // Never asked.
+    {
+        Given g = StartSwap();
+        AskSwap(g, true, false);
+        pickups::NextSwap(0, s);
+        Step(pickups::kAsideMostTicks - 1);
+        const bool waits = pickups::SwapSettled(s.serial) == 0 && Get<uint32_t>(g.begin) == g_an94.at;
+        g_now += 60000;  // (a pause menu: no tick)
+        g_calls.clear();
+        Step();
+        Check(waits && HoldsAk(g) && pickups::SwapSettled(s.serial) == 1 && g_calls == "U2 C C B awake T M1 E1 M4" && Said(", not at rest yet") == 1, "R25",
+              "never asked: in it 180 ticks on by itself; one that wasn't at rest: its body awake, falling on");
+    }
+    // No time of its own: kept all the same (nothing of it is to run out).
+    {
+        Given g = StartSwap(true, 0.0f);
+        AskSwap(g, true);
+        const bool kept = pickups::NextSwap(0, s) && s.bodyKept && s.stays && Get<uint32_t>(g.begin) == g_an94.at;
+        pickups::FinishTake(g.pickup);
+        Reach(12);
+        Check(kept && HoldsAk(g) && Left(g.pickup) == 0.0f && OfferedThere(g_ak, g.lies), "R25", "a pickup with no time of its own: the same");
+    }
+    // What stops it short.
+    for (int k = 0; k < 3; ++k) {
+        Given g = StartSwap();
+        AskSwap(g, true);
+        pickups::NextSwap(0, s);
+        g_calls.clear();
+        if (k == 0) {
+            RemovePickup(g.pickup);
+        } else if (k == 1) {
+            Put<uint32_t>(g.begin, g_rpk.at);
+        } else {
+            const uint32_t old = g_soldier;  // another life: another soldier with the same guns
+            g_soldier = Alloc(0x600);
+            std::memcpy(reinterpret_cast<void*>(static_cast<uintptr_t>(g_soldier)), reinterpret_cast<const void*>(static_cast<uintptr_t>(old)), 0x600);
+            Put<uint32_t>(g_comp + 0x10, g_soldier);
+        }
+        if (k < 2)
+            pickups::FinishTake(g.pickup);
+        Reach(3);
+        const char* words[] = {"that pickup is gone", "another gun is in that pickup now", "another life"};
+        const char* what[] = {"its pickup gone meanwhile: in none, said, nothing of the game's called", "another gun in its pickup meanwhile: in none, said, that gun left alone",
+                              "another life meanwhile: given up, nothing of the game's called"};
+        const bool settled = pickups::SwapSettled(s.serial, &why) == -1 && std::strcmp(why, words[k]) == 0;
+        Check(settled && g_calls.empty() && !pickups::g_aside.on && pickups::g_finishing.load() == 0 &&
+                  Said("Pickups: your AK-74M given up for the AN-94 (#1) went into no pickup: ") == 1 && (k != 1 || Get<uint32_t>(g.begin) == g_rpk.at),
+              "R25", what[k]);
+    }
+    // Where it can't be put there: where the taken one lay, once, as the game has it.
+    for (int k = 0; k < 5; ++k) {
+        Given g = StartSwap(k < 2);
+        if (k == 0)
+            GiveBody(g.pickup, true);
+        else if (k == 1)
+            GiveBody(g.pickup, false, 5);
+        else if (k == 2)
+            Put<uint8_t>(g.pickup + 0x124, 1);
+        else if (k == 3)
+            { LiesTurned(g_soldierAt[0] + 150.0f, g_soldierAt[1], g_soldierAt[2], g.lies); g_groundAt = g.lies[7], g_groundUp = 0.0f; }
+        else
+            g.lies[5] *= 2.0f;
+        const float x = g_soldierAt[0] + 1.0f;
+        AskSwap(g, true);
+        pickups::NextSwap(0, s);
+        g_calls.clear();
+        pickups::FinishTake(g.pickup);
+        Reach(2);
+        const char* words[] = {"its body is of a kind not read", "its body never moves", "the pickup is still on its way", "it's too far away", "where it lies isn't known"};
+        char what[200];
+        snprintf(what, sizeof(what), "not moved (\"%s\"): the AK-74M in it all the same, where the AN-94 lay, offered there, said", words[k]);
+        Check(pickups::SwapSettled(s.serial, &why) == 2 && std::strcmp(why, words[k]) == 0 && HoldsAk(g) && g_calls == "U2 C C M4" &&
+                  Get<float>(Get<uint32_t>(g.pickup + 0x1C) + 48) == x && pickups::Reachable(eye, 3.0f, near1, 4) == 1 && near1[0].blueprint == g_ak.at &&
+                  Said("Pickups: your AK-74M lies where the AN-94 lay, in the game's own pickup (#1), ") == 1 &&
+                  Said("Pickups: a pickup's body is of a kind not read (its table ") == (k == 0 ? 1 : 0) && pickups::SwapReady(),
+              "R25", what);
+    }
+    // No body of the game's physics at all: the pickup alone.
+    {
+        Given g = StartSwap(false);
+        AskSwap(g, true);
+        g_calls.clear();
+        pickups::FinishTake(g.pickup);
+        Reach(2);
+        Check(HoldsAk(g) && g_calls == "U2 C C T M1 E1 M4" && OfferedThere(g_ak, g.lies), "R25", "a pickup with no physics body: it alone put there");
+    }
+    // Its body not wanted for the hand: the game's own swap, the pickup put there right after it.
+    {
+        Given g = StartSwap();
+        const uint32_t request = AskSwap(g, false, false);
+        const bool good = pickups::Outcome(request) == 1 && pickups::NextSwap(0, s) && s.stays && !s.bodyKept && HoldsAk(g) && !pickups::g_aside.on;
+        Reach(2);
+        Check(good && g_calls == "B awake T M1 E1" && pickups::SwapSettled(s.serial) == 1 && OfferedThere(g_ak, g.lies), "R25",
+              "its body not wanted: the game's own swap, the pickup put where the gun lies in the same tick");
+    }
+    // The same with the body of the pickup before it still kept (a gun taken into an empty place a moment ago): that one left to go as it does.
+    {
+        Given g = StartSwap();
+        SetSlot(5, 0);
+        const uint32_t before = MakePickup(Drop(-1.0f, g_ak));
+        GiveBody(before);
+        Reach(2);
+        pickups::Put put = PutInto(5, true);
+        const uint32_t first = pickups::RequestTake(before, g_ak.at, 1, &why, &put);
+        Reach();
+        const bool kept = pickups::Outcome(first) == 1 && pickups::g_finishing.load() == before && BlueprintIn(5) == g_ak.at;
+        Put<int>(Firing(5) + 0xF4, 17), Put<int>(Firing(5) + 0xF8, 150);
+        Reach(2);
+        g_calls.clear();
+        const uint32_t request = AskSwap(g, true);
+        const uint32_t served = pickups::NewestSwap();
+        const bool own = pickups::Outcome(request) == 1 && pickups::NextSwap(served - 1, s) && s.stays && !s.bodyKept && HoldsAk(g) && g_calls == "B awake T M1 E1";
+        const bool going = pickups::g_finishing.load() == before && InWorldNow(before);
+        pickups::FinishTake(before);
+        Reach(12);
+        Check(kept && own && going && Left(before) < 0.02f && OfferedThere(g_ak, g.lies), "R25",
+              "the pickup before it still kept for its body: the game's own swap, put there in the same tick, and that one goes when asked as ever");
+    }
+    // Not a swap (the word off, a gun not on the ground): as before.
+    {
+        Given g = StartSwap();
+        const uint32_t request = AskSwap(g, true, true, false);
+        Reach(2);
+        Check(pickups::Outcome(request) == 1 && pickups::NextSwap(0, s) && !s.bodyKept && !s.stays && g_calls.empty() && HoldsAk(g) &&
+                  Get<float>(Get<uint32_t>(g.pickup + 0x1C) + 48) == g_soldierAt[0] + 1.0f && Said("; the AK-74M into its place, where it lay; its entry named slot 5") == 1 &&
+                  Said("lies where") == 0,
+              "R25", "no swap asked: the game's own, where the taken one lay, none of this called or said");
+    }
+    // The game swaps nothing.
+    {
+        Given g = StartSwap();
+        g_takeMode = kNothing;
+        const uint32_t request = AskSwap(g, true);
+        g_takeMode = kSwap;
+        const bool nothing = pickups::Outcome(request, &why) == -1 && std::strcmp(why, "the game swapped nothing") == 0 && !pickups::g_aside.on && pickups::g_finishing.load() == 0;
+        Reach(2);
+        Check(nothing && Loaded(5) == 22 && Get<uint32_t>(g.begin) == g_an94.at && Get<int>(g.begin + 0xA8) == 0 && pickups::Reachable(eye, 3.0f, near1, 4) == 1 &&
+                  near1[0].blueprint == g_an94.at && g_calls == "P5 P3",
+              "R25", "the game swapped nothing: the count back, the AN-94 a hand's to take still, no gun of ours anywhere");
+    }
+    // Another swap before the first has settled; and its own pickup asked for meanwhile.
+    {
+        Given g = StartSwap();
+        AskSwap(g, true);
+        pickups::NextSwap(0, s);
+        const uint32_t first = s.serial;
+        pickups::Put same = PutInto(5, true);
+        same.swap = true;
+        const uint32_t refused = pickups::RequestTake(g.pickup, g_an94.at, 1, &why, &same);
+        Reach();
+        const bool no = refused && pickups::Outcome(refused, &why) == -1 && std::strcmp(why, "the gun given up for it is on its way into it") == 0;
+        PickupSpec spec = Drop(-1.0f, g_stinger);
+        Given h;
+        h.pickup = MakePickup(spec), h.begin = Get<uint32_t>(h.pickup + 0x9C);
+        Put<uint32_t>(h.pickup + 0x84 + 8, 0x1234);
+        GiveBody(h.pickup);
+        LiesTurned(g_soldierAt[0] - 0.6f, g_soldierAt[1], g_soldierAt[2] + 0.5f, h.lies);
+        Reach(2);
+        pickups::Put put = PutInto(5, true);
+        put.swap = put.lies = put.rests = true;
+        std::memcpy(put.at, h.lies, sizeof(put.at));
+        const uint32_t next = pickups::RequestTake(h.pickup, g_stinger.at, 0, &why, &put);
+        Reach();
+        const bool firstIn = HoldsAk(g) && pickups::SwapSettled(first) == 1;
+        const bool nextKept = pickups::Outcome(next) == 1 && pickups::NextSwap(first, s) && s.stays && s.bodyKept && Get<uint32_t>(h.begin) == g_stinger.at &&
+                              pickups::SwapSettled(s.serial) == 0;
+        pickups::FinishTake(h.pickup);
+        Reach(2);
+        Check(no, "R25", "its own pickup asked for meanwhile: refused");
+        Check(firstIn && nextKept && Get<uint32_t>(h.begin) == g_an94.at && Get<int>(h.begin + 0xA8) == 5 && pickups::SwapSettled(s.serial) == 1 &&
+                  pickups::SwapSettled(first) == 1,
+              "R25", "another swap before the first has settled: the first gun in its own pickup first, the second in the second's");
+    }
+    // Pickups off meanwhile: no tick comes any more.
+    {
+        Given g = StartSwap();
+        AskSwap(g, true);
+        pickups::NextSwap(0, s);
+        WriteFileText("off\n");
+        Step(30);
+        Check(!pickups::g_live.load() && HoldsAk(g) && pickups::SwapSettled(s.serial) == 1 && !pickups::g_aside.on, "R25", "pickups off meanwhile: in it at once, where it lies");
+        DeleteTheFile();
+    }
+    // The code not as read; a fault as the entries are made; a fault as it's put there: the game's own swap from then on.
+    {
+        Scene();
+        static pickups::Code bad;
+        bad = {g_tCode[0].at, 256, g_tCode[0].fnv ^ 1, "a pickup's entry copied"};
+        pickups::g_swapChecks = {&bad, 1, nullptr, 0, nullptr, 0};
+        Mark();
+        Up();
+        SetSlot(5, MakeWeapon(g_ak.at, 17, 150, 2));
+        Given g;
+        g.pickup = MakePickup(Drop(1.0f, g_an94));
+        GiveBody(g.pickup);
+        LiesTurned(g_soldierAt[0] + 1.29f, g_soldierAt[1], g_soldierAt[2], g.lies);
+        g_groundAt = g.lies[7], g_groundUp = 0.0f;
+        Reach(2);
+        const uint32_t request = AskSwap(g, true);
+        Check(!pickups::SwapReady() && pickups::Hooked() && pickups::Outcome(request) == 1 && pickups::NextSwap(0, s) && !s.stays && !s.bodyKept && g_calls.empty() && HoldsAk(g) &&
+                  Said("Pickups: a gun given up for another off the floor: a pickup's entry copied (256 bytes at ") == 1,
+              "R25", "its code not as read: said once, the pickups on as ever, a swap the game's own");
+    }
+    for (int k = 0; k < 2; ++k) {
+        Given g = StartSwap();
+        (k == 0 ? g_putFault : g_placeFault) = true;
+        const uint32_t request = AskSwap(g, true);
+        const bool stayed = pickups::NextSwap(0, s) && s.stays;
+        pickups::FinishTake(g.pickup);
+        Reach(3);
+        Check(pickups::Outcome(request) == 1 && stayed == (k == 1) && HoldsAk(g) && !pickups::SwapReady() && Get<float>(Get<uint32_t>(g.pickup + 0x1C) + 48) == g_soldierAt[0] + 1.0f &&
+                  Said("faulted (exception C0000005): the game's own swap from now on this session (floorswap off)") == 1 && Said("no more takes") == 0 &&
+                  (k == 0 || pickups::SwapSettled(s.serial) == 2),
+              "R25", k == 0 ? "a fault as its entry is made: the game's own swap, the AK-74M in the pickup; off, said once, the takes go on"
+                            : "a fault as it's put there: the AK-74M in the pickup where the AN-94 lay; off, said once, the takes go on");
+    }
+}
+
+// ---- R26: every picture of a swap ----
+// The client's pose of an entry's gun (0084A7C0): the pickup's transform (+0x1C), the entry's blueprint's own offset and turn unless somebody let it fall
+// (+0x165); rows right, up, forward, place.
+void __fastcall FakePoseOf(void* pickup, void*, uint32_t entry, float* out) {
+    pickups::Content gun;
+    if (!Get<uint8_t>(U32(pickup) + 0x165))
+        pickups::ReadSettings(Get<uint32_t>(entry), gun);
+    float world[16], drawn[12];
+    std::memcpy(world, reinterpret_cast<const void*>(static_cast<uintptr_t>(Get<uint32_t>(U32(pickup) + 0x1C))), sizeof(world));
+    pickrules::DrawnPose(world, gun.offset, gun.rotation, drawn);
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c)
+            out[c * 4 + r] = drawn[r * 4 + c];
+    out[3] = out[7] = out[11] = 0.0f, out[15] = 1.0f;
+}
+// The client's pickup: what it was told of, 5 frames on, its content at once, its place on its way there for kGlide frames more (00841700: seen in the game
+// 2026-12-22, 0.08 to 0.17 s).
+constexpr int kGlide = 10;
+struct Client {
+    struct State {
+        int due = 0;
+        uint32_t blueprint = 0;
+        int slot = -1;
+        float world[16] = {};
+    };
+    uint32_t server = 0, at = 0, entry = 0;
+    std::vector<State> coming;
+    float was[16] = {}, to[16] = {};
+    int glides = -1;  // since that frame (-1: it's there)
+    void Take(int now) {
+        State s;
+        s.due = now;
+        const uint32_t q = Get<uint32_t>(server + 0x9C);
+        s.blueprint = Get<uint32_t>(q), s.slot = Get<int>(q + 0xA8);
+        std::memcpy(s.world, reinterpret_cast<const void*>(static_cast<uintptr_t>(Get<uint32_t>(server + 0x1C))), sizeof(s.world));
+        coming.push_back(s);
+    }
+    float* World() { return reinterpret_cast<float*>(static_cast<uintptr_t>(Get<uint32_t>(at + 0x1C))); }
+    void Show(const State& s, int now) {
+        Put<uint32_t>(entry, s.blueprint), Put<int>(entry + 0xA8, s.slot);
+        std::memcpy(was, World(), sizeof(was)), std::memcpy(to, s.world, sizeof(to));
+        glides = now;
+    }
+    void Glide(int now) {
+        if (glides < 0)
+            return;
+        const float k = std::min(1.0f, static_cast<float>(now - glides + 1) / kGlide);
+        float m[16];
+        for (int i = 0; i < 16; ++i)
+            m[i] = was[i] + (to[i] - was[i]) * k;
+        const auto one = [](float* v) {
+            const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            v[0] /= l, v[1] /= l, v[2] /= l;
+        };
+        one(m);
+        const float d = m[0] * m[4] + m[1] * m[5] + m[2] * m[6];
+        for (int i = 0; i < 3; ++i)
+            m[4 + i] -= d * m[i];
+        one(m + 4);
+        m[8] = m[1] * m[6] - m[2] * m[5], m[9] = m[2] * m[4] - m[0] * m[6], m[10] = m[0] * m[5] - m[1] * m[4];
+        std::memcpy(World(), k < 1.0f ? m : to, sizeof(m));
+        if (k >= 1.0f)
+            glides = -1;
+    }
+    void Make(uint32_t of) {
+        const float none[3] = {};
+        server = of, at = Alloc(0x180), entry = Alloc(0xC0);
+        Put<uint32_t>(at + 0x1C, MakeTransform(none));
+        Put<uint8_t>(at + 0x165, Get<uint8_t>(server + 0x125));  // (told with its first state: 008445A9)
+        Take(0), Show(coming[0], 0), Glide(kGlide), coming.clear();
+        g_marked = 0;
+    }
+    void Frame(int f) {
+        if (g_marked)
+            Take(f + 5), g_marked = 0;
+        while (!coming.empty() && coming.front().due <= f)
+            Show(coming.front(), f), coming.erase(coming.begin());
+        Glide(f);
+    }
+};
+struct Story {
+    int frames = 0;      // pictures seen, each eye's
+    int none = 0;        // ... with the gun given up nowhere
+    int twice = 0;       // ... with it in two places
+    int elsewhere = 0;   // ... with it anywhere but where it lies
+    int empty = 0;       // ... with nothing in the hand that took, the taken one's own picture not there yet
+    int stray = 0;       // ... with the taken one on the floor since the squeeze
+    int body = 0;        // ... with its own body, by the game, where it lies
+    int copyTo = 0;      // the frame its copy went
+    int gone = 0;        // ... with the taken one nowhere from the squeeze on: neither on the floor nor in the hand
+    float jump = 0.0f;   // m: the furthest the gun given up went from one picture to the next once its copy lay still
+    float low = 0.0f, high = 0.0f, last = 0.0f;  // m: its own body over (or under) where the copy lay: the lowest, the highest, in the last picture
+    int settled = 0;
+    bool offered = false, asDrawn = false;  // (offered to a hand where the client draws it: the one given up at the end, the taken one before)
+};
+constexpr int kGamesOwn = 40;  // the frame of the game's first picture of the gun taken, in the hand (0.55 s)
+constexpr int kKeptFrom = 3;   // ... and of the first with its kept draws in the hand
+// kept: the taken kind's draws are the mod's, shown by them (its body out of sight); swap: floorswap as hands.cpp has it, else the game's own swap; restsAt:
+// the gun given up falls till that frame (4 cm a frame). old, as build 51 had it: 1 its own body's pose left to the client while its copy lies there, 2 the
+// settings' turn taken off its pickup though somebody let it fall.
+// up: the game's own things lie that far over where the mod's rays have the ground.
+Story Play(const Blueprint* gun, bool kept, bool swap, int restsAt, int old = 0, float up = 0.0f) {
+    Given g = StartSwap(true, 180.0f, gun);
+    const float bottom = g.lies[7];
+    g_groundUp = up;
+    Client c;
+    c.Make(g.pickup);
+    if (old == 2)
+        Put<uint8_t>(g.pickup + 0x125, 0);
+    floorcarry::g_poseOf = &FakePoseOf, floorcarry::g_hooked = true;
+    floorcarry::g_state = floorcarry::kIdle;
+    Story o;
+    float from[16], from12[12];
+    FakePoseOf(reinterpret_cast<void*>(static_cast<uintptr_t>(c.at)), nullptr, c.entry, from);
+    for (int r = 0; r < 3; ++r)
+        for (int k = 0; k < 4; ++k)
+            from12[r * 4 + k] = from[k * 4 + r];
+    o.asDrawn = OfferedThere(gun ? *gun : g_an94, from12);
+    const auto seen = [&](const float* out, const float* at12, float within) {
+        const float d[3] = {out[12] - at12[3], out[13] - at12[7], out[14] - at12[11]};
+        float trace = 0.0f;  // (turned alike within half a degree)
+        for (int r = 0; r < 3; ++r)
+            for (int k = 0; k < 3; ++k)
+                trace += out[k * 4 + r] * at12[r * 4 + k];
+        return d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < within * within && trace > 1.0f + 2.0f * 0.99996f;
+    };
+    float before[3] = {};
+    bool had = false;
+    bool shown = true, copy = true, given = false, wantsBody = swap && !kept;
+    uint32_t serial = 0;
+    floorswap::State state;
+    float hand[12];
+    for (int f = 0; f < 145; ++f) {
+        g.lies[7] = bottom + 0.04f * static_cast<float>(f < restsAt ? restsAt - f : 0);
+        LiesTurned(g_soldierAt[0] + 0.3f - 0.002f * f, g_soldierAt[1] + 1.1f + 0.003f * f, g_soldierAt[2] + 0.2f, hand);
+        // The squeeze (floorhands.inl's TakeAsked), then each frame's tick; the swap heard (GiveUp).
+        if (f == 0) {
+            if (swap)
+                floorcarry::Begin(g.gun, from12);
+            AskSwap(g, swap, restsAt == 0, swap);
+        } else {
+            Step();
+        }
+        if (f == kKeptFrom && swap && kept)
+            floorcarry::PutUnder();  // (GrabStep: they were drawn in the hand)
+        pickups::Swap s;
+        if (!serial && pickups::NextSwap(0, s)) {
+            serial = s.serial;
+            given = s.stays;
+            state.at = g_now;
+        }
+        // The game's own picture of the taken one: in the hand (EndGrab, the arrival). The game's own swap: the lying copy goes with it.
+        if (f == kGamesOwn) {
+            shown = false;
+            floorcarry::End();
+            if (!given)
+                copy = false;
+        }
+        if (shown && wantsBody)
+            floorcarry::Move(hand);
+        // GivenStep.
+        if (given) {
+            if (!o.settled) {
+                pickups::LiesAt(g.pickup, g.lies, f >= restsAt);
+                floorcarry::Wait();
+                o.settled = pickups::SwapSettled(serial);
+                if (o.settled == 1) {
+                    floorcarry::Watch(g_ak.at, g.lies, f >= restsAt ? floorswap::kNearRest : floorswap::kNearFalling);
+                    if (old == 1) {
+                        floorcarry::Given bare = floorcarry::g_givenNow[0];
+                        bare.pickup = 0, bare.within = 9.0f;
+                        floorcarry::PutGiven(0, bare);
+                    }
+                }
+            } else if (o.settled == 1 && !old) {
+                floorcarry::Lies(g.lies);
+            }
+            floorswap::Now n;
+            n.now = g_now, n.shown = shown, n.copy = copy, n.rests = f >= restsAt, n.games = f < kGamesOwn, n.settled = o.settled, n.counted = true,
+            n.drawn = floorcarry::Watched();
+            const floorswap::Next next = floorswap::Step(state, n);
+            if (next.ask)
+                pickups::FinishTake(g.pickup);
+            if (next.bare && copy)
+                copy = false, o.copyTo = f;
+            if (next.over)
+                given = false, floorcarry::Watch(0, nullptr, 0.0f), floorcarry::Done();
+        }
+        floorcarry::OnFrame(true, true);
+        c.Frame(f);
+        // Both eyes' pictures.
+        for (int eye = 0; eye < 2; ++eye) {
+            float out[16];
+            floorcarry::PoseOfHook(reinterpret_cast<void*>(static_cast<uintptr_t>(c.at)), nullptr, c.entry, out);
+            const bool isGiven = Get<int>(c.entry + 0xA8) == 5, there = seen(out, g.lies, 0.002f), hidden = out[13] < from12[7] - 40.0f;
+            ++o.frames;
+            o.none += !copy && !(isGiven && !hidden);
+            o.twice += copy && isGiven && !hidden && !there;
+            o.elsewhere += isGiven && !hidden && !there;
+            o.body += isGiven && there;
+            if (isGiven && !hidden && f > restsAt)
+                o.last = out[13] - bottom, o.low = std::min(o.low, o.last), o.high = std::max(o.high, o.last);
+            o.empty += shown && !kept && !(!isGiven && seen(out, hand, 0.002f));
+            const bool lay = !isGiven && kept && f <= kKeptFrom && seen(out, from12, 0.002f);  // (where it lay, till its kept draws are in the hand)
+            const bool alike = !isGiven && copy && there && g.gun == g_ak.at;  // (of the very kind given up, just where its copy lies: nothing to be seen)
+            o.stray += !isGiven && !hidden && !lay && !alike && !(shown && seen(out, hand, 0.002f));
+            o.gone += kept && f < kKeptFrom && !lay;
+            const float now3[3] = {copy ? g.lies[3] : out[12], copy ? g.lies[7] : out[13], copy ? g.lies[11] : out[14]};
+            if (had && f > restsAt && (copy || (isGiven && !hidden)))
+                o.jump = std::max(o.jump, std::sqrt((now3[0] - before[0]) * (now3[0] - before[0]) + (now3[1] - before[1]) * (now3[1] - before[1]) +
+                                                    (now3[2] - before[2]) * (now3[2] - before[2])));
+            std::memcpy(before, now3, sizeof(before)), had = f >= restsAt;
+        }
+    }
+    Reach(2);
+    o.offered = OfferedThere(g_ak, g.lies);
+    return o;
+}
+void R26() {
+    struct Row {
+        const Blueprint* gun;
+        bool kept;
+        int restsAt;
+        const char* what;
+    };
+    const Row rows[] = {{nullptr, false, 0, "a kind never held, by its body off the floor"}, {nullptr, true, 0, "a kind he has had, by its kept draws"},
+                        {&g_ak, false, 0, "another of the very kind given up, by its body"}, {&g_ak, true, 0, "another of the very kind given up, by its kept draws"},
+                        {nullptr, false, 70, "... the one let go of falling still as the hand is done"}, {nullptr, true, 12, "... falling a sixth of a second"}};
+    for (const Row& row : rows) {
+        const Story o = Play(row.gun, row.kept, true, row.restsAt);
+        const int asked = std::max(kGamesOwn, row.restsAt);
+        char what[300];
+        snprintf(what, sizeof(what), "%s: %s; the one given up in one place in every one (its copy till frame %d, its own body in %d of %d)", row.what,
+                 row.kept ? "its body out of sight in every picture" : "in the hand in every picture, nowhere else", o.copyTo, o.body, o.frames);
+        Check(o.frames == 290 && !o.none && !o.twice && !o.elsewhere && !o.empty && !o.stray && !o.gone && o.jump < 0.002f && o.settled == 1 && o.offered && o.asDrawn &&
+                  o.copyTo > asked && o.copyTo < asked + 16 && o.body > 100,
+              "R26", what);
+    }
+    // The street outside Comrades' lobby (build 54, 2026-12-22): the game's own things lie 2 cm over where the mod's lay. Its body never under where the copy lay, up there by itself in the end.
+    for (const bool kept : {false, true}) {
+        const Story o = Play(nullptr, kept, true, 0, 0, 0.02f);
+        char what[300];
+        snprintf(what, sizeof(what), "the ground 2 cm higher for the game's own things: %.1f mm under where it lay at the lowest, %.1f over it in the end, %.1f mm a picture at most, the taken one as ever",
+                 -1000.0f * o.low, 1000.0f * o.last, 1000.0f * o.jump);
+        Check(o.frames == 290 && !o.none && !o.twice && !o.empty && !o.stray && !o.gone && o.low > -0.001f && std::fabs(o.last - 0.02f) < 0.001f && o.high < 0.021f && o.jump < 0.004f && o.settled == 1,
+              "R26", what);
+    }
+    const Story glided = Play(nullptr, false, true, 0, 1), turned = Play(nullptr, false, true, 0, 2);
+    char old[300];
+    snprintf(old, sizeof(old), "as build 51 had it: its pose left to the client, the one given up is seen in two places in %d pictures and on its way in %d (the game: 0.08 to 0.17 s)",
+             glided.twice, glided.elsewhere);
+    Check(glided.twice >= 6 && glided.elsewhere > glided.twice && glided.elsewhere < 40 && glided.jump > 0.02f, "R26", old);
+    snprintf(old, sizeof(old), "... the settings' turn taken off a gun somebody let fall: its own body lies wrong in %d of %d (the game: on its edge, then into the floor)", turned.elsewhere,
+             turned.frames);
+    Check(turned.elsewhere > 100, "R26", old);
+    const Story was = Play(nullptr, false, false, 0);
+    char what[300];
+    snprintf(what, sizeof(what), "the game's own swap, the same way seen: the hand empty in %d pictures, the gun given up seen twice in %d (day-1-rest: 0.55 s, up to 0.9 s)", was.empty,
+             was.twice);
+    Check(was.empty > 60 && was.twice > 50 && was.elsewhere > 200 && !was.settled, "R26", what);
 }
 
 void R8() {
@@ -1562,9 +2480,9 @@ void R13() {
     Check(n == 2 && r[0].entity == nearer && r[1].entity == close && r[0].blueprint == g_rpk.at && std::strcmp(r[1].name, "Weapons/AN94/AN94") == 0 &&
               r[1].slot == 0 && r[0].kind == pickups::kDrop && r[1].kind == pickups::kDrop,
           "R13", "Reachable: allowed, eligible, with a blueprint, not keepsNoPlace, within 2.5 m of the eye, nearest first (soldiers' drops by their kind)");
-    Check(n == 2 && !r[1].boxLearned && r[1].boxMin[1] == -0.16f && r[1].boxMax[2] == 0.80f && std::fabs(r[1].drawn[7] - 65.025f) < 1e-4f &&
+    Check(n == 2 && !r[1].boxLearned && r[1].boxMin[1] == -0.16f && r[1].boxMax[2] == 0.80f && std::fabs(r[1].drawn[7] - 65.0f) < 1e-4f &&
               std::fabs(r[1].drawn[3] - 1261.0f) < 1e-3f,
-          "R13", "Reachable: the rifle's box till learned; drawn where it lies, 2.5 cm up");
+          "R13", "Reachable: the rifle's box till learned; drawn where it lies");
     Check(pickups::Reachable(eye, 2.5f, r, 1) == 1 && r[0].entity == nearer, "R13", "Reachable: at most `most`");
     // The client's pickup of the AN-94, its MeshSet.
     auto client = [&](const char* setName) {
@@ -1723,8 +2641,8 @@ void R17() {
     int said = 0;
     for (const std::string& line : g_allLog)
         said += line.find("Pickups: parts") != std::string::npos;
-    Check(said == 0 && pickparts::g_level == 0 && !pickparts::g_hooked && pickparts::Live() == 0, "R17",
-          "no parts line in any row before this one: not a word said, nothing hooked, nothing held");
+    Check(said > 0 && pickparts::kByDefault == 3 && pickparts::Live() == 0, "R17",
+          "no parts line in any row before this one: the code's own level (3 since 2026-12-23), said, nothing held");
     Scene();
     Up();
     struct Row {
@@ -1736,7 +2654,7 @@ void R17() {
                         {"parts 9\n", 4, "parts 9: 4 at most"},
                         {"parts -2\n", 0, "parts -2: 0"},
                         {"parts 0\n", 0, "parts 0"},
-                        {"partsXYZ\n", 0, "partsXYZ: no number, not read"},
+                        {"partsXYZ\n", pickparts::kByDefault, "partsXYZ: no number, not read: the code's own"},
                         {"off\nparts 3\n", 0, "off with parts 3: off"},
                         {"level 0\nparts 2\n", 0, "level 0 with parts 2: off"},
                         {"parts 1\nlevel 2\n", 1, "parts 1 with level 2"}};
@@ -1771,7 +2689,7 @@ void R17() {
     DeleteTheFile();
     g_now += 400;
     Step();
-    Check(pickparts::g_level == 0 && pickups::g_file.parts == -1, "R17", "deleted: parts off again");
+    Check(pickparts::g_level == pickparts::kByDefault && pickups::g_file.parts == -1, "R17", "deleted: the code's own level again");
 }
 
 // ---- R18: a scripted use point (pickups.h's UsePoint: the AT4's hand-over on Operation Swordbreaker's roof) ----
@@ -2306,6 +3224,113 @@ void R21() {
                  "sewer's SG 553 with slot 1 emptied, the climb's M9): no swap told (holsters see a gift), the pickups as they were");
 }
 
+// The level fixes ride the hook (src/levelfixrun.h): wanted, it goes in with dropped guns off; their tick for the player's soldier alone.
+void R23() {
+    levelfix::g_testWanted = false;
+    levelfix::g_testTicks.clear();
+    Scene();
+    g_settings.pickups = 0;
+    Step(5);
+    Check(g_hooks == 0 && levelfix::g_testTicks.empty(), "R23", "the level fixes not wanting it, dropped guns off: no hook, no tick of theirs (R2)");
+
+    levelfix::g_testWanted = true;
+    Scene();
+    g_settings.pickups = 0;
+    Step(5);
+    const uint32_t serial = pickups::g_tickScratch.serial;
+    levelfix::g_testTicks.clear();
+    const int updates = g_updates;
+    for (int i = 0; i < 4; ++i)
+        Hook();
+    bool player = levelfix::g_testTicks.size() == 4;
+    for (uint32_t s : levelfix::g_testTicks)
+        player = player && s == g_soldier;
+    Check(g_hooks == 1 && Said("Pickups: off (bf3vr.ini pickups=0)") == 1 && !pickups::g_live && g_updates == updates + 4 &&
+              pickups::g_tickScratch.serial == serial && player,
+          "R23", "wanted with bf3vr.ini pickups=0: hooked; the game's update runs, no tick of pickups' own, the level fixes' for the player's soldier");
+    const uint32_t other = Alloc(0x600), otherComp = Alloc(0x60);
+    Put<uint32_t>(other, kSoldierVt);
+    Put<uint32_t>(other + 0x14, Alloc(0x10));
+    Put<uint32_t>(otherComp + 0x10, other);
+    levelfix::g_testTicks.clear();
+    for (int i = 0; i < 3; ++i)
+        Hook(otherComp);
+    Put<uint32_t>(g_soldier + 0x14, Alloc(0x10));
+    for (int i = 0; i < 3; ++i)
+        Hook();
+    Put<uint32_t>(g_soldier + 0x14, g_soldierData);
+    Check(levelfix::g_testTicks.empty(), "R23", "another soldier's component, the player's address with another data pointer: no tick of the level fixes'");
+
+    Scene();
+    WriteFileText("off\n");
+    Step(5);
+    levelfix::g_testTicks.clear();
+    for (int i = 0; i < 2; ++i)
+        Hook();
+    Check(g_hooks == 1 && levelfix::g_testTicks.size() == 2 && Said("Pickups: off (pickups.txt)") == 1, "R23",
+          "wanted with pickups.txt \"off\": hooked, the level fixes' tick, pickups' own still off");
+    DeleteTheFile();
+
+    Scene();
+    Up();
+    const uint32_t s2 = pickups::g_tickScratch.serial;
+    levelfix::g_testTicks.clear();
+    for (int i = 0; i < 3; ++i)
+        Hook();
+    Check(pickups::g_tickScratch.serial == s2 + 3 && levelfix::g_testTicks.size() == 3, "R23", "dropped guns on and the level fixes wanting it: both ticks");
+    levelfix::g_testWanted = false;
+
+    // The knife's stab alone wanting it (stabkillrun.h), dropped guns off: the same hook, its tick for the player's soldier alone.
+    stabkillrun::g_testWanted = true;
+    Scene();
+    g_settings.pickups = 0;
+    Step(5);
+    stabkillrun::g_testTicks.clear();
+    levelfix::g_testTicks.clear();
+    for (int i = 0; i < 2; ++i)
+        Hook();
+    const bool own = stabkillrun::g_testTicks.size() == 2 && stabkillrun::g_testTicks[0] == g_soldier && stabkillrun::g_testTicks[1] == g_soldier;
+    const uint32_t another = Alloc(0x600), anotherComp = Alloc(0x60);
+    Put<uint32_t>(another, kSoldierVt);
+    Put<uint32_t>(another + 0x14, Alloc(0x10));
+    Put<uint32_t>(anotherComp + 0x10, another);
+    Hook(anotherComp);
+    Check(g_hooks == 1 && own && stabkillrun::g_testTicks.size() == 2 && levelfix::g_testTicks.empty(), "R24",
+          "the knife's stab alone wanting it, bf3vr.ini pickups=0: hooked, its tick for the player's soldier and no other's");
+    Check(Said("that hook is in all the same, for the knife's stab (weapon.txt \"knifestab 0\" leaves it out): nothing of dropped guns") == 1, "R24",
+          "... and the log says who the hook is in for");
+    // What the game targets, told to it with dropped guns off too: a prompt on Fire (a guard to stab), another's, none.
+    const pickups::Checks none = {};
+    UseScene(none);
+    g_settings.pickups = 0;
+    Step(5);
+    const float at[3] = {0.0f, 1.0f, 1.0f};
+    const auto prompt = [&](uint32_t target) {
+        SetTarget(target);
+        Hook();
+        return stabkillrun::g_testPrompt;
+    };
+    const uint32_t fire = MakeUsePoint(7, 1, 1, true, at), use = MakeUsePoint(35, 1, 1, true, at);
+    Check(!pickups::g_live && prompt(fire) && !prompt(use) && !prompt(0) && prompt(fire), "R24",
+          "bf3vr.ini pickups=0 and a prompt on the game's Fire targeted: told to the stab; one on E, or none: not");
+    SetTarget(0);
+    stabkillrun::g_testWanted = false;
+    // The loose things alone wanting it, the same; and with their word off nothing of theirs is reached.
+    Hook();
+    const int before = loosepushrun::g_testTicks;
+    loosepushrun::g_testWanted = true;
+    Scene();
+    g_settings.pickups = 0;
+    Step(5);
+    loosepushrun::g_testTicks = 0;
+    Hook(), Hook();
+    const int its = loosepushrun::g_testTicks;
+    Hook(anotherComp);
+    Check(before == 0 && g_hooks == 1 && its == 2 && loosepushrun::g_testTicks == 2 && Said("for the loose things a hand pushes (weapon.txt \"loosegrab 1\"): nothing of dropped guns") == 1, "R24",
+          "the loose things alone wanting it: hooked, a tick for the player's soldier and no other's; off: none");
+    loosepushrun::g_testWanted = false;
+}
+
 int main(int argc, char** argv) {
     g_showLog = argc > 1 && std::strcmp(argv[1], "log") == 0;
     g_arena = static_cast<uint8_t*>(VirtualAlloc(nullptr, kArena, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
@@ -2327,6 +3352,14 @@ int main(int argc, char** argv) {
     R20();
     Keep();
     R21();
+    Keep();
+    R22();
+    Keep();
+    R23();
+    Keep();
+    R25();
+    Keep();
+    R26();
     Keep();
     g_log = g_allLog;
     g_logMark = 0;

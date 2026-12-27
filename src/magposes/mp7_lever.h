@@ -1,30 +1,43 @@
-// The hand on its charging handle: the MK11's (mk11_lever.h), moved onto this gun's by 0.0, -20.0, -97.2 mm (x, y, z).
-// Its own recordings have no hand holding the handle to take.
-// Off the handle, mm: palm 64.4, thumb 26.0, index 0.2, middle 0.2, ring 31.9, little 50.5.
-// Into the gun, mm (its outline taken as solid, so a hand between a carry handle and the receiver counts as in): palm 0.0, thumb 0.0, index 0.4, middle 0.0, ring 0.0, little 0.0.
-inline constexpr float kMp7LeverHold[12] = {0.44528f, 0.62363f, 0.64250f, 0.37221f, -0.36841f, 0.78162f, -0.50334f, 1.09555f, -0.81609f, -0.01258f, 0.57779f, 0.14817f};
+// Fitted by tools\magfit.cpp: y 0.096, slide 0.154, tilt 0, yaw 0. Each part's gap to the magazine in mm: palm 47.4; thumb 43.3 26.5 10.9; index 26.2 15.1 0.6; middle 27.5 16.1 0.4; ring 26.2 22.6 32.2; little 42.5 41.6 50.0.
+// The left hand on the MP7's T handle (its bone 0, at rest), fitted on 2026-12-16: the game's own reload never draws the handle (recorded 2026-12-12,
+// docs/research/street-guns.md 4.9), so there is no hand of the game's on it, and till this the hand by the reload was an unfitted fist that the gun's
+// own collision pushed off the handle (seen in Comrades the same morning: the handle going back by itself, a fist 11 cm under it). The two fingers of
+// the M16A4, the M4A1 and the Mk11 on their T handles (started from mk11_lever.h), fitted on this one: the index and the middle over the T from
+// behind, one either side of the rear sight's hood that stands on it (|x| to 8.5 mm: a wing is free of it only from there to its end at 15.3), their
+// last parts curled back down its two wings' front faces (z 0.192 to 0.194, y 0.024 to 0.038), the thumb at rest beside it, the ring and the little
+// finger curled; the forearm straight back over the stock.
+// Both gloves that draw it (the Marines', Dima's 9684/6759 with his fingers' 4890/16443), skin against skin, the hand in the gun and the gun in the
+// hand, with the stock out and the right hand on the grip, at rest and at every 1 mm of the 60 mm: 0.45 mm in at the most. The pads on the wings at
+// rest: the Marines' index 0.6 mm off its wing, their middle 0.4 mm in it, Dima's 0.4 in and 0.2 off; everything else clear. The right hand has its own,
+// mp7_lever_right.h: its glove isn't this one's mesh mirrored.
+// The ring and the little finger opened on 2026-12-16, which hold nothing here: bent as they were, they lay up to 5 and 8.3 mm inside the palm, and on Dima's
+// hand, whose gloves end at the fingers' middles, a jagged edge of skin was all there was to see of them (filmed in Comrades that day). Opened by the least
+// that clears the palm in both gloves (knuckle, middle, last joint: the ring 0, 13.5, 2 degrees; the little finger 2, 16.5, 3.5 degrees): what is left in his
+// own glove is 1.8 mm of skin by its hem. The rest of the hand as it was; in the gun, every mm of the pull, 0.45 mm at the most. tools/foldtest.cpp F1 holds
+// it so.
+inline constexpr float kMp7LeverHold[12] = {0.57092f, 0.60231f, 0.55792f, 0.37933f, -0.38220f, 0.79641f, -0.46867f, 1.10342f, -0.72662f, 0.05433f, 0.68489f, 0.11479f};
 inline constexpr float kMp7LeverFingers[handpose::kBones][12] = {
     {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
     {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.95633f, -0.28701f, -0.05513f, 0.34925f, 0.19366f, 0.76360f, -0.61597f, 0.30774f, 0.21889f, 0.57838f, 0.78584f, -0.69723f},
-    {-0.15375f, -0.94050f, -0.30300f, 1.67395f, 0.43212f, -0.33977f, 0.83536f, 0.96116f, -0.88862f, -0.00248f, 0.45866f, 0.60086f},
+    {0.94883f, -0.30863f, -0.06672f, 0.37912f, 0.20383f, 0.76004f, -0.61709f, 0.30758f, 0.24117f, 0.57190f, 0.78406f, -0.70037f},
+    {-0.37235f, -0.66765f, -0.64466f, 1.59772f, 0.06148f, -0.71082f, 0.70067f, 1.58638f, -0.92606f, 0.22127f, 0.30574f, 0.42763f},
     {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
     {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
     {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.91234f, 0.40402f, -0.06639f, -0.37506f, -0.38757f, 0.79989f, -0.45822f, 0.54283f, -0.13203f, 0.44377f, 0.88636f, -0.38236f},
+    {0.92265f, 0.38102f, -0.05962f, -0.35738f, -0.37377f, 0.84538f, -0.38162f, 0.46737f, -0.09501f, 0.37437f, 0.92240f, -0.33604f},
     {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.82788f, 0.32827f, -0.45481f, -0.15301f, -0.35976f, 0.93286f, 0.01850f, 0.26315f, 0.43033f, 0.14830f, 0.89040f, -0.36740f},
-    {-0.13127f, -0.93237f, -0.33683f, 1.66019f, 0.36595f, -0.36134f, 0.85762f, 0.99256f, -0.92133f, -0.01066f, 0.38864f, 0.65242f},
-    {0.46994f, 0.61836f, -0.62991f, -0.23139f, -0.84773f, 0.11729f, -0.51730f, 1.53758f, -0.24599f, 0.77708f, 0.57933f, -0.60694f},
+    {0.75662f, 0.39991f, -0.51729f, -0.17744f, -0.38600f, 0.91176f, 0.14033f, 0.26988f, 0.52775f, 0.09349f, 0.84423f, -0.34829f},
+    {-0.35615f, -0.38882f, -0.84970f, 1.35984f, -0.28361f, -0.82144f, 0.49476f, 1.93091f, -0.89036f, 0.41720f, 0.18229f, 0.24600f},
+    {0.57415f, 0.61369f, -0.54196f, -0.30393f, -0.79246f, 0.25016f, -0.55626f, 1.37193f, -0.20579f, 0.74885f, 0.62997f, -0.61008f},
     {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.43710f, 0.65458f, -0.61682f, -0.26319f, -0.84528f, 0.06464f, -0.53038f, 1.58368f, -0.30731f, 0.75321f, 0.58158f, -0.55205f},
+    {0.54350f, 0.65719f, -0.52221f, -0.34457f, -0.79822f, 0.21214f, -0.56377f, 1.40545f, -0.25973f, 0.72324f, 0.63989f, -0.55818f},
     {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.22094f, 0.30875f, -0.92513f, 0.34015f, -0.96050f, 0.23347f, -0.15145f, 1.39083f, 0.16923f, 0.92203f, 0.34815f, -0.89079f},
-    {-0.40538f, -0.33858f, -0.84913f, 1.32267f, -0.27317f, -0.84156f, 0.46598f, 1.98708f, -0.87237f, 0.42088f, 0.24869f, 0.19899f},
-    {0.96996f, -0.22919f, -0.08146f, 0.28618f, 0.17526f, 0.89077f, -0.41930f, 0.12499f, 0.16866f, 0.39242f, 0.90418f, -0.50021f},
-    {0.98260f, -0.16022f, -0.09385f, 0.20570f, 0.14178f, 0.97377f, -0.17794f, -0.00573f, 0.11990f, 0.16152f, 0.97955f, -0.23527f},
-    {0.45443f, 0.41615f, -0.78761f, 0.05309f, -0.81247f, 0.55614f, -0.17491f, 0.97170f, 0.36523f, 0.71938f, 0.59084f, -0.85902f},
-    {-0.35933f, -0.33926f, -0.86935f, 1.31709f, -0.33926f, -0.82035f, 0.46037f, 1.99066f, -0.86935f, 0.46037f, 0.17969f, 0.18625f},
-    {0.54194f, 0.66819f, -0.50972f, -0.32489f, -0.80569f, 0.24053f, -0.54130f, 1.39723f, -0.23910f, 0.70402f, 0.66872f, -0.53892f},
-    {0.24409f, 0.62474f, -0.74169f, -0.04006f, -0.89278f, -0.15384f, -0.42340f, 1.82760f, -0.37863f, 0.76552f, 0.52023f, -0.47993f},
+    {-0.06118f, 0.02132f, -0.99790f, 0.81866f, -0.99802f, -0.01628f, 0.06085f, 1.61950f, -0.01494f, 0.99963f, 0.02229f, -0.77185f},
+    {-0.28170f, 0.07429f, -0.95662f, 0.84362f, -0.61893f, -0.77590f, 0.12200f, 2.19124f, -0.73319f, 0.62647f, 0.26459f, -0.09904f},
+    {0.96402f, -0.24762f, -0.09660f, 0.31272f, 0.18636f, 0.88885f, -0.41860f, 0.12210f, 0.18951f, 0.38553f, 0.90301f, -0.50237f},
+    {0.97894f, -0.17499f, -0.10504f, 0.22615f, 0.15667f, 0.97415f, -0.16274f, -0.01632f, 0.13081f, 0.14284f, 0.98106f, -0.21997f},
+    {0.29510f, 0.38452f, -0.87469f, 0.19497f, -0.85052f, 0.52283f, -0.05709f, 0.99918f, 0.43536f, 0.76078f, 0.48133f, -0.91007f},
+    {-0.10992f, 0.23777f, -0.96509f, 0.59262f, -0.77755f, -0.62539f, -0.06550f, 2.16526f, -0.61912f, 0.74322f, 0.25362f, -0.27212f},
+    {0.41624f, 0.65979f, -0.62563f, -0.21214f, -0.88027f, 0.12006f, -0.45904f, 1.54675f, -0.22776f, 0.74178f, 0.63078f, -0.57177f},
+    {-0.07826f, 0.39318f, -0.91612f, 0.43760f, -0.85709f, -0.49587f, -0.13961f, 2.08780f, -0.50918f, 0.77428f, 0.37583f, -0.36954f},
 };

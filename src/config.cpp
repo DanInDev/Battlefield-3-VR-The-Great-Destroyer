@@ -8,8 +8,10 @@
 #include <string>
 
 #include "log.h"
+#include "resolution.h"
 #include "streamsmooth.h"
 #include "togetherpolicy.h"
+#include "vrkeep.h"
 
 namespace {
 
@@ -114,8 +116,15 @@ const char kDefaultIni[] =
     "; 1 = the HP Reverb G2, Windows Mixed Reality, HTC Vive, Vive Cosmos, Vive Focus 3 and Pico 4 controllers get the\n"
     "; mod's own mapping; 0 = only the Quest's, the Index's and the Frame's (others as SteamVR maps them).\n"
     "other_controllers=1\n"
+    "; How strong the controllers' vibration is: 1 as made for each of them, 0.5 half as strong, 0 none.\n"
+    "vibration=1\n"
     "; 1 = a controller whose grip the VR runtime doesn't give while it gives its pointing ray: its hand placed from that.\n"
     "grip_from_aim=1\n"
+    "; 1 = where your fingers and thumbs touch the controllers may be read, for the hands' fingers to follow yours;\n"
+    "; 0 = never asked for.\n"
+    "finger_touches=1\n"
+    "; 1 = the headset's own finger tracking read too, where there is one (the Index's controllers), for the same.\n"
+    "finger_joints=0\n"
     "; 1 = the headset's own recenter (a long press of the Quest's Meta button, SteamVR's Reset seated position)\n"
     "; recenters the game's view too; 0 = only the right stick's held click and F9 do.\n"
     "follow_recenter=1\n"
@@ -164,8 +173,8 @@ const char kDefaultIni[] =
     "value=100000\n"
     "\n"
     "[world]\n"
-    "; Campaign: seconds a dead soldier's body stays (0 = the game's own, 15 for most soldiers).\n"
-    "corpse_seconds=600\n"
+    "; Campaign: seconds a dead soldier's body stays (0 = the game's own, 15 for most soldiers). Exactly 600 counts as 0: every file up to 0.1.24 says it.\n"
+    "corpse_seconds=0\n"
     "; Campaign: seconds a dropped gun stays (0 = the game's own, 180 for a soldier's; -1 = never, the nearest 48 kept).\n"
     "pickup_seconds=0\n"
     "; 1 = a dropped gun at the end of its time goes only while nobody looks at it.\n"
@@ -353,7 +362,10 @@ void Load(HMODULE self) {
     s.backgroundPad = ReadBool(L"controllers", L"background_pad", s.backgroundPad);
     s.followBindings = ReadBool(L"controllers", L"follow_bindings", s.followBindings);
     s.otherControllers = ReadBool(L"controllers", L"other_controllers", s.otherControllers);
+    s.vibration = ReadFloat(L"controllers", L"vibration", s.vibration);
     s.gripFromAim = ReadBool(L"controllers", L"grip_from_aim", s.gripFromAim);
+    s.fingerTouches = ReadBool(L"controllers", L"finger_touches", s.fingerTouches);
+    s.fingerJoints = ReadBool(L"controllers", L"finger_joints", s.fingerJoints);
     s.followRecenter = ReadBool(L"controllers", L"follow_recenter", s.followRecenter);
     s.folderReport = ReadBool(L"general", L"folder_report", s.folderReport);
     s.turnSpeed = ReadFloat(L"controllers", L"turn_speed", s.turnSpeed);
@@ -361,7 +373,14 @@ void Load(HMODULE self) {
     s.maxAimOffsetDeg = ReadFloat(L"controllers", L"max_aim_offset", s.maxAimOffsetDeg);
     s.viewLag = std::clamp(static_cast<int>(ReadFloat(L"controllers", L"view_lag", 0.0f)), 0, 2);
     s.poseLag = std::clamp(static_cast<int>(ReadFloat(L"stereo", L"pose_lag", 1.0f)), 0, 3);
-    s.corpseSeconds = std::max(ReadFloat(L"world", L"corpse_seconds", s.corpseSeconds), 0.0f);
+    s.corpseSeconds = std::max(ReadFloat(L"world", L"corpse_seconds", 0.0f), 0.0f);
+    // (600 is what every release's bf3vr.ini said up to 0.1.24, nobody's choice: one copied over from there still says it, and Operation Guillotine can
+    // then stand still after its canal for up to ten minutes. Any other number is the player's own. tools/oldinitest.cpp)
+    if (s.corpseSeconds == 600.0f) {
+        s.corpseSeconds = 0.0f;
+        Log("Config: [world] corpse_seconds=600 is the number every bf3vr.ini up to 0.1.24 came with, and with it Operation Guillotine can stand still after "
+            "its canal: taken as 0, the game's own time (any other number counts as written)");
+    }
     // A dropped gun's seconds, and the player's own: anything under 0 is never (-1), the rest at most 100000; a number that isn't one, the default.
     s.pickupSeconds = ReadFloat(L"world", L"pickup_seconds", 0.0f);
     s.pickupSeconds = !std::isfinite(s.pickupSeconds) ? 0.0f : s.pickupSeconds < 0.0f ? -1.0f : std::min(s.pickupSeconds, 100000.0f);
@@ -388,6 +407,15 @@ void Load(HMODULE self) {
     s.windowFit = ReadBool(L"window", L"fit", s.windowFit);
     // The sharpness held: the angle follows the size (only while the wider view is on at all).
     s.pixelsPerTangent = ReadFloat(L"stereo", L"pixels_per_tangent", s.pixelsPerTangent);
+    // RESOLUTION, picked in VR SETTINGS in an earlier start: both numbers together, over the file's own.
+    s.windowSizeFile = s.windowSize;
+    if (const vrkeep::Kept kept = vrkeep::Newest(vrkeep::PlacesFor(g_path.substr(0, g_path.find_last_of(L"\\/") + 1), vrkeep::Local())); kept.choices.set[vrpanel::kResolution]) {
+        const int step = std::clamp(static_cast<int>(std::lround(kept.choices.value.resolution)), 0, resolution::kSteps - 1);
+        s.windowSize = resolution::kSize[step];
+        s.pixelsPerTangent = resolution::PixelsPerTangent(step);
+        Log("Resolution: %s, picked in VR SETTINGS: each eye's picture %d pixels (bf3vr.ini's own [window] size is %d)", vrpanel::Word(vrpanel::kResolution, static_cast<float>(step)).c_str(),
+            s.windowSize, s.windowSizeFile);
+    }
     if (s.pixelsPerTangent >= 100.0f && s.windowSize > 0 && s.renderFovDeg > 0.0f) {
         const float degrees = 2.0f * std::atan(0.5f * static_cast<float>(s.windowSize) / s.pixelsPerTangent) * 57.29578f;
         if (degrees >= 40.0f && degrees <= 140.0f) {
@@ -406,7 +434,7 @@ void Load(HMODULE self) {
         if (vertical)
             s.gameVerticalFovDeg = std::clamp(v, 20.0f, 150.0f);
         if (render)
-            s.renderFovDeg = r > 0.0f ? std::clamp(r, 40.0f, 140.0f) : 0.0f;
+            s.renderFovDeg = r > 0.0f ? std::clamp(r, 40.0f, 140.0f) : 0.0f, s.renderFovOwn = r > 0.0f;
         if (last)
             s.renderFovLastDeg = std::clamp(l, 40.0f, 140.0f);
         if (vertical || render || last)

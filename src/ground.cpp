@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -17,10 +18,17 @@
 #include <iterator>
 #include <mutex>
 
+#include "allsolid.h"
 #include "camera.h"
+#include "coarseshape.h"
 #include "gamebuild.h"
 #include "log.h"
+#include "fanrules.h"
+#include "floornames.h"
+#include "solidpropsrun.h"
 #include "stood.h"
+#include "seenplacesdesk.h"
+#include "unseenwall.h"
 
 #pragma intrinsic(_ReturnAddress)
 
@@ -119,6 +127,9 @@ struct alignas(16) GameHit {
 };
 static_assert(sizeof(GameHit) == 0x40 && offsetof(GameHit, entity) == 0x20 && offsetof(GameHit, material) == 0x24 && offsetof(GameHit, along) == 0x30);
 
+#ifndef GROUND_CAST
+#define GROUND_CAST gamebuild::Ptr(kCastAt)  // (tools/groundtest.cpp answers in the game's place)
+#endif
 using CastFn = bool(__fastcall*)(void* world, void* edx, const char* name, int plain, const Vec4* from, const Vec4* to, GameHit* hit, uint32_t flags,
                                  const void* leaveOut);
 using InterfaceCastFn = bool(__fastcall*)(void* caster, void* edx, const char* name, const Vec4* from, const Vec4* to, GameHit* hit, uint32_t flags,
@@ -169,12 +180,18 @@ constexpr float kExact = 0.04f;
 constexpr float kCell = 0.25f;           // the columns the rays near a point are looked for in (m)
 static_assert(kExact < kCell);           // a ray within 4 cm of a point is in its column or one beside it
 constexpr int kPerFrame = 6;             // rays cast in one of the game's frames, at most
-constexpr int kQueueSize = 32;
+constexpr int kWayPerFrame = 12;         // ... and the loose things' (ground::Way) besides, after all of those
+constexpr float kWayMicros = 300.0f;     // ... on the game's thread at most: what's left then is lost (asked again)
+constexpr float kLookMicros = 150.0f;    // ... and looking whose surface a coarse face is (CoarseAlone, up to 46 casts), for all of them: past it no more but
+                                         // the frame's first, which is finished; asked again
+constexpr int kWayQueued = 28;           // ... waiting at most: the rest of the queue is the others'
+constexpr int kTakenMost = kPerFrame + kWayPerFrame;
+constexpr int kQueueSize = 64;
 constexpr ULONGLONG kStaleMs = 400;      // a ray asked for and not cast by then is let go of (asked again if it's still wanted)
 constexpr int kRays = 512;               // rays known
 constexpr float kLeastReach = 1.0f, kMostReach = 50.0f;
 constexpr float kEyeHeight[3] = {1.6f, 1.0f, 0.3f};  // standing, crouched, prone
-constexpr ULONGLONG kFeetEveryMs = 500, kInUseMs = 5000, kCountMs = 10000;
+constexpr ULONGLONG kFeetEveryMs = 500, kInUseMs = 5000, kCountMs = 10000, kOddMs = 3000;
 constexpr int kMapSide = 7, kMapCells = kMapSide * kMapSide;
 constexpr float kMapStep = 0.5f, kMapReach = 4.0f, kProbeReach = 3.0f;
 // The feet's ray's plane is carried this far from where it hit (m); beyond, its height, flat (a slope carried 4 m is 3 m off with a normal's y of 0.8).
@@ -186,8 +203,10 @@ constexpr int kMostFaults = 3;
 // kForSurvey: the eight rays round the soldier when the one down from his eye found no floor at his feet (stood.h), kForSurveyCoarse the eye's own
 // again with the probe's coarse flags (for the log alone: whether the coarse meshes see the floor the detail ones don't).
 // kForSweep: a segment of the knife's blade (knifestrike.h), from -> to with its own flags: answered by its serial (Sweep, SweepBack), never remembered.
-enum Purpose : uint8_t { kForAsker, kForFeet, kForProbe, kForProbeCoarse, kForMap, kForSurvey, kForSurveyCoarse, kForSweep };
-enum Result : int8_t { kFaulted = -1, kMissed = 0, kHitIt = 1, kOdd = 2 };
+// kForWay: the same for the loose things (ground::Way, landing.h), after everything else and with its own count a frame.
+enum Purpose : uint8_t { kForAsker, kForFeet, kForProbe, kForProbeCoarse, kForMap, kForSurvey, kForSurveyCoarse, kForSweep, kForWay };
+// kLate: not cast, or not told whose surface it is, for want of time in that frame: lost, asked again.
+enum Result : int8_t { kFaulted = -1, kMissed = 0, kHitIt = 1, kOdd = 2, kLate = 3 };
 
 struct Request {
     float from[3];
@@ -200,6 +219,8 @@ struct Request {
     ULONGLONG at;
     bool steady;      // the feet's: the soldier steady as it was asked (stood.h), his feet at feet
     float feet;
+    bool named;       // a way whose mesh's name is asked for too (floornames.h)
+    bool bare;        // a look down for the game's own shapes alone (Down without props, solidprops 1)
 };
 
 // A ray known: cast straight down from `from`, `reach` metres; what it found. cx, cz: the column it was cast in.
@@ -211,6 +232,7 @@ struct Ray {
     int material;
     What what;
     ULONGLONG at, keep;  // at 0: unused
+    bool bare, prop;     // asked of the game's own shapes alone; found one the game's physics doesn't know (solidprops.h)
 };
 
 // What one cast found, as the game's thread hands it on.
@@ -219,10 +241,17 @@ struct Cast {
     Result result;
     float point[3], normal[3], along;
     uint32_t entity, vtable, material;  // the hit's entity, its vtable, its material's record
+    int part;                           // which of a group's parts was met (-1; unseenwall.h)
     int index;                          // the material's index (-1)
+    int physics;                        // what it's of (-1)
     What what;
     ULONGLONG keep;
-    float micros;
+    float micros;    // the ray's own cast
+    float more;      // ... and what was cast with the coarse shapes and round it besides (CastBoth): how long, how many
+    int moreCasts;
+    bool coarse;     // found by the coarse shapes alone (CastBoth)
+    uint8_t floor;   // ... what its mesh is by its name (floornames::Is; asked.named)
+    bool prop;       // ... one the game's physics doesn't know (solidprops.h)
     DWORD fault;     // kFaulted: the exception's code
     bool stackLost;  // kFaulted by a stack overflow whose guard page couldn't be put back
 };
@@ -246,7 +275,7 @@ std::atomic<bool> g_stackLost{false}, g_firstCast{false};
 std::atomic<uint32_t> g_oddWorld{0}, g_halfMade{0};
 
 // The render thread's own (OnFrame).
-bool g_verified = false, g_flushHooked = false, g_levelHooked = false;
+bool g_verified = false, g_flushHooked = false, g_levelHooked = false, g_used = false;
 bool g_firstCastSaid = false, g_noEyeSaid = false, g_halfMadeSaid = false;
 int g_faultsSaid = 0;
 std::atomic<bool> g_censusWanted{false};  // the probe just turned on (weapon.txt's thread)
@@ -262,7 +291,7 @@ LARGE_INTEGER g_ticksPerSecond{};
 // The game's thread's own (OnGameThread's, which one thread at a time comes into): what was cast while the lock was busy after, kept to be stored the
 // next time it's had, with the generation it was cast for and when it was cast.
 std::atomic<bool> g_inside{false};
-Cast g_held[kPerFrame];
+Cast g_held[kTakenMost];
 int g_heldCount = 0;
 uint32_t g_heldGeneration = 0;
 ULONGLONG g_heldAt = 0;
@@ -283,11 +312,34 @@ struct SweepSlot {
     uint32_t serial = 0;  // (0: unused)
     Cast cast{};
 };
-constexpr int kSweepSlots = 32;  // the sweeps back kept for SweepBack (2 a frame, read back within a few frames)
+constexpr int kSweepSlots = 96;  // the sweeps back kept for SweepBack (2 a frame and the loose things' 12, read back within a few frames)
 SweepSlot g_sweeps[kSweepSlots];
 int g_sweepNext = 0;
 uint32_t g_sweepSerial = 0;
 constexpr ULONGLONG kSweepLostMs = 400;  // a sweep asked this long ago and not back is lost (kStaleMs: let go of unasked then)
+// The solid world's fan (AskFan): the one asked and not cast yet, the newest back and whether it's been read. g_fanWaiting: one asked, or one held by the
+// game's thread to be stored (for OnGameThread to pass by cheaply). g_fanHeld: the game's thread's own, one cast while the lock was busy after.
+struct FanAsked {
+    uint32_t serial = 0;  // (0: none)
+    int n = 0;
+    ground::Segment segments[ground::kFanMost] = {};
+    ULONGLONG at = 0;
+};
+constexpr float kFanMicros = 250.0f;  // a fan's casts on the game's thread, at most (then the rest of it is lost)
+FanAsked g_fanAsked;
+ground::FanAnswer g_fanBack;
+bool g_fanNew = false;
+uint32_t g_fanSerial = 0;
+std::atomic<bool> g_fanWaiting{false};
+ground::FanAnswer g_fanHeld;
+uint32_t g_fanHeldGeneration = 0;
+bool g_fanHeldHave = false;
+// The second question of a fan (allsolid.h): the game's thread's own; what it met, for OnFrame's lines, under g_bothMutex; weapon.txt "allsolid 0/1/2 [log]".
+allsolid::Both g_both;
+allsolid::Said g_bothTold;
+std::mutex g_bothMutex;
+std::atomic<int> g_bothLevel{allsolid::kByDefault};
+std::atomic<bool> g_bothForget{false}, g_bothLog{false};
 Request g_queue[kQueueSize];
 int g_queued = 0;
 Ray g_rays[kRays];
@@ -296,7 +348,11 @@ uint32_t g_generation = 1;  // a new world, or Clear: what's cast for an older o
 float g_eye[3] = {};
 int g_stance = 0;
 ULONGLONG g_eyeAt = 0;
+bool g_inFan = false;  // the game's thread's own: a fan's rays being cast (Faulted)
+std::atomic<int> g_fanFaults{0};  // a fan's own faults this session (fanrules.h)
+int g_fanFaultsSaid = 0;           // OnFrame's
 Ray g_feet{};
+std::atomic<float> g_walkFeet{std::numeric_limits<float>::quiet_NaN()};  // his feet's height as last known (OnFrame): the floor he walks on (coarseshape::Walked)
 uint32_t g_probeSerial = 0, g_probeSaid = 0;
 ULONGLONG g_probeAsked = 0;
 float g_probeEye[3] = {};
@@ -310,9 +366,12 @@ float g_mapEye[3] = {};
 Cast g_mapCast[kMapCells]{};
 bool g_mapIn[kMapCells] = {};
 struct Tally {
-    uint32_t casts, hits, odd;
+    uint32_t casts, hits, odd, late;  // late: left for want of time, not cast or not told
     double micros;
     float most;
+    uint32_t moreCasts;  // with the coarse shapes, and round what only those have (CastBoth)
+    double more;
+    float moreMost;      // ... for one ray
     uint32_t answers[6];  // by Source (Planes' kStood counted as well as the answers it was given in place of)
 };
 Tally g_tally{};
@@ -428,12 +487,17 @@ void Fail(const char* why) {
 void ForgetLocked() {
     for (SweepSlot& s : g_sweeps)
         s.serial = 0;
+    g_fanAsked = FanAsked{};
+    g_fanNew = false;
+    g_bothForget.store(true, std::memory_order_relaxed);
+    seenplaces::TheDesk().forget.store(true, std::memory_order_relaxed);
     for (Ray& r : g_rays)
         r.at = 0;
     g_rayNext = 0;
     g_queued = 0;
     g_queuedCount.store(0, std::memory_order_relaxed);
     g_feet = Ray{};
+    g_walkFeet.store(std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
     g_stood.Clear();
     g_surveyCoarseIn = false;
     ++g_generation;
@@ -448,7 +512,7 @@ void ForgetLocked() {
 Result CastGuarded(uint32_t world, uint32_t flags, const Vec4* from, const Vec4* to, GameHit* hit, DWORD& fault, bool& stackLost) {
     DWORD code = 0;
     __try {
-        return reinterpret_cast<CastFn>(gamebuild::Ptr(kCastAt))(reinterpret_cast<void*>(world), nullptr, "bf3vr ground", 1, from, to, hit, flags, nullptr) ? kHitIt
+        return reinterpret_cast<CastFn>(GROUND_CAST)(reinterpret_cast<void*>(world), nullptr, "bf3vr ground", 1, from, to, hit, flags, nullptr) ? kHitIt
                                                                                                                                                        : kMissed;
     } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
         fault = code;
@@ -461,12 +525,12 @@ Result CastGuarded(uint32_t world, uint32_t flags, const Vec4* from, const Vec4*
 Cast CastOne(uint32_t world, const Request& q) {
     Cast c{};
     c.asked = q;
-    c.index = -1;
+    c.index = c.physics = c.part = -1;
     // The cast's from, to and hit on this thread's own stack (the review: as globals, two threads casting would mix their rays), 16-byte aligned (from and
     // to are read with movaps); the hit set up as the game sets one up (0108E2C0): 0, its two parts -1.
     alignas(16) Vec4 from{{q.from[0], q.from[1], q.from[2], 0.0f}};
     alignas(16) Vec4 to{{q.from[0], q.from[1] - q.reach, q.from[2], 0.0f}};
-    if (q.purpose == kForSweep)
+    if (q.purpose == kForSweep || q.purpose == kForWay)
         to = Vec4{{q.to[0], q.to[1], q.to[2], 0.0f}};
     alignas(16) GameHit hit{};
     hit.part[0] = hit.part[1] = -1;
@@ -494,6 +558,7 @@ Cast CastOne(uint32_t world, const Request& q) {
     c.along = h.along;
     c.entity = h.entity;
     c.material = h.material;
+    c.part = h.part[0];
     if (Pointer(c.entity))
         Read32(c.entity, c.vtable);
     if (c.vtable == kHalfMadeVtable) {
@@ -509,7 +574,304 @@ Cast CastOne(uint32_t world, const Request& q) {
     uint32_t index = 0;
     if (Pointer(c.material) && Read32(c.material + 8, index))
         c.index = static_cast<int>(index & 0xFFFFFF);
+    // (Its record as the game's own type of it has it, MaterialContainerPair: +8 FlagsAndIndex, +0xC PhysicsPropertyIndex, +0xD PhysicsMaterialIndex, a byte each.)
+    if (uint32_t pair = 0; c.index >= 0 && Read32(c.material + 0xC, pair))
+        c.physics = static_cast<int>((pair >> 8) & 0xFF);
     return c;
+}
+
+// The walls the levels never draw (unseenwall.h; weapon.txt "unseenwalls", on): the gun's, the hands' and the loose things' rays go on through them. Not the feet's (he does
+// stand on such a one), the probe's, nor the sweeps' (the knife's blade, the laser's dot: a bullet meets them). The game's thread's own, but for what's told.
+struct GameRead {
+    bool operator()(uint32_t at, void* out, size_t size) const { return camera::SafeRead(at, out, size); }
+};
+unseenwall::Walls<GameRead> g_unseen{GameRead{}};
+std::atomic<bool> g_unseenOn{unseenwall::kOnByDefault}, g_unseenLog{false};
+struct UnseenSaid {
+    uint32_t serial = 0;  // how many times there was something new to say
+    uint32_t entity = 0;
+    int part = -1, material = -1, parts = 0, members = 0;
+    bool group = false;
+    float at[3] = {};
+    char name[96] = {};
+    unseenwall::Told told;
+};
+std::mutex g_unseenMutex;
+UnseenSaid g_unseenSaid;
+
+// Whether what a ray met is such a wall. The first of each thing's is noted for the log.
+bool UnseenWall(const Cast& c) {
+    if (c.what != ground::kGroup && c.what != ground::kStatic)
+        return false;
+    const bool group = c.what == ground::kGroup;
+    const bool passed = Pointer(c.entity) && g_unseen.Of(c.entity, group, c.part, c.index, GetTickCount64()) == unseenwall::Is::kUnseen;
+    static uint32_t s_entity[8] = {};
+    static int s_next = 0;
+    static ULONGLONG s_toldAt = 0;
+    const ULONGLONG now = GetTickCount64();
+    const bool first = passed && std::find(std::begin(s_entity), std::end(s_entity), c.entity) == std::end(s_entity);
+    if (!first && now - s_toldAt < 1000)
+        return passed;
+    if (std::unique_lock lock(g_unseenMutex, std::try_to_lock); lock) {
+        s_toldAt = now;
+        g_unseenSaid.told = g_unseen.Tell();
+        if (first) {
+            s_entity[s_next] = c.entity, s_next = (s_next + 1) % static_cast<int>(std::size(s_entity));
+            const unseenwall::Group* g = group ? g_unseen.Known(c.entity) : nullptr;
+            g_unseenSaid.entity = c.entity, g_unseenSaid.group = group, g_unseenSaid.part = c.part, g_unseenSaid.material = c.index;
+            g_unseenSaid.parts = g ? g->parts : 0, g_unseenSaid.members = g ? g->count : 0;
+            std::copy(c.point, c.point + 3, g_unseenSaid.at);
+            g_unseen.NameOf(c.entity, group, c.part, g_unseenSaid.name);
+            if (unseenwall::NeverDrawn(c.index))
+                std::snprintf(g_unseenSaid.name, sizeof(g_unseenSaid.name), "told by its material, which nothing drawn has");
+            ++g_unseenSaid.serial;
+        }
+    }
+    return passed;
+}
+
+// What a floor is by its mesh's name (floornames.h): the last few kept, for the next casing falls beside the last. A part of a group stays what it is while its level runs;
+// asked again after ten seconds all the same, for another level's at the same place. The game's thread's own.
+uint8_t FloorOf(const Cast& c) {
+    if ((c.what != ground::kGroup && c.what != ground::kStatic) || !Pointer(c.entity))
+        return floornames::kNone;
+    struct Known {
+        uint32_t entity = 0;
+        int part = 0;
+        uint8_t is = 0;
+        ULONGLONG at = 0;
+    };
+    static Known s_known[6];
+    static int s_next = 0;
+    const ULONGLONG now = GetTickCount64();
+    for (const Known& k : s_known)
+        if (k.entity == c.entity && k.part == c.part && now - k.at < 10000)
+            return k.is;
+    char name[96];
+    g_unseen.NameOf(c.entity, c.what == ground::kGroup, c.part, name);
+    Known& k = s_known[s_next];
+    s_next = (s_next + 1) % static_cast<int>(std::size(s_known));
+    k.entity = c.entity, k.part = c.part, k.is = floornames::Of(name), k.at = now;
+    return k.is;
+}
+
+// Whether nothing is drawn where a ray of the solid world met a mesh of the level (weapon.txt "seenplaces", seenplaces.h): behind, how near something is drawn behind it
+// (sure: just there). The thing's name, asked for once a face: in a group of meshes the detail shapes' hit doesn't say which part it is (unseenwall.h), the coarse ones' at
+// the same place does; that cast's time is c's too, and a fault in it is handed back in trouble.
+seenplaces::Side g_seen;  // (the game's thread's own)
+bool NothingDrawn(uint32_t world, Cast& c, const Request& q, float& behind, bool& sure, Cast& trouble) {
+    behind = FLT_MAX, sure = false;
+    if (q.purpose != kForSweep || (c.what != ground::kGroup && c.what != ground::kStatic) || !Pointer(c.entity))
+        return false;
+    const bool group = c.what == ground::kGroup;
+    const float way[3] = {q.to[0] - q.from[0], q.to[1] - q.from[1], q.to[2] - q.from[2]};
+    return g_seen.Passes(c.entity, group, c.index, c.physics, c.point, c.normal, way, GetTickCount64(), [&](char (&name)[96]) {
+        int part = c.part;
+        if (group) {
+            Request k = q;
+            k.flags &= ~1u;
+            const Cast by = CastOne(world, k);
+            c.micros += by.micros;
+            if (by.result == kFaulted) {
+                trouble = by;
+                return false;
+            }
+            const float off[3] = {by.point[0] - c.point[0], by.point[1] - c.point[1], by.point[2] - c.point[2]};
+            if (by.result != kHitIt || by.entity != c.entity || off[0] * off[0] + off[1] * off[1] + off[2] * off[2] > 0.15f * 0.15f)
+                return true;
+            part = by.part;
+        }
+        g_unseen.NameOf(c.entity, group, part, name);
+        return true;
+    }, behind, &sure);
+}
+
+// A ray for what's drawn: on through the walls nobody sees. All of its casts' time is its own.
+Cast CastDrawn(uint32_t world, const Request& q) {
+    Cast c = CastOne(world, q);
+    if (!g_unseenOn.load(std::memory_order_relaxed))
+        return c;
+    const bool down = q.purpose != kForSweep && q.purpose != kForWay;
+    const float to[3] = {down ? q.from[0] : q.to[0], down ? q.from[1] - q.reach : q.to[1], down ? q.from[2] : q.to[2]};
+    const float way[3] = {to[0] - q.from[0], to[1] - q.from[1], to[2] - q.from[2]}, len = std::sqrt(seenplaces::Dot(way, way));
+    const float unit[3] = {way[0] / std::fmax(len, 1e-6f), way[1] / std::fmax(len, 1e-6f), way[2] / std::fmax(len, 1e-6f)};
+    int through = 0, most = unseenwall::kMost;
+    const auto nothing = [&](float micros) {
+        Cast none{};
+        none.asked = q, none.index = none.physics = none.part = -1, none.result = kMissed, none.micros = micros;
+        return none;
+    };
+    // What's met next from a centimetre behind a face (2 mm behind a far side); end: 1, or how much further than the ray's own end it's looked for (its along is over 1 then).
+    const auto next = [&](const Cast& f, float end, float behind = unseenwall::kBehind) {
+        Request k = q;
+        float at = 1.0f;
+        const float past[3] = {q.from[0] + way[0] * end, q.from[1] + way[1] * end, q.from[2] + way[2] * end};
+        if (through++ >= most || !unseenwall::On(q.from, end > 1.0f ? past : to, f.along / end, k.from, at, behind))
+            return nothing(f.micros);
+        k.reach = q.reach * (1.0f - at);
+        if (end > 1.0f)
+            std::memcpy(k.to, past, sizeof(k.to));
+        Cast b = CastOne(world, k);
+        b.asked = q, b.micros += f.micros;
+        if (b.result == kHitIt)
+            b.along = unseenwall::Whole(at, b.along) * end;
+        return b;
+    };
+    while (c.result == kHitIt) {
+        if (UnseenWall(c)) {
+            c = next(c, 1.0f);
+            continue;
+        }
+        float behind = FLT_MAX;
+        bool sure = false;
+        Cast trouble{};
+        trouble.result = kMissed;
+        if (!NothingDrawn(world, c, q, behind, sure, trouble)) {
+            if (trouble.result != kFaulted)
+                return c;
+            trouble.asked = q, trouble.micros = c.micros;
+            return trouble;
+        }
+        // (The thing's own far side, met from inside of it, stops nothing: what's behind that is looked for.)
+        most = seenplaces::kThrough;
+        const float end = std::fmax(1.0f, c.along + seenplaces::Further(c.normal, unit, behind) / std::fmax(len, 1e-3f));
+        Cast b = next(c, end);
+        while (b.result == kHitIt && b.entity == c.entity && !(seenplaces::Dot(b.normal, way) < 0.0f))
+            b = next(b, end, seenplaces::kFarSide);
+        if (b.result != kHitIt && b.result != kMissed)
+            return b;  // (a fault behind it is a fault all the same)
+        if (!seenplaces::Reaches(c.point, c.normal, behind, b.result == kHitIt, b.point)) {
+            // What's drawn close behind has no shape of its own there: this is its. A floor's as low as what's drawn.
+            const float lower = seenplaces::Lower(c.normal, unit, behind, sure);
+            g_seen.Held(lower > 0.0f);
+            c.micros = b.micros;
+            if (lower > 0.0f) {
+                for (int i = 0; i < 3; ++i)
+                    c.point[i] += unit[i] * lower;
+                c.along += lower / len;
+            }
+            return c.along > 1.0f ? nothing(c.micros) : c;
+        }
+        g_seen.Passed();
+        if (b.result == kHitIt && b.along > 1.0f)
+            return nothing(b.micros);  // (past the ray's own end)
+        c = b;
+    }
+    return c;
+}
+
+// What only the coarse shapes have (weapon.txt "groundcoarse", on; the rule: coarseshape.h). A magazine let go of over a prop with no detail shape fell
+// through it (the owner, 2026-12-22: "dropping a magazine on top of a box or certain area it would still sink through"; 2026-11-26, on Swordbreaker's
+// overpass: it "just falls right through the pavement"; there, in the logs of 2026-12-02 to 12-04, the ray down from his eye with the detail flags found
+// nothing, and the same with the coarse ones his floor to the centimetre: a group of meshes, material 1173). So the rays that say where a loose thing lies
+// are cast both ways, and the coarse answer counts where it's the only surface there.
+struct CoarseSeen {
+    uint32_t entity = 0;
+    int cell[3] = {};
+    int face = 0;       // which way it faces: its normal's greatest part (1 2 3, and its sign)
+    bool alone = false;
+    ULONGLONG at = 0;
+};
+CoarseSeen g_coarseSeen[64];  // (the game's thread's own)
+int g_coarseNext = 0;
+float g_lookMicros = 0.0f;    // ... this frame's looks (OnGameThread)
+std::atomic<bool> g_coarseOn{true};
+std::atomic<uint32_t> g_coarseFloors{0};
+constexpr ULONGLONG kCoarseSeenMs = 4000;
+
+coarseshape::Hit CoarseHit(const Cast& c) {
+    coarseshape::Hit h;
+    h.hit = c.result == kHitIt, h.stop = c.result == kFaulted || c.result == kLate;
+    std::copy(c.point, c.point + 3, h.point), std::copy(c.normal, c.normal + 3, h.normal);
+    h.along = c.along, h.entity = Pointer(c.entity) ? c.entity : 0;
+    h.single = c.what == ground::kStatic || c.what == ground::kMoving || c.what == ground::kBreakable;
+    h.drawn = h.single || c.what == ground::kGroup;
+    return h;
+}
+
+// Whether the coarse hit b is the only surface there (kept a while for the half metre round it), its casts counted in c; a fault in one of them: out in
+// fault. No time left for it this frame: late, nothing told.
+bool CoarseAlone(uint32_t world, const Cast& b, uint32_t detailFlags, Cast& c, Cast& fault, bool& late) {
+    const float* n = b.normal;
+    const int cell[3] = {CellOf(b.point[0] * 0.5f), CellOf(b.point[1] * 0.5f), CellOf(b.point[2] * 0.5f)};  // (half a metre)
+    const int most = std::fabs(n[1]) >= std::fabs(n[0]) && std::fabs(n[1]) >= std::fabs(n[2]) ? 1 : std::fabs(n[0]) >= std::fabs(n[2]) ? 0 : 2;
+    const int face = n[most] < 0.0f ? -1 - most : 1 + most;
+    const ULONGLONG now = GetTickCount64();
+    for (const CoarseSeen& s : g_coarseSeen)
+        if (s.entity == b.entity && s.at && now - s.at < kCoarseSeenMs && s.face == face && std::equal(cell, cell + 3, s.cell))
+            return s.alone;
+    if (g_lookMicros > kLookMicros) {
+        late = true;
+        return false;
+    }
+    const bool first = g_lookMicros <= 0.0f;
+    const auto cast = [&](const float* from, const float* to, uint32_t flags) {
+        if (late || (!first && g_lookMicros > kLookMicros)) {
+            late = true;
+            Cast none{};
+            none.result = kLate;
+            return none;
+        }
+        Request q{};
+        std::memcpy(q.from, from, sizeof(q.from));
+        std::memcpy(q.to, to, sizeof(q.to));
+        q.flags = flags;
+        q.purpose = kForWay;
+        const Cast one = CastDrawn(world, q);
+        c.more += one.micros, ++c.moreCasts, g_lookMicros += one.micros;
+        if (one.result == kFaulted)
+            fault = one;
+        return one;
+    };
+    bool stop = false;
+    const bool alone = coarseshape::Alone(CoarseHit(b), [&](const float* from, const float* to, bool detail) {
+        return CoarseHit(cast(from, to, detail ? detailFlags : detailFlags & ~1u));
+    }, stop);
+    if (stop)
+        return false;
+    CoarseSeen& s = g_coarseSeen[g_coarseNext];
+    g_coarseNext = (g_coarseNext + 1) % static_cast<int>(std::size(g_coarseSeen));
+    s.entity = b.entity, s.at = now, s.face = face, s.alone = alone;
+    std::copy(cell, cell + 3, s.cell);
+    return s.alone;
+}
+
+// A ray cast with the detail shapes, and for the loose things' rays the coarse ones' answer where theirs is the only surface.
+Cast CastBoth(uint32_t world, const Request& q) {
+    const bool loose = q.purpose == kForAsker || q.purpose == kForWay;
+    Cast c = loose ? CastDrawn(world, q) : CastOne(world, q);
+    if (!loose || !(q.flags & 1u) || (c.result != kHitIt && c.result != kMissed) ||
+        !g_coarseOn.load(std::memory_order_relaxed))
+        return c;
+    Request k = q;
+    k.flags = q.flags & ~1u;
+    const Cast b = CastDrawn(world, k);
+    c.more = b.micros, c.moreCasts = 1;
+    if (b.result == kFaulted)
+        return b;  // (the caller rests the casting)
+    if (q.purpose == kForAsker && coarseshape::Walked(CoarseHit(c), CoarseHit(b), g_walkFeet.load(std::memory_order_relaxed))) {
+        c.point[1] = b.point[1], c.along = b.along;  // (what it's made of: the detail's)
+        std::copy(b.normal, b.normal + 3, c.normal);
+        return c;
+    }
+    const float down[3] = {q.from[0], q.from[1] - q.reach, q.from[2]};
+    if (!coarseshape::Worth(CoarseHit(c), CoarseHit(b), q.from, q.purpose == kForWay ? q.to : down, q.purpose == kForWay ? -0.3f : 0.5f))
+        return c;
+    Cast fault{};
+    bool late = false;
+    const bool alone = CoarseAlone(world, b, q.flags, c, fault, late);
+    if (fault.result == kFaulted)
+        return fault;
+    if (late)
+        c.result = kLate;
+    if (!alone)
+        return c;
+    Cast out = b;
+    out.asked = q;
+    out.micros = c.micros, out.more = c.more, out.moreCasts = c.moreCasts;
+    out.coarse = true;
+    g_coarseFloors.fetch_add(1, std::memory_order_relaxed);
+    return out;
 }
 
 // Up to kPerFrame of the requests, the stale ones let go of: the probe's first, then the feet's, the survey round the soldier's (asked only where the
@@ -532,6 +894,15 @@ int TakeLocked(Request* out, ULONGLONG now) {
         }
         g_queued = left;
     }
+    // The loose things' (ground::Way), the oldest first, besides those.
+    int left = 0, ways = 0;
+    for (int i = 0; i < g_queued; ++i) {
+        if (g_queue[i].purpose == kForWay && ways < kWayPerFrame)
+            out[n++] = g_queue[i], ++ways;
+        else
+            g_queue[left++] = g_queue[i];
+    }
+    g_queued = left;
     g_queuedCount.store(g_queued, std::memory_order_relaxed);
     return n;
 }
@@ -540,7 +911,7 @@ int TakeLocked(Request* out, ULONGLONG now) {
 void RememberLocked(const Ray& ray) {
     Ray* slot = nullptr;
     for (Ray& r : g_rays)
-        if (r.at && Exact(r.from, ray.from) && std::fabs(r.from[1] - ray.from[1]) < 0.3f) {
+        if (r.at && Exact(r.from, ray.from) && std::fabs(r.from[1] - ray.from[1]) < 0.3f && r.bare == ray.bare) {
             slot = &r;
             break;
         }
@@ -564,11 +935,12 @@ Ray RayOf(const Cast& c, ULONGLONG now) {
     r.what = c.what;
     r.at = now ? now : 1;
     r.keep = r.found ? c.keep : kNothingKeepMs;
+    r.bare = c.asked.bare, r.prop = c.prop;
     return r;
 }
 
 void EnqueueLocked(const float* from, float reach, uint32_t flags, Purpose purpose, uint8_t index, uint32_t serial, ULONGLONG now, bool steady = false,
-                   float feet = 0.0f);
+                   float feet = 0.0f, bool bare = false);
 
 // The feet's ray back, steady as it was asked: what it says of the floor under the soldier (stood.h). No floor at his feet and no verdict there yet: the
 // eight rays round him asked for (the probe's 3 m each, from his eye's height), and the eye's own again with the coarse flags for the log, if the queue
@@ -594,7 +966,12 @@ void FeetBackLocked(const Cast& c, ULONGLONG now) {
 
 // A cast's answer put where it's wanted. Under g_mutex.
 void StoreLocked(const Cast& c, uint32_t generation, ULONGLONG now) {
-    if (c.result != kFaulted) {
+    if (c.result == kLate)
+        ++g_tally.late;
+    g_tally.moreCasts += static_cast<uint32_t>(c.moreCasts);
+    g_tally.more += c.more;
+    g_tally.moreMost = std::max(g_tally.moreMost, c.more);
+    if (c.result != kFaulted && c.result != kLate) {
         ++g_tally.casts;
         g_tally.hits += c.result == kHitIt;
         g_tally.odd += c.result == kOdd;
@@ -605,7 +982,7 @@ void StoreLocked(const Cast& c, uint32_t generation, ULONGLONG now) {
         return;
     const Purpose p = c.asked.purpose;
     // A sweep of the knife's blade: kept by its serial for SweepBack (an odd answer kept as lost), never remembered as the ground.
-    if (p == kForSweep) {
+    if (p == kForSweep || p == kForWay) {
         SweepSlot& slot = g_sweeps[g_sweepNext];
         g_sweepNext = (g_sweepNext + 1) % kSweepSlots;
         slot.serial = c.asked.serial;
@@ -631,9 +1008,9 @@ void StoreLocked(const Cast& c, uint32_t generation, ULONGLONG now) {
             g_surveyCoarse = c, g_surveyCoarseIn = true;
         return;
     }
-    // Remembered (and so answering what's asked) unless it's odd, the probe's coarse ray, the map's (cast from the eye's height on its 0.5 m grid, they'd
+    // Remembered (and so answering what's asked) unless it's odd or late, the probe's coarse ray, the map's (cast from the eye's height on its 0.5 m grid, they'd
     // answer for whatever is under them while the probe's on: the review), or cast with flags that are no longer the ones.
-    if (c.result == kOdd || p == kForProbeCoarse || p == kForMap || c.asked.flags != g_flags.load(std::memory_order_relaxed))
+    if (c.result == kOdd || c.result == kLate || p == kForProbeCoarse || p == kForMap || c.asked.flags != g_flags.load(std::memory_order_relaxed))
         return;
     const Ray ray = RayOf(c, now);
     if (p == kForFeet || p == kForProbe)
@@ -655,7 +1032,14 @@ struct Inside {
 // A cast that faulted. The game guards its own entity ray tests against faults (01774260, its filter at 017742D7) and the cast writes nothing of the
 // game's: one is most likely a passing race (the review). 5 s without casting, then on again; the third this session, or a stack whose guard page
 // couldn't be put back, leaves it off for the session. OnFrame says each.
+// A fan's (the solid world's) counts apart: after fanrules::kMostFaults of its own no more fans, the other rays going on as before.
 void Faulted(const Cast& c) {
+    if (g_inFan && !c.stackLost) {
+        g_faultCode.store(c.fault, std::memory_order_relaxed);
+        g_restUntil.store(GetTickCount64() + kRestMs, std::memory_order_relaxed);
+        g_fanFaults.fetch_add(1, std::memory_order_release);
+        return;
+    }
     const int faults = g_faults.load(std::memory_order_relaxed) + 1;
     g_faultCode.store(c.fault, std::memory_order_relaxed);
     if (faults >= kMostFaults || c.stackLost) {
@@ -667,13 +1051,206 @@ void Faulted(const Cast& c) {
     g_faults.store(faults, std::memory_order_release);
 }
 
+// The fan taken off to be cast: one held from a busy lock stored first; a fan asked too long ago (a load) let go of. Under g_mutex.
+void TakeFanLocked(FanAsked& fan, ULONGLONG now) {
+    if (g_fanHeldHave && g_fanHeldGeneration == g_generation)
+        g_fanBack = g_fanHeld, g_fanNew = true;
+    g_fanHeldHave = false;
+    if (g_fanAsked.serial && Age(now, g_fanAsked.at) <= kStaleMs)
+        fan = g_fanAsked;
+    g_fanAsked = FanAsked{};
+    g_fanWaiting.store(false, std::memory_order_relaxed);
+}
+
+// Whether a thing met has no detail shape at all: its detail body (a static, moving or breakable one's, +0xA4) not there, its coarse one (+0xA0) there. A
+// group of meshes has a table of them, a place for each of its parts whether that has one or not (+0xD0 long, a 16-bit number): empty only where the level
+// gave it no table. So this never tells of ONE part of a group (a sandbag among the street's props) that it has none: the hit doesn't say which was met.
+// The game's own ray test reads the same (005D1BA0, 005D1500).
+bool NoDetail(const ground::SweepHit& h) {
+    uint32_t coarse = 0, detail = 1;
+    if (!Pointer(h.entity))
+        return false;
+    if (h.what == ground::kGroup)
+        return Read32(h.entity + 0xD0, detail) && !(detail & 0xFFFF);
+    return Read32(h.entity + 0xA0, coarse) && Pointer(coarse) && Read32(h.entity + 0xA4, detail) && !detail;
+}
+
+// One cast of the second question's (allsolid.h).
+struct BothCast {
+    uint32_t world;
+    bool& faulted;
+    allsolid::Met operator()(const float* from, const float* to, uint32_t flags) const {
+        Request q{};
+        std::memcpy(q.from, from, sizeof(q.from));
+        std::memcpy(q.to, to, sizeof(q.to));
+        q.flags = flags;
+        q.purpose = kForSweep;
+        const Cast c = CastDrawn(world, q);
+        if (c.result == kFaulted) {
+            Faulted(c);
+            faulted = true;
+        }
+        allsolid::Met m;
+        m.fault = c.result == kFaulted;
+        m.ok = c.result == kHitIt || c.result == kMissed;
+        m.hit.micros = c.micros;
+        if (c.result == kHitIt) {
+            m.hit.hit = true;
+            std::memcpy(m.hit.point, c.point, sizeof(m.hit.point));
+            std::memcpy(m.hit.normal, c.normal, sizeof(m.hit.normal));
+            m.hit.along = c.along, m.hit.what = c.what, m.hit.entity = c.entity, m.hit.material = c.index;
+        }
+        return m;
+    }
+};
+// The coarse shapes asked for too, where the detail ones left something open, in what's left of kFanMicros: before the fan's own rays (which of them comes
+// first: 0 but after a fan whose time ran out) and after them.
+int AskBothFirst(uint32_t world, ground::FanAnswer& out, float& spent, bool& faulted) {
+    if (g_bothForget.exchange(false, std::memory_order_relaxed))
+        g_both.Forget();
+    return g_both.First(out, spent, kFanMicros, g_bothLevel.load(std::memory_order_relaxed), GetTickCount64(), BothCast{world, faulted}, NoDetail);
+}
+void AskBoth(uint32_t world, ground::FanAnswer& out, float& spent, bool& faulted) {
+    const int level = g_bothLevel.load(std::memory_order_relaxed);
+    if (level <= 0 || faulted)
+        return;
+    g_both.Run(out, spent, kFanMicros, level, GetTickCount64(), BothCast{world, faulted}, NoDetail);
+    if (std::unique_lock lock(g_bothMutex, std::try_to_lock); lock)
+        g_bothTold = g_both.Told();
+}
+
+// The fan cast, each segment as a sweep is (CastOne), kFanMicros in all at most. A fault rests the casting as any other's does.
+void CastFan(uint32_t world, const FanAsked& fan, ground::FanAnswer& out) {
+    out = ground::FanAnswer{};
+    out.serial = fan.serial;
+    out.n = fan.n;
+    float spent = 0.0f;
+    bool faulted = false;
+    for (int i = 0; i < fan.n; ++i)
+        out.asked[i] = fan.segments[i], out.lost[i] = true;
+    const int first = AskBothFirst(world, out, spent, faulted);
+    for (int n = 0; n < fan.n; ++n) {
+        const int i = (first + n) % fan.n;
+        const ground::Segment& s = out.asked[i];
+        if (faulted || g_both.Done(i) || spent > kFanMicros)
+            continue;
+        Request q{};
+        std::memcpy(q.from, s.from, sizeof(q.from));
+        std::memcpy(q.to, s.to, sizeof(q.to));
+        q.flags = s.flags;
+        q.purpose = kForSweep;
+        q.serial = fan.serial;
+        const Cast c = CastDrawn(world, q);
+        spent += c.micros;
+        if (c.result == kFaulted) {
+            Faulted(c);
+            faulted = true;
+        }
+        if (c.result == kFaulted || c.result == kOdd)
+            continue;
+        ground::SweepHit& h = out.hit[i];
+        out.lost[i] = false;
+        h.hit = c.result == kHitIt;
+        h.micros = c.micros;
+        if (h.hit) {
+            std::memcpy(h.point, c.point, sizeof(h.point));
+            std::memcpy(h.normal, c.normal, sizeof(h.normal));
+            h.along = c.along;
+            h.what = c.what;
+            h.entity = c.entity;
+            h.material = c.index;
+        }
+    }
+    AskBoth(world, out, spent, faulted);
+    g_seen.Done(GetTickCount64());
+    out.at = GetTickCount64();
+    out.spent = spent > kFanMicros;
+}
+
+const char* WhatText(ground::What what) {
+    for (const Kind& k : kKinds)
+        if (k.what == what)
+            return k.name;
+    return "nothing";
+}
+
+// What the second question met, said (OnFrame): each floor held on a thing not held on before, at most every 2 s; a thing with no detail shape that the detail
+// ray passed, once a session; with "allsolid N log" the counts every 5 s.
+void SayBoth(ULONGLONG now) {
+    static uint32_t s_entity = 0, s_floors = 0, s_sides = 0;
+    static ULONGLONG s_at = 0, s_logAt = 0;
+    static bool s_bare = false;
+    allsolid::Said t;
+    {
+        std::unique_lock lock(g_bothMutex, std::try_to_lock);
+        if (!lock)
+            return;
+        t = g_bothTold;
+    }
+    const ground::SweepHit& h = t.last;
+    if (t.bare && !s_bare) {
+        s_bare = true;
+        Log("Solid: note: a thing with no detail shape (%s, material %d, at %.2f %.2f %.2f) wasn't met by the detail ray: its coarse shape stops the gun and the "
+            "hands instead (said once)",
+            WhatText(h.what), h.material, static_cast<double>(h.point[0]), static_cast<double>(h.point[1]), static_cast<double>(h.point[2]));
+    }
+    if ((t.floors != s_floors || t.sides != s_sides) && h.entity != s_entity && Age(now, s_at) > 2000) {
+        s_entity = h.entity, s_at = now;
+        Log("Solid: %s only the coarse shapes have (%s, material %d, at %.2f %.2f %.2f) counts for the gun and the hands", t.sides != s_sides ? "a side" : "a floor",
+            WhatText(h.what), h.material, static_cast<double>(h.point[0]), static_cast<double>(h.point[1]), static_cast<double>(h.point[2]));
+    }
+    s_floors = t.floors, s_sides = t.sides;
+    if (g_bothLog.load(std::memory_order_relaxed) && Age(now, s_logAt) > 5000) {
+        s_logAt = now;
+        const ground::SweepHit& p = t.lastPassed;
+        Log("Solid: both shapes: %u asked twice, %u left for want of time; %u floors, %u sides, %u without a detail shape held; %u sides passed by, the last %s, "
+            "material %d, at %.2f %.2f %.2f",
+            t.asked, t.unasked, t.floors, t.sides, t.bare, t.passed, WhatText(p.what), p.material, static_cast<double>(p.point[0]), static_cast<double>(p.point[1]),
+            static_cast<double>(p.point[2]));
+    }
+}
+
+// The walls nobody sees that a ray went on through, said (OnFrame): the first of each group of meshes (or thing of its own), at most every 2 s; one by its name whose
+// material wasn't the hit's, once a session (its numbering would be another: it stops as before); with "unseenwalls 1 log" the counts every 5 s.
+void SayUnseen(ULONGLONG now) {
+    static uint32_t s_serial = 0;
+    static ULONGLONG s_at = 0, s_logAt = 0;
+    static bool s_other = false;
+    UnseenSaid t;
+    {
+        std::unique_lock lock(g_unseenMutex, std::try_to_lock);
+        if (!lock)
+            return;
+        t = g_unseenSaid;
+    }
+    if (t.serial != s_serial && Age(now, s_at) > 2000) {
+        s_serial = t.serial, s_at = now;
+        char of[64] = "a thing of its own";
+        if (t.group)
+            std::snprintf(of, sizeof(of), "part %d of %d, %d kinds of things", t.part, t.parts, t.members);
+        Log("Solid: a wall nobody sees doesn't stop the gun, the hands or a dropped thing: %s (%s, material %d) at %.2f %.2f %.2f", t.name[0] ? t.name : "its name not read", of,
+            t.material, static_cast<double>(t.at[0]), static_cast<double>(t.at[1]), static_cast<double>(t.at[2]));
+    }
+    if (t.told.other && !s_other) {
+        s_other = true;
+        Log("Solid: note: a wall nobody sees by its name has material %d in the group's own data and %d in the hit: it stops the gun and the hands as before (said once)",
+            t.told.otherOwn, t.told.otherHit);
+    }
+    if (g_unseenLog.load(std::memory_order_relaxed) && Age(now, s_logAt) > 5000) {
+        s_logAt = now;
+        Log("Solid: walls nobody sees: %u passed, %u of them by their material; %u not passed, their name alone being such a wall's", t.told.passed, t.told.byMaterial, t.told.other);
+    }
+}
+
+#include "groundjudge.inl"
+
 // Right after the lists are flushed (lists: theirs, groundat 0) or the level's update is over (level: it, groundat 1): what's asked for, cast.
 void OnGameThread(uintptr_t lists, uintptr_t level) {
     if (!g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed))
         return;
     g_levelThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
     const Inside inside{};
-    if (!inside.in || (g_queuedCount.load(std::memory_order_relaxed) == 0 && g_heldCount == 0))
+    if (!inside.in || (g_queuedCount.load(std::memory_order_relaxed) == 0 && g_heldCount == 0 && !g_fanWaiting.load(std::memory_order_relaxed) && !g_judge.load(std::memory_order_relaxed)))
         return;
     // Resting after a fault.
     if (const ULONGLONG rest = g_restUntil.load(std::memory_order_relaxed); rest && GetTickCount64() < rest)
@@ -694,7 +1271,8 @@ void OnGameThread(uintptr_t lists, uintptr_t level) {
         if (!Read32(level + kLevelWorldAt, levelWorld) || levelWorld != world)
             return;
     }
-    Request todo[kPerFrame];
+    Request todo[kTakenMost];
+    FanAsked fan;
     uint32_t generation = 0;
     int n = 0;
     {
@@ -708,18 +1286,47 @@ void OnGameThread(uintptr_t lists, uintptr_t level) {
         g_heldCount = 0;
         generation = g_generation;
         n = TakeLocked(todo, GetTickCount64());
+        TakeFanLocked(fan, GetTickCount64());
     }
-    if (!n)
+    if (!n && !fan.n) {
+        JudgeOnGameThread(world);
         return;
-    Cast done[kPerFrame];
+    }
+    Cast done[kTakenMost];
     int cast = 0;
+    float wayMicros = 0.0f;
+    g_lookMicros = 0.0f;
+    const auto isWay = [](const Request& q) { return q.purpose == kForWay && !(q.to[1] - q.from[1] > 10.0f); };  // (10 m up: the look for a roof over him, no thing's way)
+    const auto isDown = [](const Request& q) { return q.purpose == kForAsker && !q.bare; };
+    solidpropsrun::Begin(worldLists, todo, n, fan, isWay, isDown);  // (what the game's physics doesn't know, asked beside its rays: solidprops.h)
     while (cast < n) {
-        done[cast] = CastOne(world, todo[cast]);
+        if (todo[cast].purpose == kForWay && wayMicros > kWayMicros) {  // (the loose things' time is up: these are lost, asked again)
+            done[cast] = Cast{};
+            done[cast].asked = todo[cast];
+            done[cast++].result = kLate;
+            continue;
+        }
+        done[cast] = CastBoth(world, todo[cast]);
+        if (todo[cast].named && done[cast].result == kHitIt)
+            done[cast].floor = FloorOf(done[cast]);
+        done[cast].prop = solidpropsrun::Meet(done[cast], isWay(todo[cast]), isDown(todo[cast]), kHitIt, kMissed);
+        if (todo[cast].purpose == kForWay)
+            wayMicros += done[cast].micros + done[cast].more;
         if (done[cast++].result == kFaulted) {
             Faulted(done[cast - 1]);
+            fan.n = 0;  // (resting now: nothing more cast)
             break;
         }
     }
+    ground::FanAnswer fanned;
+    if (fan.n) {
+        g_inFan = true;
+        CastFan(world, fan, fanned);
+        g_inFan = false;
+        solidpropsrun::MeetFan(fanned);
+    }
+    JudgeOnGameThread(world);  // (weapon.txt "solidjudge": its own rays, nobody else's touched)
+    solidpropsrun::End();
     // Stamped with when they were cast, and stored; the lock busy, held for the next time it's had (the casts before then wait for it).
     const ULONGLONG castAt = GetTickCount64();
     {
@@ -727,11 +1334,19 @@ void OnGameThread(uintptr_t lists, uintptr_t level) {
         if (lock.owns_lock()) {
             for (int i = 0; i < cast; ++i)
                 StoreLocked(done[i], generation, castAt);
+            if (fanned.n && generation == g_generation)
+                g_fanBack = fanned, g_fanNew = true;
         } else {
             std::copy(done, done + cast, g_held);
             g_heldCount = cast;
             g_heldGeneration = generation;
             g_heldAt = castAt;
+            if (fanned.n) {
+                g_fanHeld = fanned;
+                g_fanHeldGeneration = generation;
+                g_fanHeldHave = true;
+                g_fanWaiting.store(true, std::memory_order_relaxed);
+            }
         }
     }
     g_firstCast.store(true, std::memory_order_relaxed);
@@ -805,12 +1420,12 @@ bool Covers(const Ray& r, const float* at, float howFar) {
 }
 
 // The newest ray cast within 4 cm of the point that answers for it, found something or not (the review: any ray of its 25 cm column answered, firm).
-// Under g_mutex.
-const Ray* KnownLocked(const float* at, float howFar, ULONGLONG now) {
+// Under g_mutex. bare: only the game's own shapes count; else no ray that asked for those alone.
+const Ray* KnownLocked(const float* at, float howFar, ULONGLONG now, bool bare) {
     const int cx = CellOf(at[0]), cz = CellOf(at[2]);
     const Ray* best = nullptr;
     for (const Ray& r : g_rays) {
-        if (!Around(r, cx, cz) || !Exact(r.from, at) || !Fresh(r, now) || !Covers(r, at, howFar))
+        if (!Around(r, cx, cz) || !Exact(r.from, at) || !Fresh(r, now) || !Covers(r, at, howFar) || (bare ? r.prop : r.bare))
             continue;
         if (!best || r.at > best->at)
             best = &r;
@@ -820,12 +1435,12 @@ const Ray* KnownLocked(const float* at, float howFar, ULONGLONG now) {
 
 // Meanwhile: the nearest ray cast round it, in its own column or one beside it, whose ground (facing up) is under the point and not far below it, cast
 // from about its height. Under g_mutex.
-const Ray* NearLocked(const float* at, float howFar, ULONGLONG now) {
+const Ray* NearLocked(const float* at, float howFar, ULONGLONG now, bool bare) {
     const int cx = CellOf(at[0]), cz = CellOf(at[2]);
     const Ray* best = nullptr;
     float bestDistance = 0.0f;
     for (const Ray& r : g_rays) {
-        if (!Around(r, cx, cz) || !r.found || !Fresh(r, now) || r.normal[1] < 0.3f || at[1] > r.from[1] + 0.5f)
+        if (!Around(r, cx, cz) || !r.found || !Fresh(r, now) || r.normal[1] < 0.3f || at[1] > r.from[1] + 0.5f || (bare ? r.prop : r.bare))
             continue;
         const float h = PlaneHeight(r, at[0], at[2]);
         if (at[1] < h - 0.03f || at[1] - h > howFar + 0.25f)
@@ -881,11 +1496,11 @@ bool FeetLocked(const float* at, ULONGLONG now, Hit& out) {
 // A ray asked for, unless one that will most likely answer for it is asked for already: within 4 cm of it, from no lower, reaching at least half as far
 // below it (what it finds answers for every point above it there; a thing falling asks a little lower each frame). The feet's carry the soldier's
 // steadiness as it was asked (stood.h). Under g_mutex.
-void EnqueueLocked(const float* from, float reach, uint32_t flags, Purpose purpose, uint8_t index, uint32_t serial, ULONGLONG now, bool steady, float feet) {
+void EnqueueLocked(const float* from, float reach, uint32_t flags, Purpose purpose, uint8_t index, uint32_t serial, ULONGLONG now, bool steady, float feet, bool bare) {
     if (purpose == kForAsker)
         for (int i = 0; i < g_queued; ++i) {
             const Request& q = g_queue[i];
-            if (q.purpose == kForAsker && Exact(q.from, from) && q.flags == flags && q.from[1] >= from[1] - 0.02f &&
+            if (q.purpose == kForAsker && Exact(q.from, from) && q.flags == flags && q.bare == bare && q.from[1] >= from[1] - 0.02f &&
                 q.from[1] - q.reach <= from[1] - 0.5f * reach)
                 return;
         }
@@ -912,6 +1527,7 @@ void EnqueueLocked(const float* from, float reach, uint32_t flags, Purpose purpo
     q.at = now;
     q.steady = steady;
     q.feet = feet;
+    q.bare = bare;
     g_queuedCount.store(g_queued, std::memory_order_relaxed);
 }
 
@@ -926,17 +1542,22 @@ bool Verify() {
     uint32_t vtable = 0, caster = 0, first = 0;
     if (!Read32(world, vtable) || vtable != kWorldVtable || !Read32(world + kCasterAt, caster) || caster != kCasterVtable || !Read32(kCasterVtable, first) ||
         first != kCasterFirst) {
-        // A level ending just then (its pointer goes before its world does) isn't a world that isn't as read: only the same one three times running is.
+        // A level ending just then (its pointer goes before its world does), or one still being built (looked at from its load on), isn't a world that
+        // isn't as read: only the same one, odd for kOddMs, is.
         static uint32_t s_odd = 0;
-        static int s_times = 0;
+        static ULONGLONG s_since = 0;
+        const ULONGLONG now = GetTickCount64();
         uint32_t still = 0;
         if (!Read32(kWorldAt, still) || still != world) {
-            s_times = 0;
+            s_odd = 0;
             return false;
         }
-        s_times = s_odd == world ? s_times + 1 : 1;
-        s_odd = world;
-        if (s_times < 3)
+        if (s_odd != world) {
+            s_odd = world;
+            s_since = now;
+            return false;
+        }
+        if (now - s_since < kOddMs)
             return false;
         char why[200];
         snprintf(why, sizeof(why), "the client's world isn't as read (at %08X: its vtable %08X, its ray caster's %08X, that one's first slot %08X)", world,
@@ -1188,9 +1809,9 @@ void SayCast(const char* what, const Cast& c, const float* eye, float reach, con
     } else if (c.result == kOdd) {
         Log("Ground: %s: an odd answer (a point or normal that isn't one), %.0f us%s", what, c.micros, more);
     } else {
-        Log("Ground: %s: %.2f m below the eye (y %.2f), normal %.2f %.2f %.2f, material %d (its record at %08X), %s (entity %08X, vtable %08X), along %.3f, "
+        Log("Ground: %s: %.2f m below the eye (y %.2f), normal %.2f %.2f %.2f, material %d (its record at %08X), physics material %d, %s (entity %08X, vtable %08X), along %.3f, "
             "%.0f us%s",
-            what, eye[1] - c.point[1], c.point[1], c.normal[0], c.normal[1], c.normal[2], c.index, c.material, KindName(c.vtable), c.entity, c.vtable,
+            what, eye[1] - c.point[1], c.point[1], c.normal[0], c.normal[1], c.normal[2], c.index, c.material, c.physics, KindName(c.vtable), c.entity, c.vtable,
             c.along, c.micros, more);
     }
 }
@@ -1320,13 +1941,17 @@ void SayTally(ULONGLONG now, int probe) {
         answers += a;
     if (!t.casts && !answers)
         return;
+    char more[200] = "";
+    if (t.moreCasts || t.late)
+        snprintf(more, sizeof(more), " (and %u with the coarse shapes and round them, %.0f us in all, at most %.0f for one ray; %u rays left for want of time)", t.moreCasts, t.more,
+                 static_cast<double>(t.moreMost), t.late);
     const uint32_t stoodAnswers = t.answers[ground::kStood];
     answers -= stoodAnswers;  // (each given in place of one of the others)
-    Log("Ground: in the last %.0f s, %u rays cast on thread %lu (%.0f us each, at most %.0f), %u hit, %u odd; %u answers asked on thread %lu: %u from a ray "
+    Log("Ground: in the last %.0f s, %u rays cast on thread %lu (%.0f us each, at most %.0f), %u hit, %u odd%s; %u answers asked on thread %lu: %u from a ray "
         "here, %u from one beside, %u the feet, %u nothing below, %u not known yet; %u given the floor the soldier stood on in their place (where the rays "
         "see none)",
         seconds, t.casts, static_cast<unsigned long>(g_levelThread.load(std::memory_order_relaxed)), t.casts ? t.micros / t.casts : 0.0,
-        static_cast<double>(t.most), t.hits, t.odd, answers, static_cast<unsigned long>(g_askThread.load(std::memory_order_relaxed)),
+        static_cast<double>(t.most), t.hits, t.odd, more, answers, static_cast<unsigned long>(g_askThread.load(std::memory_order_relaxed)),
         t.answers[ground::kRay], t.answers[ground::kNear], t.answers[ground::kFeet], t.answers[ground::kNothing], t.answers[ground::kNone], stoodAnswers);
 }
 
@@ -1367,6 +1992,79 @@ uint32_t Sweep(const float* from, const float* to, uint32_t flags) {
     return g_sweepSerial;
 }
 
+uint32_t Way(const float* from, const float* to, uint32_t flags, bool named) {
+    if (!from || !to || !Finite3(from) || !Finite3(to) || !g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed))
+        return 0;
+    const float d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+    if (!(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] >= 0.01f * 0.01f))
+        return 0;  // (the cast divides by the length)
+    const ULONGLONG now = GetTickCount64();
+    if (const ULONGLONG rest = g_restUntil.load(std::memory_order_relaxed); rest && now < rest)
+        return 0;
+    g_wanted.store(true, std::memory_order_relaxed);
+    g_askThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+    std::lock_guard lock(g_mutex);
+    g_lastAsked.store(now, std::memory_order_relaxed);
+    int ways = 0;
+    for (int i = 0; i < g_queued; ++i)
+        ways += g_queue[i].purpose == kForWay;
+    if (ways >= kWayQueued || g_queued >= kQueueSize - 12)
+        return 0;  // (room left for the others')
+    if (++g_sweepSerial == 0)
+        g_sweepSerial = 1;
+    Request& q = g_queue[g_queued++];
+    q = Request{};
+    std::memcpy(q.from, from, sizeof(q.from));
+    std::memcpy(q.to, to, sizeof(q.to));
+    q.flags = flags;
+    q.purpose = kForWay;
+    q.named = named;
+    q.serial = g_sweepSerial;
+    q.at = now;
+    g_queuedCount.store(g_queued, std::memory_order_relaxed);
+    return g_sweepSerial;
+}
+
+bool Casting() {
+    if (!g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed) || !gamebuild::Known())
+        return false;
+    const ULONGLONG rest = g_restUntil.load(std::memory_order_relaxed);
+    return !rest || GetTickCount64() >= rest;
+}
+
+bool Stood(const float* world, float& height) {
+    if (!world || !Finite3(world) || !g_on.load(std::memory_order_relaxed))
+        return false;
+    std::lock_guard lock(g_mutex);
+    return g_stood.Under(world, height);
+}
+
+void SetCoarse(bool on) {
+    if (g_coarseOn.exchange(on) != on) {
+        Clear();
+        Log("Ground: %s", on ? "what only the coarse shapes have counts too (groundcoarse 1)" : "the detail shapes alone, as before (groundcoarse 0)");
+    }
+}
+void ReadBothWord(char* text) {
+    const allsolid::Word w = allsolid::Take(text);
+    g_bothLog.store(w.log, std::memory_order_relaxed);
+    if (g_bothLevel.exchange(w.level) != w.level) {
+        g_bothForget.store(true, std::memory_order_relaxed);
+        Log("Solid: %s", w.level == 0   ? "the detail shapes alone stop the gun and the hands (allsolid 0)"
+                         : w.level == 1 ? "the floor he's on stops the gun and the hands too where only the coarse shapes have it (allsolid 1)"
+                                        : "a floor or a side only the coarse shapes have stops the gun and the hands too (allsolid 2, a test)");
+    }
+}
+void ReadUnseenWord(char* text) {
+    const unseenwall::Word w = unseenwall::Take(text);
+    g_unseenLog.store(w.log, std::memory_order_relaxed);
+    seenplaces::TheDesk().walls.store(w.on, std::memory_order_relaxed);  // (off, and the rule by the picture is off with it)
+    if (g_unseenOn.exchange(w.on) != w.on)
+        Log("Solid: the walls nobody sees %s", w.on ? "don't stop the gun, the hands or a dropped thing (unseenwalls 1)" : "stop the gun and the hands as before (unseenwalls 0)");
+}
+void ReadPropsWord(char* text) { solidpropsrun::ReadWord(text); }
+uint32_t CoarseFloors() { return g_coarseFloors.load(std::memory_order_relaxed); }
+
 int SweepBack(uint32_t serial, SweepHit& out) {
     out = SweepHit{};
     if (!serial)
@@ -1376,9 +2074,10 @@ int SweepBack(uint32_t serial, SweepHit& out) {
         if (s.serial != serial)
             continue;
         const Cast& c = s.cast;
-        if (c.result == kOdd)
+        if (c.result == kOdd || c.result == kLate)
             return -1;
         out.hit = c.result == kHitIt;
+        out.micros = c.micros;
         if (out.hit) {
             std::memcpy(out.point, c.point, sizeof(out.point));
             std::memcpy(out.normal, c.normal, sizeof(out.normal));
@@ -1386,18 +2085,61 @@ int SweepBack(uint32_t serial, SweepHit& out) {
             out.what = c.what;
             out.entity = c.entity;
             out.material = c.index;
+            out.physics = c.physics;
+            out.coarse = c.coarse;
+            out.floor = c.floor;
         }
         return 1;
     }
     // Not back yet: still queued, being cast on the game's thread, or held there a frame (the caller gives it up kBackMostMs after it asked); one
     // still queued past kSweepLostMs is lost (the queue lets it go unasked).
     for (int i = 0; i < g_queued; ++i)
-        if (g_queue[i].purpose == kForSweep && g_queue[i].serial == serial && Age(GetTickCount64(), g_queue[i].at) > kSweepLostMs)
+        if ((g_queue[i].purpose == kForSweep || g_queue[i].purpose == kForWay) && g_queue[i].serial == serial && Age(GetTickCount64(), g_queue[i].at) > kSweepLostMs)
             return -1;
     return 0;
 }
 
-bool Down(const float* at, float howFar, Hit& out) {
+uint32_t AskFan(const Segment* segments, int n) {
+    if (!segments || n < 1 || n > kFanMost || !g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed) ||
+        g_fanFaults.load(std::memory_order_relaxed) >= fanrules::kMostFaults)
+        return 0;
+    const ULONGLONG now = GetTickCount64();
+    if (const ULONGLONG rest = g_restUntil.load(std::memory_order_relaxed); rest && now < rest)
+        return 0;
+    for (int i = 0; i < n; ++i) {
+        const Segment& s = segments[i];
+        if (!Finite3(s.from) || !Finite3(s.to))
+            return 0;
+        const float d[3] = {s.to[0] - s.from[0], s.to[1] - s.from[1], s.to[2] - s.from[2]};
+        if (!(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] >= 0.01f * 0.01f))
+            return 0;  // (the cast divides by the length)
+    }
+    g_wanted.store(true, std::memory_order_relaxed);
+    g_askThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+    g_lastAsked.store(now, std::memory_order_relaxed);
+    std::lock_guard lock(g_mutex);
+    if (!++g_fanSerial)
+        ++g_fanSerial;  // (0 is none)
+    g_fanAsked.serial = g_fanSerial;
+    g_fanAsked.n = n;
+    const int first = fanrules::First(g_fanBack, segments, n);  // (what the last one had no time for, first)
+    for (int i = 0; i < n; ++i)
+        g_fanAsked.segments[i] = segments[(first + i) % n];
+    g_fanAsked.at = now;
+    g_fanWaiting.store(true, std::memory_order_relaxed);
+    return g_fanSerial;
+}
+
+bool FanBack(FanAnswer& out) {
+    std::lock_guard lock(g_mutex);
+    if (!g_fanNew)
+        return false;
+    out = g_fanBack;
+    g_fanNew = false;
+    return true;
+}
+
+bool Down(const float* at, float howFar, Hit& out, unsigned freshMs, bool props) {
     out = Hit{};
     if (!at || !Finite3(at) || !std::isfinite(howFar))
         return false;
@@ -1410,8 +2152,11 @@ bool Down(const float* at, float howFar, Hit& out) {
     // moment ago looked expired, was cast again, and the near rays and the feet passed it by).
     const ULONGLONG now = GetTickCount64();
     g_lastAsked.store(now, std::memory_order_relaxed);
+    const bool bare = !props && solidpropsrun::g_on.load(std::memory_order_relaxed);
     if (casting) {
-        if (const Ray* r = KnownLocked(at, howFar, now)) {
+        if (const Ray* r = KnownLocked(at, howFar, now, bare)) {
+            if (freshMs && Age(now, r->at) > freshMs)  // (what it lies on may be gone: asked again, this one answering till that's back)
+                EnqueueLocked(at, std::max(howFar, kLeastReach), g_flags.load(std::memory_order_relaxed), kForAsker, 0, 0, now, false, 0.0f, bare);
             if (r->found) {
                 FillLocked(out, *r, at, kRay);
                 ++g_tally.answers[kRay];
@@ -1421,8 +2166,8 @@ bool Down(const float* at, float howFar, Hit& out) {
             ++g_tally.answers[kNothing];
             return false;
         }
-        EnqueueLocked(at, std::max(howFar, kLeastReach), g_flags.load(std::memory_order_relaxed), kForAsker, 0, 0, now);
-        if (const Ray* r = NearLocked(at, howFar, now)) {
+        EnqueueLocked(at, std::max(howFar, kLeastReach), g_flags.load(std::memory_order_relaxed), kForAsker, 0, 0, now, false, 0.0f, bare);
+        if (const Ray* r = NearLocked(at, howFar, now, bare)) {
             FillLocked(out, *r, at, kNear);
             ++g_tally.answers[kNear];
             return true;
@@ -1437,15 +2182,15 @@ bool Down(const float* at, float howFar, Hit& out) {
     return false;
 }
 
-int Planes(const float* atArms, const float* origin, Plane* planes, int most) {
+int Planes(const float* atArms, const float* origin, Plane* planes, int most, unsigned freshMs) {
     if (!atArms || !origin || !planes || most < 1)
         return 0;
     const float at[3] = {atArms[0] + origin[0], atArms[1] + origin[1], atArms[2] + origin[2]};
     Hit h;
     int n = 0;  // the rays': 1 a floor facing up, 0 none known now (or an underside), -1 nothing as far as 50 m
-    bool found = Down(at, 6.0f, h);
+    bool found = Down(at, 6.0f, h, freshMs, true);
     if (!found && h.source == kNothing) {
-        found = Down(at, kMostReach, h);
+        found = Down(at, kMostReach, h, freshMs, true);
         // Nothing there even 50 m down (off an edge, say): -1, loose's "nothing there", never 0 (the review: hands.cpp then put its guess under it, and a
         // thing dropped there lay in the air at the feet's height).
         if (!found && h.source == kNothing)
@@ -1540,6 +2285,18 @@ void Clear() {
     ForgetLocked();
 }
 
+int LevelThere() {
+    uint32_t world = 0;
+    return gamebuild::Known() && Read32(kWorldAt, world) ? world != 0 : -1;
+}
+
+void Judge(void (*look)(JudgeRays&)) {
+    g_judge.store(look, std::memory_order_release);
+}
+int JudgeFaults() {
+    return g_judgeFaults.load(std::memory_order_relaxed);
+}
+
 void OnFrame() {
     g_renderThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
     const ULONGLONG now = GetTickCount64();
@@ -1559,11 +2316,19 @@ void OnFrame() {
                 "soldier's feet answer meanwhile",
                 code, faults, kMostFaults);
     }
+    SayBoth(now);
+    SayUnseen(now);
+    solidpropsrun::Say(now);
     if (const uint32_t entity = g_halfMade.load(std::memory_order_relaxed); entity && !g_halfMadeSaid) {
         g_halfMadeSaid = true;
         Log("Ground: warning: a ray hit an entity half built or half taken apart (entity %08X, vtable %08X: PhysicsEntity's own, there only while one is "
             "being built or taken apart): the game was changing its world while it cast. That ray's not used; said once, however many more",
             entity, static_cast<unsigned>(kHalfMadeVtable));
+    }
+    if (const int faults = g_fanFaults.load(std::memory_order_acquire); faults > g_fanFaultsSaid) {
+        g_fanFaultsSaid = faults;
+        Log("Ground: the game's ray cast faulted in one of the solid world's rays (exception %08lX, %d of %d this session): %s", static_cast<unsigned long>(g_faultCode.load(std::memory_order_relaxed)),
+            faults, fanrules::kMostFaults, faults >= fanrules::kMostFaults ? "no more of those this session, the gun and the hands stop at no wall; the other rays go on in 5 s" : "no rays for 5 s");
     }
     const int probe = g_probe.load(std::memory_order_relaxed);
     // A count of the game's own casts ends at its 10 s, or as soon as the probe or ground goes off, its hooks off with it.
@@ -1573,10 +2338,18 @@ void OnFrame() {
         return;
     WatchWorld();
     const bool inUse = g_wanted.load(std::memory_order_relaxed) && Age(now, g_lastAsked.load(std::memory_order_relaxed)) < kInUseMs;
-    if (!g_verified && ((!inUse && probe <= 0) || !Verify()))
+    // Its hook goes on as the first level loads, about a second before its first picture, not at the first gun or magazine let go of: MinHook stops every
+    // thread of the game while it writes the jump and waits for each to come to rest, the graphics driver's idle ones too. That's 0.1 s as a rule (the
+    // one long frame of the owner's play on 2026-12-11) and seconds with every processor busy, an idle thread coming to rest only once it's had its turn
+    // (5 s on 2026-12-03 in the owner's play, 24 s on 2026-12-16): the picture standing still in the headset. Behind a loading screen nobody sees it.
+    if (!g_verified && !Verify())
         return;
     if (!HookWhere())
         return;
+    // No ray, and nothing said, before something has asked.
+    if (!g_used && !inUse && probe <= 0)
+        return;
+    g_used = true;
     if (g_firstCast.load(std::memory_order_relaxed) && !g_firstCastSaid) {
         g_firstCastSaid = true;
         Log("Ground: the first rays cast, on thread %lu", static_cast<unsigned long>(g_levelThread.load(std::memory_order_relaxed)));
@@ -1598,6 +2371,8 @@ void OnFrame() {
         std::lock_guard lock(g_mutex);
         eyeFresh = g_eyeAt && Age(now, g_eyeAt) < 500;
         const uint32_t flags = g_flags.load(std::memory_order_relaxed);
+        if (float stands = 0.0f; eyeFresh && g_stood.Steady(now, stands))
+            g_walkFeet.store(stands, std::memory_order_relaxed);
         if (eyeFresh && probe > 0 && now - g_lastProbe >= 1000) {
             g_lastProbe = g_lastFeet = now;
             ++g_probeSerial;

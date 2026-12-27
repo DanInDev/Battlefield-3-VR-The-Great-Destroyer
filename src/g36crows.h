@@ -10,9 +10,8 @@
 // weapons/g36c/g36c_1p_mesh, written into build\gamemesh\; the "skeleton" lines name each palette entry), its blueprint (gamesounds --dump
 // weapons/g36c/: its firing data, its shell effect, its gun sway) and its reload waves (gamesounds --wav g36c_reload).
 //
-// The game's own by default till its runbook passes (kOnByDefault below, false: with no "g36c" line in weapon.txt the game's own G36C, drawn flat at
-// the view, as before this work; "g36c 1" gives the mod's, "g36c 0" the game's own again). The review of 2026-12-09: nothing of it had run in the game,
-// and a default on would have put it in every player's hands in a build cut before its runbook (docs/research/street-guns.md 1.2).
+// The mod's by default since 2026-12-23 (kOnByDefault below, true: with no "g36c" line in weapon.txt it is worked by the player's own hands; "g36c 0" gives the
+// game's own G36C, drawn flat at the view, as before this work). It was the game's own until the owner had played with it (docs/research/street-guns.md 1.2).
 //
 // Places are on the gun's frame bone (palette entry 0, the skeleton's Wep_Root: receiver, carry handle, stock, grip, barrel): x to its left, y up, z to
 // the muzzle, metres. The colour draw's palette (21105/0, vertices 48 bytes): 0 the frame, 1 the trigger (Wep_Trigger), 2 the charging handle (a handle
@@ -34,6 +33,7 @@
 namespace magposes {
 #include "magposes/g36c.h"
 #include "magposes/g36c_lever.h"
+#include "magposes/g36c_lever_right.h"
 }  // namespace magposes
 
 namespace g36crows {
@@ -45,7 +45,7 @@ namespace g36crows {
 // 7): its L steps and the street pickups, the films in both eyes of its hold, its magazine rocked out and in, and its handle swung out with the bolt
 // carrier drawn back with it (DrawHeldPart's lever block, which no offline test runs); then true, in this one line. A release made before then is built
 // with it false (the owner's own build may carry it true meanwhile, or his weapon.txt "g36c 1").
-inline constexpr bool kOnByDefault = false;
+inline constexpr bool kOnByDefault = true;  // (2026-12-23: played by the owner on 2026-12-17 and since)
 
 // Its draws (index count, start) and their bones.
 inline constexpr unsigned kBody = 21105, kBodyStart = 0, kDepth = 21525;
@@ -144,7 +144,7 @@ inline constexpr double kOutFrom = 4.516, kOutFar = 4.985, kHookedFrom = 5.547, 
 // (5.891 to 6.235 s, 9.656 to 10.015) is cosmetic: not reproduced.
 inline constexpr float kHandleTip[3] = {0.0001f, 0.0619f, 0.5409f};
 inline constexpr float kHandleTravel = 0.105f;
-inline constexpr float kHandleSwing = 1.5707963f;  // +90 degrees about y: its tip to x +0.040, the gun's left
+inline constexpr float kHandleSwing = 1.5707963f;  // +90 degrees about y: its tip to x +0.040, the gun's left (the right hand's: the other way, handmag::SwingSide)
 inline constexpr float kHandlePivot[2] = {0.0f, 0.5008f};
 inline constexpr double kDryAt = 3.922, kHeldBackFrom = 4.078, kSwingFrom = 6.078, kSwingTo = 6.203, kPullTo = 6.453, kLetGo = 6.531,
                         kFolded = 7.125;  // G36C_empty.bin's ms / 1000
@@ -152,21 +152,25 @@ inline constexpr double kDryAt = 3.922, kHeldBackFrom = 4.078, kSwingFrom = 6.07
 // Its magazine and handle by hand (handmag.h), every place above: no magazine button (X does the game's own reload, held: out by hand), so the
 // rocked block: the hand takes it and rocks it off its hook, a fresh one from the belly is drawn to its seat turned 22.4 degrees and rocked home about
 // the hook, or a fresh one's back edge knocks the old one's paddle and the old one flies out (the Afghan flick: noKnock false, the owner's check); no bolt
-// catch; the handle on top taken by either free hand: it swings out to the left as it's taken (leverSwing about leverPivot), is drawn back 10.5 cm and
-// let go, the carrier drawn back with it (skin.cpp's HeldMagBones::leverAlso). Its hands FITTED (tools/magfit.cpp at width 1 with the fingers whole,
+// catch; the handle on top taken by either free hand: it swings out as it's taken, to that hand's side (leverSwing about leverPivot: to the left for
+// the left, the game's own; to the right for the right, the mirror image, as the real G36's folds out to either side: handmag::SwingSide, 2026-12-16;
+// before, it swung to the left for the right too and took the hand with it, its forearm to the muzzle and its thumb 15 mm in the gun), is drawn back
+// 10.5 cm and let go, the carrier drawn back with it (skin.cpp's HeldMagBones::leverAlso). Its hands FITTED (tools/magfit.cpp at width 1 with the fingers whole,
 // given the Marines' gloves' records by tools/dimagloves.cpp): on the handle its own empty reload's hand (vanilla, G36C_empty_gloves.bin 6.187 to 6.500,
 // steadiest at 6.234: the handle swung out and drawn back); on the magazine the SG 553's fitted grip moved onto this magazine's middle and turned to its
 // lean (magfit gripfrom build/fits/sg553.h.start: the palm 5.0 mm off it, the fingers within 1.5 mm, the index 6.0, the little 5.0), as the game's own
 // hand on the seated one (vanilla, G36C_partial_gloves.bin 4.375 to 4.500) sinks the fingers 11.5 mm into this magazine and magfit's grip finds no place
 // for it (its thumb lies behind the magazine's back, x 0.008: every place on the wrong side). No hand from below on the handle (leverUnderHold none):
-// handmag swings no handle a hand takes from below, and the folded handle lies under the carry handle, so every take is the game's own hold.
+// handmag swings no handle a hand takes from below, and the folded handle lies under the carry handle, so every take is the game's own hold, the
+// right's its mirror image fitted with the right glove itself (magposes/g36c_lever_right.h), whichever way it comes.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kHandleTip[0], kHandleTip[1], kHandleTip[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockInDegrees * 3.14159265f / 180.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kG36cHold, .fingers = magposes::kG36cFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kG36cLeverHold, .leverFingers = magposes::kG36cLeverFingers, .boltCatch = false,
-                                   .leverSwing = kHandleSwing, .leverPivot = {kHandlePivot[0], kHandlePivot[1]}, .kickLever = 0.0f};
+                                   .leverSwing = kHandleSwing, .leverPivot = {kHandlePivot[0], kHandlePivot[1]}, .kickLever = 0.0f,
+                                   .rightLever = {{magposes::kG36cLeverRightHold, magposes::kG36cLeverRightFingers}, {}}};
 // Its reload's hands are fitted (the handle's from its own recorded reload, the magazine's the SG 553's grip on this magazine): the magazine, the handle
 // and the fresh one by hand are in play for every player (HeldKind::reloadUnfitted false). Never true without the fitted holds: skin.cpp's
 // UnfittedRowsRefused refuses any magazine without one whatever this says.
@@ -174,6 +178,8 @@ inline constexpr bool kReloadMeasured = true;
 inline constexpr const char* kReloadDoc = "docs/research/street-guns.md, the G36C";  // (HeldMagBones::reloadDoc: the note a refused reload's line names)
 static_assert(kReloadMeasured == (kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold != nullptr && kMag.leverFingers != nullptr),
               "the G36C's reload measured exactly when its hands are its fitted holds (tools/magfit.cpp on G36C_empty's handle, gripfrom on its magazine)");
+static_assert(kMag.rightLever[0].hold != nullptr && kMag.rightLever[0].fingers != nullptr && kMag.rightLever[1].hold == nullptr,
+              "the G36C's handle: the right hand's own, one whichever way it comes (magposes/g36c_lever_right.h)");
 static_assert(kMag.leverUnderHold == nullptr && !kMag.boltCatch && !kMag.button && !kMag.noKnock && kMag.way == nullptr,
               "the G36C: no hand from below on its handle, no bolt catch, no button, the flick on, no way: a rocked magazine");
 

@@ -36,18 +36,31 @@ using MapFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*,
 using UnmapFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*, UINT);
 // The draw, map and unmap of that context past the mod's own hooks (skin.cpp's g_origDrawIndexed, g_origMap, g_origUnmap: the mod's palette is no
 // upload of the game's to look at, its draws no game's draw to place), and which buffers the first-person views went into (skin::ViewBufferKind;
-// null: by the 352-byte size alone).
+// null: by the 352-byte size alone). sameBlock: whether that pixel shader (the draw hosted after) reads the very block a made draw's kPass slot holds
+// (m67kit::SameBlock; asked before this file's lock; null: never, the slot as the draw was made with).
 struct Fns {
     DrawIndexedFn draw = nullptr;
     MapFn map = nullptr;
     UnmapFn unmap = nullptr;
     int (*viewKind)(ID3D11Resource*) = nullptr;
+    bool (*sameBlock)(ID3D11PixelShader*) = nullptr;
+    // The stencil number a kept draw goes with, where it's one of the first person's or the world's (32, 2; -1: as it was kept): a thing lying goes under
+    // what stands before it, one in a hand never (looserules.h).
+    int stencilRef = -1;
+    // The slot of the light's block, read alike by the kept draw's pixel shader and by that of the draw it's hosted after (lightblock.h; -1: not): the
+    // pass's own light in it, not the kept one's (Host, HostBones).
+    int (*light)(ID3D11PixelShader* kept, ID3D11PixelShader* now) = nullptr;
+    // HostBones: in a depth pass as big as its colour draws' (never a shadow map) with no draw of its own kept, those drawn for their depth alone, by the pass's
+    // own depth state: a thing of the world's in a hand (toygrab.h), whose own depth draw is the shadows'.
+    bool depthOfColour = false;
 };
 
 // The mod's own draws noted for one draw of the game's (a body round a handle drawn apart, a cover's two sides): the Mk11's depth body with its handle
 // and shaft out is 9 (3 pieces, 2 handle runs, 4 shaft faces: the review of d43b6df; 8 left it unkept); more: that draw isn't kept (said: Stats::refused).
 constexpr int kMostSubs = 12;
 constexpr unsigned long long kRefreshMs = 2000;  // a kept draw's state kept again this often while the game draws it lying
+constexpr unsigned long long kViewsMs = 250;     // ... its textures looked at this often meanwhile, the grenade's (KeepAsDrawn)
+constexpr UINT kLooseMeshMost = 48u << 20;  // bytes: all the copies of the loose things' meshes together (hostrules::IsLoose); no room: not kept
 constexpr UINT kMeshCopyMost = 8u << 20;  // bytes: a vertex or index buffer up to this is copied; a bigger one held as the game's
 
 // ---- Keeping ----
@@ -68,14 +81,21 @@ uint32_t PassNow(ID3D11DeviceContext* ctx, hostrules::Pass* out = nullptr);
 uintptr_t ViewNow(ID3D11DeviceContext* ctx, const Fns& fns);
 struct HostOut {
     int draws = 0;            // drawn (each noted draw of each kept draw of this pass)
+    int made = 0;             // ... of them draws of the mod's making (Adopt)
+    bool passBlock = false;   // ... one with the pass's own buffer in a kPass slot (its light the place's own; false: as it was made with)
+    bool ownLight = false;    // ... lit as the draw it's hosted after (Fns::light)
+    int stencil = -1;         // ... the number the last of them went with in the stencil
     int kept = 0;             // its kept draws of this pass
     const char* why = "";     // nothing drawn: why
 };
 // Every kept draw of kind of the pass ctx is in, drawn as above, its gun's frame at frameInDraw (hostrules::FrameInDraw: this draw's space). eye: the
 // view's (-1 not known, 0 left, 1 right: skin.cpp ToArms's); frame: the frame it's drawn for (skin.cpp's g_frameSerial): its depth draws wait on its
 // colour draws in that eye (hostrules::DepthAfterColour). partBone, partInDraw: a bone of it with a place of its own there (hostrules::PlacePart; -1 none).
+// frames: that many of it, each at its own frame (12 numbers each, one after another).
 HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* frameInDraw, unsigned long long now, int eye, uint32_t frame,
-             int partBone = -1, const float* partInDraw = nullptr);
+             int frames = 1, int partBone = -1, const float* partInDraw = nullptr);
+// A kind let go of at once (a loose thing's, nothing of it lying any more).
+void Forget(uint32_t kind);
 
 // A colour draw of kind kept (with its state, noted lately: hostrules::NotedLately), not idle (kept again or hosted within hostrules::kIdleMs).
 bool Ready(uint32_t kind, unsigned long long now);
@@ -90,6 +110,11 @@ struct KindInfo {
     char cbs[160] = "";                    // its first colour draw's constant buffers: " vs 0:352 view 2:4096 palette ps 1:64 copy"
 };
 bool Info(uint32_t kind, KindInfo& out);
+// Kinds kept long: 20 minutes idle and ten at once, not two minutes and six (floorgrab.h, twoholsters.h: a gun of a kind held a while ago is taken up off the
+// floor). Off as built; a Sweep with it off lets go of what the short rule would.
+void SetLong(bool on);
+// A kind kept is wanted still (a gun he carries, however long it hangs: holsternow.h): its idle time starts afresh. Nothing for one not kept, or let go of.
+void Touch(uint32_t kind, unsigned long long now);
 // Kinds neither hosted (hosted[n]) nor kept again within hostrules::kIdleMs: let go (their references and copies). Once a second is plenty.
 void Sweep(unsigned long long now, const uint32_t* hosted, int n);
 // Everything let go of (weapon.txt "lyinghost 0").
@@ -100,50 +125,77 @@ void SetExact(bool exact);
 // ---- The grenade in the hand (grenadedraw.h, docs/research/grenade-hand.md): the game's own M67 draw kept as the game drew it, drawn at the mod's bones
 // Keeps the draw on ctx now as the game drew it (its whole state as End keeps one; its mesh copied on the card): one sub-draw, the game's own (count,
 // start, base, its rasterizer state), no noted draws of the mod's; block: the game's per-draw block for it as uploaded (the mod's own copy: never a
-// mapped pointer), its bones replaced at each host, the rest kept. Kept again every kRefreshMs while the game draws it. A state the mod made for the kind
-// (Adopt) is replaced by it. Its kind is counted as any other's for the cap unless pinned (Pin).
+// mapped pointer), its bones replaced at each host, the rest kept. Kept again every kRefreshMs while the game draws it, and its colour draw as soon as the game
+// draws it with other textures (looked at every kViewsMs: a throw lasts a second, and the better mips the game streams in within it are new textures). A
+// state the mod made for the kind (Adopt) is replaced by it, each pass kind's once the game's own of that kind is kept. Its kind is counted as any
+// other's for the cap unless pinned (Pin).
 void KeepAsDrawn(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT count, UINT start, INT base, ID3D11Resource* paletteBuffer, const void* block,
                  UINT size, unsigned long long now);
 // Every kept draw of kind of the pass ctx is in, drawn with these bones (n of them, in the draw's space; every other of the 60 zero; the rest of the block
 // as kept), its own state; noNearCut: drawn with its rasterizer state's near cut off (a thing in a hand, nearer the eye than the 6 cm near plane). eye and
-// frame as Host's (its depth draws only after its colour draws in that eye). A kept draw of the mod's making (Adopt) takes the first pass of its kind
-// (colour or depth) it's hosted in.
+// frame as Host's (its depth draws only after its colour draws in that eye). A kept draw of the mod's making (Adopt) is drawn in any pass of the targets
+// it was kept in, whatever the picture's size (hostrules::SameTargets); one made with none known takes the first pass of its kind (colour or depth) it's
+// hosted in. Nothing is drawn with what was kept on another device than ctx's. only: the runs of the mesh's indices drawn (spans of them,
+// hostrules::Cut; each draw takes those in its own run: the grenade's body without its pin, or its pin and ring alone); none: each draw whole.
 HostOut HostBones(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* bonesInDraw, int n, bool noNearCut, unsigned long long now, int eye,
-                  uint32_t frame);
+                  uint32_t frame, const hostrules::Span* only = nullptr, int spans = 0);
 // Kept for the run: never let go by Sweep's idle rule nor by the cap on kinds (hostrules::Pins); let go only by Clear (lyinghost 0) or a device's change.
 void Pin(uint32_t kind);
 bool Pinned(uint32_t kind);
 // Whether a draw of kind is kept as the game drew it (KeepAsDrawn), and whether only by the mod's making (Adopt).
 bool KeptAsDrawn(uint32_t kind, bool* madeOnly = nullptr);
-// A draw's state made by the mod from the game's own pieces (m67kit: Layer 2), referenced here. Its per-draw block is the mod's palette buffer (palette
-// slots), its views each pass's own (view slots); every other constant buffer as given.
+// A draw's whole state, out of this file and back in: the game's own as kept (TakeOwn: every pointer in it referenced, LetGo lets them go), or one the mod
+// made (Adopt references what it takes) from the kit it keeps of the game's own (m67kit.h: Layer 2, the run's first take). A constant buffer slot's rule is
+// hostrules::Cb's: the per-draw block's is the mod's palette buffer, a view's each pass's own (no buffer in either), any other the buffer given.
+struct MadeCb {
+    ID3D11Buffer* buffer = nullptr;
+    UINT size = 0;
+    hostrules::Cb rule = hostrules::Cb::kNone;
+};
 struct MadeDraw {
+    static constexpr int kVbs = 8, kCbs = 14, kVsSrvs = 16, kPsSrvs = 32, kSamplers = 16;
     UINT count = 0, start = 0;
     INT base = 0;
-    bool colour = true;  // drawn in the colour pass (the G-buffer), else the depth pass
+    hostrules::Pass pass;  // the pass it was kept in; its colour: drawn in the colour pass (the G-buffer), else the depth pass
     ID3D11InputLayout* layout = nullptr;
     D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
     ID3D11Buffer* ib = nullptr;
     DXGI_FORMAT ibFormat = DXGI_FORMAT_R16_UINT;
-    ID3D11Buffer* vb = nullptr;
-    UINT stride = 0;
+    UINT ibOffset = 0;
+    ID3D11Buffer* vb[kVbs] = {};
+    UINT stride[kVbs] = {}, offset[kVbs] = {};
     ID3D11VertexShader* vs = nullptr;
     ID3D11PixelShader* ps = nullptr;
-    static constexpr int kSlots = 14;
-    ID3D11Buffer* vsCb[kSlots] = {};
-    ID3D11Buffer* psCb[kSlots] = {};
-    UINT vsCbSize[kSlots] = {}, psCbSize[kSlots] = {};
-    unsigned vsView = 0, psView = 0, vsPalette = 0, psPalette = 0;  // bit i: slot i is a view's, the per-draw block's
-    ID3D11ShaderResourceView* psSrv[8] = {};
-    ID3D11SamplerState* psSampler[8] = {};
+    MadeCb vsCb[kCbs], psCb[kCbs];
+    ID3D11ShaderResourceView* vsSrv[kVsSrvs] = {};
+    ID3D11ShaderResourceView* psSrv[kPsSrvs] = {};
+    // Not 0: that pixel shader slot takes the host pass's own view there if it's of this D3D11_SRV_DIMENSION, else nothing (a texture the game draws into,
+    // an array or a cube of the world's: nothing of the grenade's own, and another day's contents would be wrong).
+    uint8_t psFromPass[kPsSrvs] = {};
+    ID3D11SamplerState* vsSampler[kSamplers] = {};
+    ID3D11SamplerState* psSampler[kSamplers] = {};
     ID3D11BlendState* blend = nullptr;
+    FLOAT blendFactor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    UINT sampleMask = 0xFFFFFFFFu;
     ID3D11DepthStencilState* depth = nullptr;
     UINT stencilRef = 0;
     ID3D11RasterizerState* rs = nullptr;
-    uint8_t tail[hostrules::kPaletteBytes - hostrules::kBones * 48] = {};  // the per-draw block past the bones (the record's)
+    uint8_t tail[hostrules::kPaletteBytes - hostrules::kBones * 48] = {};  // the per-draw block past the bones
 };
-// Adopted for kind (pinned with it) while the game's own state isn't kept for it (hostrules::AdoptTakes); false: kept already, or nothing to adopt.
-bool Adopt(uint32_t kind, const MadeDraw* draws, int n, unsigned long long now);
+// Adopted for kind (pinned with it) while the game's own state isn't kept for it (hostrules::AdoptTakes); false: kept already, or nothing to adopt. All of
+// them of one device (device: compared only).
+bool Adopt(uint32_t kind, ID3D11Device* device, const MadeDraw* draws, int n, unsigned long long now);
+// The mod's own made draws of kind let go of (grenades.txt "first 0" or "show 0", another device); the game's own stay.
+void DropMade(uint32_t kind);
+// The game's own draws of kind kept (KeepAsDrawn, never the mod's made ones): how many write colour, how many don't, and when the game last drew one (ms).
+struct OwnKept {
+    int colour = 0, depth = 0;
+    unsigned long long notedAt = 0;
+};
+OwnKept Own(uint32_t kind);
+// Those draws handed out, at most most of them, every pointer referenced (nothing but that done under the lock): how many. LetGo each when done.
+int TakeOwn(uint32_t kind, MadeDraw* out, int most);
+void LetGo(MadeDraw& d);
 
 // What happened since the last ask, for the once-a-second line.
 struct Stats {
@@ -161,5 +213,6 @@ struct Stats {
     double worstMs = 0.0;        // the longest host
 };
 Stats TakeStats();
+Stats TakeLooseStats();  // (the loose things' alone: none of theirs are in the other's)
 
 }  // namespace gunhost

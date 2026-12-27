@@ -22,7 +22,7 @@ namespace sksrows {
 inline constexpr unsigned kBody = 21366, kBodyStart = 0, kDepth = 21690, kDepthStart = 21690;
 inline constexpr int kFrameBone = 2, kTriggerBone = 0, kHandleBone = 1, kMagBone = 3, kDepthMag = 3, kDepthRound = -1, kDepthFrame = 2;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 440 m/s. Its two vaults aren't in it: 2.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 49;
+inline constexpr size_t kSpreadRow = 51;
 inline constexpr float kSpeed = 440.0f;
 inline constexpr const char* kShape = "sks";
 

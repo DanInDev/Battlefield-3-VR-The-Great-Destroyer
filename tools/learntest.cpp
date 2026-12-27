@@ -132,6 +132,7 @@ struct GunRow {
     int depthFrame;
     bool tube = false;  // a tube whose back is a ring (the AT4's venturi): no keel, so the learner refuses its body (it would stand on its narrow
                         // bottom); it's measured (skin.cpp's kHeldKinds), so the learner never meets it in the game: l1 holds the refusal
+    bool pistol = false;  // under gunlearn's kGunLeast (0.30 m: grenades and the knife are up to 0.25), so refused as well; measured, never learned: l1 holds it
 };
 const GunRow kGuns[] = {
     {"rpk", 24492, 0, 3, -1, {-0.032f, -0.080f, 0.192f}, {-0.001f, -0.029f, 0.585f}, 24840, 0, -1},
@@ -176,6 +177,9 @@ const GunRow kGuns[] = {
     // Comrades' P90 (2026-12-09, src/p90rows.h): its frame bone 3 (its magazine 0, knobs 1, trigger 2), nothing parked, its depth pass the same bones
     // 16398 in; its irons the shared sights' draws (not its body's).
     {"p90", 16398, 0, 3, -1, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, 16398, 0, -1},
+    // The trains' M9 (2026-12-21, src/trainpistol.h, "trainpistol 1"): its frame bone 3 (its magazine 0, hammer 1, trigger 2, slide 4), nothing parked, its
+    // depth pass the same bones 11970 in.
+    {"m9", 11970, 0, 3, -1, {-0.0691f, -0.0560f, -0.0322f}, {0.0437f, -0.0724f, 0.0244f}, 11970, 0, -1, false, true},
 };
 constexpr uint32_t kPaletteBones = 60;  // skin.cpp's: what a draw's palette is passed with
 
@@ -602,10 +606,11 @@ void FitChecks(Dump (&dumps)[std::size(kGuns)], gunlearn::Fitted (&fits)[std::si
         const auto t0 = std::chrono::steady_clock::now();
         const bool ok = gunlearn::FitCapture(CaptureOf(dumps[i]), fits[i]);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-        const bool as = g.tube ? !ok && fits[i].frameBone == g.frame && std::strstr(fits[i].why, "narrow bottom") != nullptr : ok && fits[i].frameBone == g.frame;
+        const bool as = g.tube || g.pistol ? !ok && fits[i].frameBone == g.frame && std::strstr(fits[i].why, g.tube ? "narrow bottom" : "too short for a gun") != nullptr
+                                           : ok && fits[i].frameBone == g.frame;
         CheckF(as, "l1 %s (%u@%u): frame bone %d, the table's %d (%d of %u vertices)%s%s%s; read and fitted in %.1f ms", g.shape, g.count, g.start,
                fits[i].frameBone, g.frame, fits[i].frameVertices, fits[i].used, ok ? "" : ", refused: ", ok ? "" : fits[i].why,
-               g.tube ? " (a tube: refused, as it must be; it's measured, never learned)" : "", ms);
+               g.tube ? " (a tube: refused, as it must be; it's measured, never learned)" : g.pistol ? " (a pistol: refused, as it must be; it's measured, never learned)" : "", ms);
     }
     for (size_t i = 0; i < std::size(kGuns); ++i) {
         const GunRow& g = kGuns[i];

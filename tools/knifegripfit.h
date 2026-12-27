@@ -134,8 +134,18 @@ struct Vertex {
     int finger;        // handpose::kRightFinger of it (-1 the palm and wrist)
     int depth;         // handpose::kRightDepth of it (0 a bone of the palm, 1-3 out to the tip)
 };
-// The right hand's triangles of the gloves' colour draw (every corner weighted to bones 23-44 alone).
-inline bool LoadRightGlove(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris) {
+// A bone of the gloves' draw on the side's hand (the right's 23-44, the left's 0-22), and its finger and depth: the left's by its twin on the right
+// (handpose::kRightOfLeft).
+inline bool OfSide(int bone, bool left) {
+    return left ? bone >= 0 && bone < handpose::kBones : bone >= handpose::kRightFirst && bone < handpose::kRightFirst + handpose::kRightBones;
+}
+inline void FingerOf(Vertex& x, bool left) {
+    const int r = !OfSide(x.main, left) ? -1 : (left ? handpose::kRightOfLeft[x.main] : x.main) - handpose::kRightFirst;
+    x.finger = r >= 0 ? handpose::kRightFinger[r] : -2;
+    x.depth = r >= 0 ? handpose::kRightDepth[r] : -1;
+}
+// One hand's triangles of the gloves' colour draw (every corner weighted to that side's bones alone).
+inline bool LoadGlove(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris, bool left) {
     using namespace meshdump;
     auto vb = ReadAll(dir + "\\mesh_13755_15051_vb0.bin"), ib = ReadAll(dir + "\\mesh_13755_15051_ib.bin");
     if (vb.size() < kGloveOffset || ib.size() < (kGloveFirst + kGloveCount) * 2u)
@@ -143,12 +153,12 @@ inline bool LoadRightGlove(const std::string& dir, std::vector<Vertex>& verts, s
     std::vector<int> index(65536, -1);
     for (int j = kGloveFirst; j + 2 < kGloveFirst + kGloveCount; j += 3) {
         int corner[3];
-        bool right = true;
+        bool mine = true;
         for (int c = 0; c < 3; ++c) {
             uint16_t v;
             std::memcpy(&v, &ib[2 * (j + c)], 2);
             if (kGloveOffset + (v + 1u) * kStride > vb.size()) {
-                right = false;
+                mine = false;
                 break;
             }
             const uint8_t* o = &vb[kGloveOffset + v * kStride];
@@ -165,22 +175,23 @@ inline bool LoadRightGlove(const std::string& dir, std::vector<Vertex>& verts, s
                         best = s;
                 }
                 x.main = x.bone[best];
-                const int r = x.main - handpose::kRightFirst;
-                x.finger = r >= 0 && r < handpose::kRightBones ? handpose::kRightFinger[r] : -2;
-                x.depth = r >= 0 && r < handpose::kRightBones ? handpose::kRightDepth[r] : -1;
+                FingerOf(x, left);
                 index[v] = static_cast<int>(verts.size());
                 verts.push_back(x);
             }
             const Vertex& x = verts[index[v]];
             for (int s = 0; s < 4; ++s)
-                if (x.weight[s] > 0 && (x.bone[s] < handpose::kRightFirst || x.bone[s] >= handpose::kRightFirst + handpose::kRightBones))
-                    right = false;
+                if (x.weight[s] > 0 && !OfSide(x.bone[s], left))
+                    mine = false;
             corner[c] = index[v];
         }
-        if (right)
+        if (mine)
             tris.insert(tris.end(), corner, corner + 3);
     }
     return !tris.empty();
+}
+inline bool LoadRightGlove(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris) {
+    return LoadGlove(dir, verts, tris, false);
 }
 // A vertex posed by a hand's table on the palm (each of 23-44 as knifehand::HandTable has them): the gloves' bind space with the palm at its own.
 inline void Posed(const Vertex& v, const float (*table)[12], float* out) {
@@ -466,12 +477,12 @@ inline bool MacheteIdle(const std::vector<MachetePair>& pairs, int beforeMs, Idl
     return true;
 }
 
-// Dima's own right hand from the game's files (build\gamemesh\arms1p_rus_mesh: gamesounds --mesh with its "skeleton" lines): his gloves' draw (9684 from
+// One of Dima's own hands from the game's files (build\gamemesh\arms1p_rus_mesh: gamesounds --mesh with its "skeleton" lines): his gloves' draw (9684 from
 // 6759) and his fingers' (4890 from 16443), the hand drawn on his levels. Each vertex's bones are its draw's palette entries; through the skeleton's
 // bone (dimaarms.h's lists, the dump's own "skeleton" line checked against them) each is the Marines' gloves' entry of the same bone (dimaarms::
 // kMarineGloves: 23-44 the right hand), so a vertex is posed by the same hand table the Marines' glove is (his bind space is theirs: dimaarmstest d8).
-// Only the triangles whose every weighted bone is of the right hand (23-44) are kept: the hand, never the cuff's forearm.
-inline bool LoadDimaRightHand(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris) {
+// Only the triangles whose every weighted bone is of that side's hand (23-44, the left's 0-22) are kept: the hand, never the cuff's forearm.
+inline bool LoadDimaHand(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris, bool left) {
     verts.clear(), tris.clear();
     for (const int d : {dimaarms::kGloves, 2}) {
         const dimaarms::Draw& draw = dimaarms::kDraws[d];
@@ -502,12 +513,12 @@ inline bool LoadDimaRightHand(const std::string& dir, std::vector<Vertex>& verts
         std::vector<int> index(65536, -1);
         for (uint32_t j = draw.start; j + 2 < draw.start + draw.count; j += 3) {
             int corner[3];
-            bool right = true;
+            bool mine = true;
             for (int c = 0; c < 3; ++c) {
                 uint16_t v;
                 std::memcpy(&v, &ib[2 * (j + c)], 2);
                 if (offset + (v + 1u) * stride > vb.size()) {
-                    right = false;
+                    mine = false;
                     break;
                 }
                 const uint8_t* o = &vb[offset + v * stride];
@@ -527,23 +538,24 @@ inline bool LoadDimaRightHand(const std::string& dir, std::vector<Vertex>& verts
                             best = s;
                     }
                     x.main = x.bone[best];
-                    const int r = x.main - handpose::kRightFirst;
-                    x.finger = r >= 0 && r < handpose::kRightBones ? handpose::kRightFinger[r] : -2;
-                    x.depth = r >= 0 && r < handpose::kRightBones ? handpose::kRightDepth[r] : -1;
+                    FingerOf(x, left);
                     index[v] = static_cast<int>(verts.size());
                     verts.push_back(x);
                 }
                 const Vertex& x = verts[index[v]];
                 for (int s = 0; s < 4; ++s)
-                    if (x.weight[s] > 0 && (x.bone[s] < handpose::kRightFirst || x.bone[s] >= handpose::kRightFirst + handpose::kRightBones))
-                        right = false;
+                    if (x.weight[s] > 0 && !OfSide(x.bone[s], left))
+                        mine = false;
                 corner[c] = index[v];
             }
-            if (right)
+            if (mine)
                 tris.insert(tris.end(), corner, corner + 3);
         }
     }
     return !tris.empty();
+}
+inline bool LoadDimaRightHand(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris) {
+    return LoadDimaHand(dir, verts, tris, false);
 }
 
 // The nearest the hand's skin comes to a part of a blade (its guard: part, the blade's triangles within its span along y), unsigned (m), and the hand's

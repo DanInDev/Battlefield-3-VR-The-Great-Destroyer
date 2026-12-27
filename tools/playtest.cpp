@@ -2,6 +2,7 @@
 // own: playtest [name=bolt] [pan=0.3]. The clips are build\sounds\<name>.wav, next to this program.
 #include <windows.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +43,10 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    sounds::Play(argc > 1 ? argv[1] : "bolt", argc > 2 ? static_cast<float>(std::atof(argv[2])) : 0.3f);
+    // (playtest [name] [pan] [dB on the clip] [pitch]: the gear's sounds at the levels src/gearrules.h plays them.)
+    const float db = argc > 3 ? static_cast<float>(std::atof(argv[3])) : 0.0f;
+    sounds::PlayAt(argc > 1 ? argv[1] : "bolt", argc > 2 ? static_cast<float>(std::atof(argv[2])) : 0.3f, std::pow(10.0f, db / 20.0f),
+                   argc > 4 ? static_cast<float>(std::atof(argv[4])) : 1.0f);
     Sleep(1000);
     return 0;
 }

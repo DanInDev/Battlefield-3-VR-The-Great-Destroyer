@@ -76,7 +76,7 @@ constexpr uint64_t kGapMostMs = 100;     // no frame for longer (a hitch, bf3 ou
 constexpr float kJump = 0.15f;           // m
 constexpr float kJumpMost = 0.5f;        // m
 constexpr float kTipArm = 0.25f;         // m: the tip's distance from the controller's grip (the hand's 5 cm and the blade's 20)
-constexpr float kMacheteTipArm = 0.33f;  // m: ... Dima's machete's (its tip 32.9 cm from the palm's middle on it: kniferows.h kMacheteTip, kMacheteHold; the knife's 25.3)
+constexpr float kMacheteTipArm = 0.33f;  // m: ... Dima's machete's (its tip 33.2 cm from the palm's middle on it: kniferows.h kMacheteTip, kMacheteFist; the knife's 25.3)
 constexpr float kJumpSlack = 0.05f;      // m
 constexpr float kLeast = 0.01f;          // m: a tip's step under this is no path to cast
 constexpr float kBeyond = 0.02f;         // m: the blade's cast reaches this past its tip
@@ -221,6 +221,8 @@ struct In {
     int mode = kModeOff;
     int hand = -1;           // the knife drawn in this hand (knifehand.h's gate: hands.cpp's g_knifeInHand), -1 none
     bool seen = false;       // its controller located this frame and its speed given
+    bool tracked = false;    // ... located, its speed given or not (stabkillrun.cpp's: a stab asks for no speed)
+    bool returns = false;    // the hand on its way back after a stab (knifeswing.h Returns): it strikes nothing
     float speed = 0.0f;      // m/s, the controller's own (the runtime's)
     float angular = 0.0f;    // rad/s, its turn (the runtime's; 0 not given): the tip's path's jump goes by it too (JumpLimit)
     float on = 2.0f;         // a swing's speed (knifeswing.h's kOn: weapon.txt "knifeswing 2 2.4")
@@ -512,7 +514,7 @@ inline Out Step(State& s, const In& in) {
     }
     const bool path = s.haveTip && now >= s.tipAt && now - s.tipAt <= kGapMostMs;
     const float step = path ? Distance(in.tip, s.tipWas) : 0.0f;
-    if (s.armed && in.speed >= swingOn * kCastShare) {
+    if (s.armed && !in.returns && in.speed >= swingOn * kCastShare) {
         // The blade itself, from its guard to a little past its tip.
         const float len = Distance(in.tip, in.guard);
         Ask& a = o.ask[o.asks++];

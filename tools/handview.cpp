@@ -4,7 +4,8 @@
 // can be shaped and checked without the game. Coloured by finger: thumb red, index orange, middle
 // yellow, ring green, little blue, palm grey.
 // Usage: handview <dump folder> <out.bmp> [w=width] [z=zoom] [pose ...], a pose as
-// "index,middle,ring,little,thumb,spread" (default: relaxed, spread, half closed, fist).
+// "index,middle,ring,little,thumb,spread" (default: relaxed, spread, half closed, fist), and after them, if wanted, how far each of the four fingers is
+// opened past relaxed ("fingerfollow").
 // "hand=r" draws the right glove instead (the bones 23-44), as made with its trigger finger bent:
 // each "trigger=degrees" a row, the index finger bent that much by handpose::BendRightIndex
 // (default 0, 20 and 45); "game=1" bends it from the game's own grip instead, as the gloves' depth
@@ -397,8 +398,8 @@ int main(int argc, char** argv) {
             handpose::Tune(name.c_str(), v, n);
         } else {
             handpose::Fingers f;
-            sscanf_s(argv[i], "%f,%f,%f,%f,%f,%f", &f.curl[0], &f.curl[1], &f.curl[2], &f.curl[3], &f.thumb,
-                     &f.spread);
+            sscanf_s(argv[i], "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &f.curl[0], &f.curl[1], &f.curl[2], &f.curl[3], &f.thumb,
+                     &f.spread, &f.open[0], &f.open[1], &f.open[2], &f.open[3]);
             poses.push_back(f);
         }
     }

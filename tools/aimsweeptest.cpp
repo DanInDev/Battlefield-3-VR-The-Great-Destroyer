@@ -60,7 +60,7 @@
 //      found, a block ending where a page out of it begins found; the working set not known: every page read, as before
 //  27  this program's own pages and threads (aimmemory.h): a page put out of the working set (VirtualUnlock) never read and still out after, no page
 //      out of it brought in; a look on a thread's stack (a default one, its guard page; one committed whole, none) never taken with the threads' list
-//      (AddThreadStacks names both), the one committed whole taken without the list
+//      (AddThreadStacks names both), the one committed whole taken without the list; a place asked alone (ReachWould: those the search itself saw) the same
 //  28  the cap per kind: 300 with a pointer alone and 3 with the row's shape (the look among them): all 3 kept, the look found, the pointer's crowded;
 //      250 with a pointer alone and 20 with the row's shape: the row's shape crowded, none nudged
 //  29  the reach's slow reads by the reading thread's own cycles (the review of d32a39b, its finding 14): two 15 ms stalls in a row (a read and its
@@ -68,6 +68,14 @@
 //      by the thread's cycles never struck, the look found; a strike kept for its life only (a new soldier or a load forgets it, ReachMemo::For); this
 //      program's thread through aimmemory.h: asleep, few cycles where the wall clock counts 20 ms; plain RAM a tenth of the line; the cycles not known:
 //      the wall clock's (the rule as it was)
+//  30 to 33: weapon.txt "aimslots" on a Heap with the reach itself (tools/slotplay.h: the game and the mod, frame by frame)
+//  30  the slot read after a switch 0x50EE80 (a) and 0x1BF180 (b) from the one found (2026-12-16): one look through memory gives the three others, taken in
+//      once seen following at three looks, the switch followed, no write elsewhere (two slots of earlier lives and a pointer alone at the same look); the
+//      same with no look through memory where the search itself had seen them; the watch for a look not read alone; with 0 the look stays off the hand's
+//      line. The rule broken: one look enough writes a dead slot, the found slot's first word asked for takes none
+//  31  its test forms on a row that's whole: 1 the same writes as 0 bit for bit; "0 1" frozen from the switch on; "1 1", "1 2", "1 3" each over it its way
+//  32  twelve slots of earlier lives beside the three; a crowd of twenty; the memory of one given back while it waits
+//  33  the soldier changed while candidates wait, and while the three are written: none of the old life's written after, the new one's three taken in
 // Usage: aimsweeptest
 // The exit code is the number of failed checks.
 
@@ -79,6 +87,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <random>
 #include <unordered_map>
@@ -87,6 +96,7 @@
 
 #include "../src/aimmemory.h"
 #include "../src/aimrules.h"
+#include "slotplay.h"
 
 namespace {
 
@@ -700,6 +710,108 @@ bool WritesOnSlotsOnly(const World& w) {
     }
     return true;
 }
+
+// ---- 30 to 33: the look's other slots wherever they lie (weapon.txt "aimslots"), on a Heap with the reach itself (tools/slotplay.h: the game, the mod) ----
+
+// aim.cpp's Hunt: the reach about the slot found alone, what has the row's shape there but itself (none of a crowd).
+struct Hunted {
+    std::vector<uintptr_t> places;
+    aimrules::ReachTotals totals;
+};
+Hunted Hunt(Heap& h, uintptr_t found, float yaw, float pitch) {
+    Hunted seen;
+    if (!aimrules::OffTheZeros(yaw, pitch))
+        return seen;
+    aimrules::ReachMemo memo;
+    const ReachRun run = ReachLook(h, &found, 1, yaw, pitch, false, memo);
+    aimrules::Reached places[aimrules::kSistersMost] = {};
+    const int taken = aimrules::ReachChoice(
+        run.places.data(), static_cast<int>(run.places.size()), &found, 1, [&](uintptr_t at) { return at == found; }, [](uintptr_t) { return false; }, places,
+        aimrules::kSistersMost, nullptr, nullptr, run.totals.counts);
+    for (int n = 0; n < taken && n < aimrules::kSistersMost; ++n)
+        seen.places.push_back(places[n].at);
+    seen.totals = run.totals;
+    return seen;
+}
+
+// Two layouts of 2026-12-16: the slot found, then the one the game read after the switch (0x50EE80 and 0x1BF180 below it) and the two beside that one. Each
+// weapon's slot with its own first word (the SCAR-H's and the 870's of the logs, and two more).
+struct Layout {
+    const char* name;
+    uintptr_t slots[4];
+};
+constexpr Layout kLayouts[] = {{"0x50EE80", {0xE75FCE8C, 0xE70EE00C, 0xE70EDFCC, 0xE70EDF8C}}, {"0x1BF180", {0xE72AD10C, 0xE70EDF8C, 0xE70EDFCC, 0xE70EE00C}}};
+constexpr Layout kNearRow = {"a row of its own", {0xE72E590C, 0xE72E594C, 0xE72E598C, 0xE72E59CC}};
+constexpr uint32_t kFirstWords[4] = {0xE85AFEA0, 0xE843F6F0, 0xE84135C0, 0xE8BDC110};
+
+enum class Rule { kAsItIs, kOneLook, kSameWord };  // the rule, and broken: a candidate written at the first look; only one with the slot found's first word
+
+// Four weapons carried, their slots in 33 MB of memory, and at the look of the find: slots of earlier lives, a pair with a pointer alone before it. The gun
+// switched at 4 s; the hand still for 0.8 s, then slowly about.
+struct Scene {
+    Heap h;
+    slotplay::Play<Heap> play;
+    std::vector<uintptr_t> dead;
+    int looks = 0;         // looks through memory
+    size_t mostBytes = 0;  // ... what one read at most
+    double mostMs = 0.0;
+
+    Scene(const Layout& layout, int deadOnes, bool on, int test, double fps, double phase, Rule rule = Rule::kAsItIs) : play(h) {
+        h.Add(0xE6000000, 0xE7000000), h.Add(0xE7000000, 0xE7400000), h.Add(0xE7400000, 0xE7900000), h.Add(0xE7900000, 0xE8900000);
+        play.script.hand = [](double ms) {
+            const double t = std::max(0.0, ms - 800.0);
+            return slotplay::Turned({1.5354f, -0.1745f}, 4.5 * std::sin(t / 700.0), 3.0 * std::sin(t / 1100.0));
+        };
+        const slotplay::Look first = play.script.hand(0.0);
+        for (int k = 0; k < 4; ++k) {
+            play.slots.push_back(layout.slots[k]);
+            h.MakeSlot(layout.slots[k], first.yaw, first.pitch, kFirstWords[k]);
+        }
+        for (int k = 0; k < deadOnes; ++k) {
+            dead.push_back(0xE7650A0C + k * 0x1240);
+            h.MakeSlot(dead.back(), first.yaw, first.pitch, kFirstWords[0]);
+        }
+        h.MakeLone(0xE7200C0C, first.yaw, first.pitch);
+        play.found = layout.slots[0];
+        play.carried = 4;
+        play.on = on, play.test = test;
+        if (!test)
+            for (int k = 1; k < 4; ++k)
+                if (std::labs(static_cast<long>(layout.slots[k] - layout.slots[0])) <= 0x900)
+                    play.beside.push_back(layout.slots[k]);
+        play.keepWrites = true;
+        play.reach = [this](uintptr_t found, float yaw, float pitch, double& ms) {
+            const Hunted seen = Hunt(h, found, yaw, pitch);
+            ++looks, mostBytes = std::max(mostBytes, seen.totals.bytes), mostMs = std::max(mostMs, seen.totals.micros / 1000.0);
+            ms = seen.totals.micros / 1000.0;
+            return seen.places;
+        };
+        if (rule != Rule::kAsItIs)
+            play.before = [this, rule](double, slotplay::Play<Heap>& p) {
+                aimrules::Sisters& s = p.watch.sisters;
+                for (int k = 0; k < s.count; ++k)
+                    if (rule == Rule::kOneLook) {
+                        if (!s.place[k].seen.count)  // (as if it had been seen at two others)
+                            s.place[k].seen.yaw[0] = 100.0f, s.place[k].seen.yaw[1] = 200.0f, s.place[k].seen.count = 2;
+                    } else if (h.WordAt(s.place[k].at - 0xC) != h.WordAt(p.found - 0xC)) {
+                        s.Remove(k--);
+                    }
+            };
+        play.script.fps = fps, play.script.phase = phase;
+        play.script.ms = 12000.0;
+        play.script.gun = [](double ms) { return ms >= 4000.0 ? 1 : 0; };
+    }
+    Scene(const Scene&) = delete;
+    // Writes anywhere but on the yaw and pitch of the game's own slots.
+    int Strays() const {
+        int strays = 0;
+        for (const slotplay::Write& w : play.out.writes)
+            strays += std::none_of(play.slots.begin(), play.slots.end(), [&](uintptr_t at) { return w.at == at || w.at == at + 0xC; });
+        return strays;
+    }
+};
+constexpr double kPlayRates[] = {48.0, 60.0, 72.0, 90.0};
+constexpr double kPlayPhases[] = {0.1, 0.6};
 
 }  // namespace
 
@@ -1833,12 +1945,13 @@ int main() {
         // page 20's not, and no page out of the working set before is in it after (none paged back in, none made). (b) Two threads, each holding a look on its
         // own stack: one with the default stack (its guard page), one committed whole (asked for 1 MB, the reserve's size: no guard page): with the
         // threads' list (AddThreadStacks) neither taken, both named; without the list, the guard page still keeps the first out and the one committed whole
-        // is taken (the list is what keeps it out).
+        // is taken (the list is what keeps it out). ReachWould (a place the search itself saw, weapon.txt "aimslots") answers the same of each, yes to the look
+        // on page 10, no once its page is only to be read, or given back.
         constexpr float kY = 2.0911f, kP = 0.3517f;  // (angles no other memory of this program holds)
         constexpr size_t kSize = 1 << 20;
         uint8_t* block = static_cast<uint8_t*>(VirtualAlloc(nullptr, kSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
         uint32_t* piece = static_cast<uint32_t*>(VirtualAlloc(nullptr, aimrules::kReachPieceWords * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-        bool outBefore = false, page10 = false, page20 = false, noneIn = false;
+        bool outBefore = false, page10 = false, page20 = false, noneIn = false, wouldPage = false;
         size_t notResident = 0;
         uintptr_t ownPiece = 0;
         if (piece) {
@@ -1875,12 +1988,18 @@ int main() {
             for (int k = 0; k < 256; ++k)
                 noneIn = noneIn && (in[k] || !aimmemory::InWorkingSet(at + static_cast<uintptr_t>(k) * 0x1000));
             notResident = t.notResident;
+            const uintptr_t look = at + 10 * 0x1000 + 0x10C;
+            const bool plain = aimrules::ReachWould(m, look) && !aimrules::ReachWould(m, at + kSize - 4);
+            DWORD old = 0;
+            const bool readOnly = VirtualProtect(block + 10 * 0x1000, 0x1000, PAGE_READONLY, &old) && !aimrules::ReachWould(m, look);
+            const bool given = VirtualFree(block + 10 * 0x1000, 0x1000, MEM_DECOMMIT) && !aimrules::ReachWould(m, look);
+            wouldPage = plain && readOnly && given;
         }
         // (b)
         StackHold holds[2];
         HANDLE threads[2] = {};
         uintptr_t allocation[2] = {}, allocationEnd[2] = {};
-        bool guard[2] = {}, listed[2] = {}, takenWith[2] = {true, true}, takenWithout[2] = {};
+        bool guard[2] = {}, listed[2] = {}, takenWith[2] = {true, true}, takenWithout[2] = {}, wouldAsTaken = true;
         int stacksTold = 0, listedCount = 0;
         uint64_t listMicros = 0;
         if (piece) {
@@ -1924,6 +2043,7 @@ int main() {
                     for (const aimrules::Reached& p : places)
                         taken = taken || p.at == holds[k].at + 0xC;
                     (withList ? takenWith : takenWithout)[k] = taken;
+                    wouldAsTaken = wouldAsTaken && aimrules::ReachWould(m, holds[k].at + 0xC) == taken;
                     if (withList)
                         listed[k] = m.Own(allocation[k]);
                 }
@@ -1949,13 +2069,14 @@ int main() {
             VirtualFree(piece, 0, MEM_RELEASE);
         const bool pages = block && piece && outBefore && page10 && !page20 && noneIn && notResident >= 224 * 0x1000;
         const bool stacksOk = allocation[0] && allocation[1] && listed[0] && listed[1] && !takenWith[0] && !takenWith[1] && guard[0] && !takenWithout[0] &&
-                              (guard[1] || takenWithout[1]);
+                              (guard[1] || takenWithout[1]) && wouldPage && wouldAsTaken;
         Report("27", "this program's own pages and threads through aimmemory.h", pages && stacksOk,
                "page 20 out of the working set before %d; the look on page 10 found %d, on page 20 %d; no page out before in after %d; %.1f KB left out of the set; "
                "stacks: guard pages %d %d, named by the threads' list %d %d (%d stacks listed in %llu us), taken with it %d %d, without it %d %d (stacks told by "
-               "their guard page %d)",
+               "their guard page %d); a place asked alone the same: the page %d, the stacks %d",
                outBefore, page10, page20, noneIn, notResident / 1024.0, guard[0], guard[1], listed[0], listed[1], listedCount,
-               static_cast<unsigned long long>(listMicros), takenWith[0], takenWith[1], takenWithout[0], takenWithout[1], stacksTold);
+               static_cast<unsigned long long>(listMicros), takenWith[0], takenWith[1], takenWithout[0], takenWithout[1], stacksTold,
+               wouldPage, wouldAsTaken);
     }
     // 28
     {
@@ -2135,6 +2256,179 @@ int main() {
                newSoldier, struck && same && load && soldier,
                static_cast<unsigned long long>(asleepMicros), static_cast<unsigned long long>(asleepCycles), static_cast<unsigned long long>(median),
                static_cast<unsigned long long>(aimrules::kReachPieceSlowCycles), fallback);
+    }
+
+    // 30
+    for (const Layout& layout : kLayouts) {
+        int runs = 0, whole = 0, strays = 0, noticed = 0, bySearch = 0, net = 0, oneLookStrays = 0, sameWordTaken = 0, looks = 0;
+        double was = 1e9, now = 0.0, netAway = 0.0, netFirst = 1e9, netLast = 0.0, takenBy = 0.0, mostMs = 0.0;
+        size_t mostBytes = 0;
+        for (const double fps : kPlayRates)
+            for (const double phase : kPlayPhases) {
+                ++runs;
+                Scene zero(layout, 2, false, 0, fps, phase);
+                was = std::min(was, zero.play.Run().awayMs);
+                Scene one(layout, 2, true, 0, fps, phase);
+                const slotplay::Out& o = one.play.Run();
+                whole += o.taken.size() == 3 && o.lost.empty() && std::all_of(o.taken.begin(), o.taken.end(), [](const slotplay::Taken& t) { return t.reach; });
+                for (const slotplay::Taken& t : o.taken)
+                    takenBy = std::max(takenBy, t.ms);
+                strays += one.Strays(), noticed += static_cast<int>(o.noticed.size()), now = std::max(now, o.awayLongest);
+                looks = std::max(looks, one.looks), mostBytes = std::max(mostBytes, one.mostBytes), mostMs = std::max(mostMs, one.mostMs);
+                // The search that found it had seen them (12:07:52: "4 of those at one instant slot-shaped"): taken in with no look through memory.
+                Scene seen(layout, 2, true, 0, fps, phase);
+                seen.play.seenBySearch.assign(layout.slots + 1, layout.slots + 4);
+                const slotplay::Out& s = seen.play.Run();
+                bySearch += s.taken.size() == 3 && seen.looks == 0 && s.noticed.empty() && s.awayLongest < 2.5 * slotplay::kTick && !seen.Strays();
+                // The net alone (aimslots 1 3).
+                Scene alone(layout, 2, true, 3, fps, phase);
+                const double off = [&] {
+                    const slotplay::Look at = alone.play.script.hand(4000.0);
+                    for (double t = 4000.0; t < 12000.0; t += 1.0)
+                        if (const slotplay::Look l = alone.play.script.hand(t); aimrules::LookApart(l.yaw, l.pitch, at.yaw, at.pitch) >= aimrules::kOneDegree)
+                            return t;
+                    return 12000.0;
+                }();
+                const slotplay::Out& a = alone.play.Run();
+                net += a.noticed.size() == 1 && a.finds.size() == 1 && alone.play.found == layout.slots[1] && a.scripted.empty() && !alone.Strays() && alone.looks == 0;
+                if (!a.noticed.empty())
+                    netFirst = std::min(netFirst, a.noticed[0] - off), netLast = std::max(netLast, a.noticed[0] - off);
+                netAway = std::max(netAway, a.awayMs);
+                // The rule broken.
+                Scene oneLook(layout, 2, true, 0, fps, phase, Rule::kOneLook);
+                oneLook.play.Run();
+                oneLookStrays += oneLook.Strays() > 0;
+                Scene sameWord(layout, 2, true, 0, fps, phase, Rule::kSameWord);
+                sameWordTaken += static_cast<int>(sameWord.play.Run().taken.size());
+            }
+        const bool ok = whole == runs && strays == 0 && noticed == 0 && now < 2.5 * slotplay::kTick && looks == 1 && bySearch == runs && net == runs && netLast <= 500.0 &&
+                        was > 5000.0 && oneLookStrays == runs && sameWordTaken == 0;
+        char what[96] = {};
+        std::snprintf(what, sizeof(what), "the slot read after a switch %s from the one found (2026-12-16)", layout.name);
+        Report(&layout == kLayouts ? "30a" : "30b", what, ok,
+               "with aimslots 0 the look off the hand's line %.1f s of the 8 after the switch at the least; with 1 the three others taken in in %d of %d plays by one look "
+               "through memory (%.1f MB, %.1f ms), %.1f s after the find at the latest, the switch followed (off the line %.0f ms at most at a stretch), noticed %d, %d writes "
+               "elsewhere (two slots of earlier lives and a pointer alone at the same look); seen by the search itself: with no look through memory %d; the net alone "
+               "(aimslots 1 3) %d, %.2f to %.2f s after the hand's first degree, off the line %.2f s at most. The rule broken: a look enough, a dead slot written in %d; "
+               "the found slot's first word asked for, %d taken in",
+               was / 1000.0, whole, runs, static_cast<double>(mostBytes) / 1048576.0, mostMs, takenBy / 1000.0, now, noticed, strays, bySearch, net, netFirst / 1000.0,
+               netLast / 1000.0, netAway / 1000.0, oneLookStrays, sameWordTaken);
+    }
+
+    // 31
+    {
+        // weapon.txt's forms on a row that's whole beside the slot found (as the healthy switches of that day): 1 writes what 0 does; "0 1" is the fault; each
+        // form with 1 gets over it its own way.
+        int runs = 0, same = 0, fault = 0, seenAgain = 0, byMemory = 0, byNet = 0, strays = 0;
+        double most = 0.0;
+        for (const double fps : kPlayRates)
+            for (const double phase : kPlayPhases) {
+                ++runs;
+                Scene zero(kNearRow, 0, false, 0, fps, phase), one(kNearRow, 0, true, 0, fps, phase);
+                const slotplay::Out &z = zero.play.Run(), &o = one.play.Run();
+                same += z.writes == o.writes && z.awayMs == 0.0 && one.looks == 0 && o.taken.empty() && o.noticed.empty();
+                Scene broken(kNearRow, 0, false, 1, fps, phase);
+                fault += broken.play.Run().awayMs > 5000.0;
+                Scene first(kNearRow, 0, true, 1, fps, phase);
+                first.play.seenBySearch.assign(kNearRow.slots + 1, kNearRow.slots + 4);
+                const slotplay::Out& f = first.play.Run();
+                seenAgain += f.taken.size() == 3 && first.looks == 0 && f.noticed.empty() && !f.taken[0].reach;
+                Scene second(kNearRow, 0, true, 2, fps, phase);
+                second.play.seenBySearch.assign(kNearRow.slots + 1, kNearRow.slots + 4);
+                const slotplay::Out& s = second.play.Run();
+                byMemory += s.taken.size() == 3 && second.looks == 1 && s.noticed.empty() && s.taken[0].reach;
+                Scene third(kNearRow, 0, true, 3, fps, phase);
+                third.play.seenBySearch.assign(kNearRow.slots + 1, kNearRow.slots + 4);
+                const slotplay::Out& t = third.play.Run();
+                byNet += t.noticed.size() == 1 && third.looks == 0 && t.finds.size() == 1;
+                most = std::max({most, f.awayLongest, s.awayLongest, t.awayLongest});
+                strays += one.Strays() + first.Strays() + second.Strays() + third.Strays();
+            }
+        Report("31", "weapon.txt \"aimslots\" and its test forms on a whole row",
+               same == runs && fault == runs && seenAgain == runs && byMemory == runs && byNet == runs && strays == 0 && most <= 600.0,
+               "1 the same writes as 0 bit for bit, no look through memory %d of %d; 0 1 frozen from the switch on %d; 1 1 by what the search saw %d, 1 2 by memory looked "
+               "through %d, 1 3 by the net alone %d, off the hand's line %.2f s at most; writes elsewhere %d",
+               same, runs, fault, seenAgain, byMemory, byNet, most / 1000.0, strays);
+    }
+
+    // 32
+    {
+        // Twelve slots of earlier lives at the look of the find beside the three true ones (the set nearly full); twenty (a crowd: none of them a candidate; by the
+        // next look through memory, 3 s later, the look has left the dead ones); the memory of one given back while it waits.
+        int runs = 0, few = 0, crowd = 0, crowdLooks = 0, crowdWaiting = 0, gone = 0, strays = 0, places = 0;
+        for (const double fps : kPlayRates)
+            for (const double phase : kPlayPhases) {
+                ++runs;
+                Scene twelve(kLayouts[0], 12, true, 0, fps, phase);
+                twelve.play.before = [&](double, slotplay::Play<Heap>& p) { places = std::max(places, p.watch.sisters.count); };
+                const slotplay::Out& t = twelve.play.Run();
+                few += t.taken.size() == 3 && t.noticed.empty() && t.awayLongest < 2.5 * slotplay::kTick;
+                Scene twenty(kLayouts[0], 20, true, 0, fps, phase);
+                twenty.play.before = [&](double ms, slotplay::Play<Heap>& p) {
+                    if (ms < 3000.0)
+                        crowdWaiting = std::max(crowdWaiting, p.watch.sisters.count);
+                };
+                const slotplay::Out& c = twenty.play.Run();
+                // (The switch at 4 s: the three taken in by then, or the net.)
+                crowd += (c.taken.size() >= 3 || c.noticed.size() == 1) && c.noticed.size() == c.finds.size() && c.awayMs < 700.0;
+                crowdLooks = std::max(crowdLooks, twenty.looks);
+                Scene freed(kLayouts[0], 2, true, 0, fps, phase);
+                freed.play.before = [&](double ms, slotplay::Play<Heap>&) {
+                    if (ms > 600.0 && freed.h.poisoned.empty())
+                        freed.h.poisoned.push_back({freed.dead[0] - 0x10, freed.dead[0] + 0x30});
+                };
+                const slotplay::Out& g = freed.play.Run();
+                gone += g.taken.size() == 3 && g.noticed.empty();
+                strays += twelve.Strays() + twenty.Strays() + freed.Strays();
+            }
+        Report("32", "slots of earlier lives, a crowd of them, one's memory given back",
+               few == runs && crowd == runs && gone == runs && strays == 0 && places == 15 && crowdWaiting == 0 && crowdLooks == 2,
+               "twelve dead ones beside the three: %d places waiting at most, the three alone taken in %d of %d; twenty: a crowd, %d of it waiting after the first look through "
+               "memory, the next (of %d) gives the true ones or the net the switch: followed %d; one's memory gone while it waits %d; writes elsewhere %d",
+               places, few, runs, crowdWaiting, crowdLooks, crowd, gone, strays);
+    }
+
+    // 33
+    {
+        // The soldier changed while candidates wait (the hand still, seen at one look), and again once the three are written: another life, its slots elsewhere, the old
+        // ones left standing at the very look it begins with. None of the old is ever written after it, the new life's own are taken in and the switch 3.3 s on
+        // is followed.
+        int runs = 0, right = 0, waiting = 0, writing = 0, strays = 0;
+        for (const bool late : {false, true})
+            for (const double fps : kPlayRates)
+                for (const double phase : kPlayPhases) {
+                    ++runs;
+                    const double when = late ? 3000.0 : 700.0;
+                    Scene life(kLayouts[0], 2, true, 0, fps, phase);
+                    life.play.script.gun = [when](double ms) { return ms >= when + 3300.0 ? 1 : 0; };
+                    const auto moving = life.play.script.hand;  // (still for a second from the change on: a checkpoint gives the next life the same look)
+                    life.play.script.hand = [when, moving](double ms) { return moving(ms < when ? ms : std::max(when, ms - 1000.0)); };
+                    const uintptr_t next[4] = {0xE7300A0C, 0xE7510B0C, 0xE7510B4C, 0xE7510B8C};
+                    int waited = 0, wrote = 0;
+                    size_t before = 0;
+                    life.play.before = [&](double ms, slotplay::Play<Heap>& p) {
+                        if (ms < when || p.soldier != 0x4000)
+                            return;
+                        wrote = p.watch.sisters.Written(), waited = p.watch.sisters.count - wrote;
+                        const slotplay::Look at = p.script.hand(ms);
+                        for (int k = 0; k < 4; ++k)
+                            life.h.MakeSlot(next[k], at.yaw, at.pitch, kFirstWords[k]);
+                        p.slots.assign(std::begin(next), std::end(next));
+                        p.soldier = 0x5000, ++p.serial;
+                        p.out.taken.clear(), p.out.awayLongest = 0.0;
+                        before = p.out.writes.size();
+                        p.GiveUp(ms);
+                    };
+                    const slotplay::Out& o = life.play.Run();
+                    waiting += !late && waited >= 3 && !wrote, writing += late && wrote == 3;
+                    right += o.taken.size() == 3 && o.noticed.empty() && o.awayLongest < 2.5 * slotplay::kTick && life.play.found == next[0];
+                    for (size_t k = before; k < o.writes.size(); ++k)
+                        strays += std::none_of(std::begin(next), std::end(next), [&](uintptr_t at) { return o.writes[k].at == at || o.writes[k].at == at + 0xC; });
+                }
+        Report("33", "the soldier changed while candidates wait, and while the three are written", right == runs && waiting + writing == runs && strays == 0,
+               "three and more waiting as he changed in %d of %d, three written in the other %d; none of the old life's written after (%d writes elsewhere), the new one's "
+               "three taken in and its switch followed %d",
+               waiting, runs, writing, strays, right);
     }
 
     std::printf("%d of %d checks failed\n", g_failed, g_counted);

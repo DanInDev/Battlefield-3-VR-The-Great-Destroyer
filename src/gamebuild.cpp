@@ -21,6 +21,7 @@ bool ReadOwn(uint32_t va, void* out, size_t n) {
 
 enum State : int { kNotBegun, kJudging, kDone };
 std::atomic<int> g_state{kNotBegun};
+std::atomic<uint32_t> g_stamp{0};  // the PE stamp read at Begin (Stamp)
 std::mutex g_judging;  // one look at a time (the judging thread's, Settle's)
 Say g_say = nullptr;
 ULONGLONG g_begun = 0;
@@ -97,6 +98,7 @@ void Begin(unsigned waitMs, Say say, bool stampComes) {
     }
     // The stamp now: one of neither build is final at once (unless it's to come: VU's client).
     const Verdict v = Judge([](uint32_t va, void* out, size_t n) { return ReadOwn(va, out, n); });
+    g_stamp.store(v.stamp, std::memory_order_release);
     if (v.stamped == kUnknown && !stampComes) {
         std::lock_guard lock(g_judging);
         Set(kUnknown);
@@ -119,6 +121,10 @@ void Begin(unsigned waitMs, Say say, bool stampComes) {
     // (No thread: judged here, as long as it takes.)
     while (!LookOnce())
         Sleep(25);
+}
+
+uint32_t Stamp() {
+    return g_stamp.load(std::memory_order_acquire);
 }
 
 bool Settle() {

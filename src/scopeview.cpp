@@ -14,9 +14,15 @@
 #include "gamebuild.h"
 #include "gputime.h"
 #include "log.h"
+#include "scenefocusrun.h"
+#include "scopeease.h"
 #include "scopeglare.h"
 #include "scopegov.h"
+#include "scopesmoke.h"
 #include "scopezoom.h"
+#include "thermallook.h"
+#include "thermalview.h"
+#include "smallwords.h"
 
 // The game's world renderer (bf3.exe 1.6, not relocated, read in the memory image; its one object is made for each level by the factory, 0x48880 bytes). Everything of the frame that belongs to one renderer is
 // in the object: its targets (own size), its passes, its settings. The camera comes in with each dispatch. So a second object is a second picture of the same world: it dispatches first, on the game's client
@@ -125,6 +131,8 @@ struct Line {
     float radius = 0.0f, off = 0.0f, power = 0.0f;
     float focal = 0.0f;  // the eye's picture's pixels per unit of slope (906 at 100 degrees and 2160)
     bool magnified = false;  // magnified under 1.5 all the same (the Javelin's CLU: NoteLens)
+    float spread = 0.0f;     // what's seen stays in the middle of its glass (scopeease.h): the glass's half width from the eye, a slope along its line; 0 not
+    float looks = 0.0f;      // ... how much an eye is at the scope (scopeease.h's AtScope)
     int eye = -1;
     ULONGLONG when = 0;
     uint32_t frame = 0;  // the eyes' frame its lens was drawn in (the dispatch's own count)
@@ -142,6 +150,13 @@ static_assert(scopegov::kOverSeconds == 3, "NotePace's lines name three seconds"
 constexpr ULONGLONG kLensGone = scopegov::kLensGone;  // milliseconds: a lens not noted for this long is gone (120)
 float g_c = 0.0f;        // the picture's half width, as a slope before the power's taken out
 float g_detailC = 0.0f;  // the same, followed slowly: its level of detail goes by it
+float g_lineWas[3] = {};  // the sight's line in the world at the last dispatch (scopeease.h: how far it turned in a frame), and that dispatch's frame
+uint32_t g_lineWasFrame = 0;
+// The lens as the view's own switch is told of it: off its line and how big it is, with what's seen in the middle of its glass (scopeease.h's Off, Big): only
+// with an eye at the scope, or a gun merely carried before him would have its picture drawn (Looked).
+bool SeenEased(const Line& l) { return l.spread > 0.0f && scopeease::Looked(l.looks, g_on.load(std::memory_order_relaxed)); }
+float SeenOff(const Line& l) { return SeenEased(l) ? scopeease::Off(l.off) : l.off; }
+float SeenRadius(const Line& l) { return SeenEased(l) ? scopeease::Big(l.radius) : l.radius; }
 std::atomic<uint32_t> g_drawnFrame{0};  // the eyes' frame whose passes are being drawn (FrameHook): the lens drawn in them is noted with it
 
 // Room for the gun's kick (recoil, each frame on the render thread): how far its line may turn in a frame beyond what the margin covers, radians. The newest; the largest since a
@@ -377,6 +392,27 @@ void ApplyOwnFlares(uint8_t* second) {
     }
 }
 
+// weapon.txt "scopesmoke 1" (scopesmoke.h): the scope's own smoke, dust and fire at its picture's full size, not half. As its lens flares above: its own
+// clone of the settings alone, before the dispatch that copies them. Nothing read or written with the word off and never on.
+void ApplyOwnSmoke(uint8_t* second) {
+    static scopesmoke::State s_state;
+    const bool on = smallwords::On(smallwords::kScopeSmoke);
+    if (!on && !s_state.settings)
+        return;
+    const uint32_t own = Read<uint32_t>(reinterpret_cast<uintptr_t>(second) + 0x8988);
+    const uint8_t now = own ? ReadChecked<uint8_t>(own + scopesmoke::kHalfRes) : 0;
+    if (const scopesmoke::Step step = scopesmoke::StepHalf(s_state, on, own, now); step.write) {
+        const bool done = WriteByteChecked(own + scopesmoke::kHalfRes, step.value);
+        const int size = g_size.load(std::memory_order_relaxed), drawn = (step.value != 0) == done ? size / 2 : size;
+        if (scopesmoke::Wrote(s_state, step, own, now, done))
+            Log("Scope view: its smoke drawn at %d x %d (its picture %d; its half-size buffers were %s: its setting +197 %d to %d%s)", drawn, drawn, size,
+                now ? "on" : "off", now, step.value, done ? "" : ", could not be written: left as the game has it");
+    } else if (static uint32_t s_said = 0; on && own && !now && s_state.settings != own && s_said != own) {
+        s_said = own;
+        Log("Scope view: its smoke is at its picture's full size already (its setting +197 is 0): scopesmoke changes nothing here");
+    }
+}
+
 // The eyes' shadow maps kept at the size asked for, once a frame from their dispatch: written over the game's own number or the mod's last, and the game's own put back when nothing
 // is asked for any more. A number that is no shadow map's size is left alone.
 void KeepShadowSize(uint8_t* eyes) {
@@ -549,7 +585,9 @@ void MakeDesc(const RenderParams* p, int size) {
     // As wide as the lens needs, with room for the line moving before the next: fitted, or a sharper picture's wasted on what the glass doesn't show.
     // No wider than the vignette shows (0.38) and its margin: wider only softens it.
     const float focal = haveLine && line.focal > 0.0f ? line.focal : 906.0f;
-    const float lens = (haveLine ? (line.radius + line.off) / focal : 0.5f) + 0.07f;
+    // (With what's seen in the middle of its glass, scopeease.h, only the glass's own width, however far the eye is off its line.)
+    const bool eased = haveLine && line.spread > 0.0f;
+    const float lens = (eased ? line.spread : haveLine ? (line.radius + line.off) / focal : 0.5f) + 0.07f;
     const float fitted = std::fmin(std::fmax(lens, 0.2f), 0.45f);
     // While the gun kicks (recoil), room for its turn too: from the frame whose lens noted the line to the frame this dispatch is drawn in, whose lens looks at this picture. One frame when
     // the line is the last drawn frame's, two when this dispatch came before that frame's lens was drawn. Recoil's slack is a frame's turn, a round's strike in it while the trigger's down,
@@ -566,7 +604,15 @@ void MakeDesc(const RenderParams* p, int size) {
         }
     }
     g_kick.peak = 0.0f;
-    const float wanted = kick > 0.0f ? std::fmin(std::fmax(lens + kick, 0.2f), 0.45f) : fitted;
+    float wanted = kick > 0.0f ? std::fmin(std::fmax(lens + kick, 0.2f), 0.45f) : fitted;
+    if (eased) {
+        // Tighter (its glass is bigger in the view), with room for the gun's own turning, told from the last dispatch's line to this one's.
+        const float d[3] = {back[0] - g_lineWas[0], back[1] - g_lineWas[1], back[2] - g_lineWas[2]};
+        const float turned = p->frame - g_lineWasFrame <= 2 ? std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) : 0.0f;
+        wanted = std::fmin(scopeease::Width(line.spread, turned, power) + kick, 0.45f);
+        std::memcpy(g_lineWas, back, sizeof(g_lineWas));
+        g_lineWasFrame = p->frame;
+    }
     // Wider at once (or the lens's edge goes dark till it catches up); narrower slowly. Its level of detail follows a slow one of its own, or it pumps: by the lens alone, not the kick's
     // room, so it doesn't pump with every burst either.
     g_c = wanted > g_c ? wanted : g_c + (wanted - g_c) * 0.05f;
@@ -622,7 +668,7 @@ bool Wanted() {
     const ULONGLONG now = GetTickCount64();
     scopegov::Seen seen;
     seen.ageMs = now - line.when;
-    seen.power = line.power, seen.radius = line.radius, seen.off = line.off, seen.focal = line.focal, seen.back = line.at[2];
+    seen.power = line.power, seen.radius = SeenRadius(line), seen.off = SeenOff(line), seen.focal = line.focal, seen.back = line.at[2];
     seen.magnified = line.magnified;  // (the Javelin's CLU, 1.43: a magnified sight's rules; every other lens as before)
     const scopegov::Turned turned = scopegov::StepView(s_view, seen, now);
     if (turned == scopegov::Turned::kOn || turned == scopegov::Turned::kOnPastCap) {
@@ -686,6 +732,7 @@ void __fastcall DispatchHook(uint8_t* self, void*, RenderParams* params, Handle*
             const uint32_t usedBefore = framemem::Used();
             g_inSecondDispatch.store(true, std::memory_order_release);
             ApplyOwnFlares(g_second);  // (weapon.txt "scopeglare 2": its own lens flares, copied into its live settings by this dispatch)
+            ApplyOwnSmoke(g_second);  // (weapon.txt "scopesmoke 1": alike)
             g_dispatch(g_second, nullptr, &own, &a, &b);
             const auto wait = reinterpret_cast<WaitFn>(static_cast<uintptr_t>(kWaitAt));
             wait(&b);
@@ -804,6 +851,7 @@ void __fastcall FrameHook(uint8_t* self, void*) {
 void __fastcall PostHook(void* self, void*, void* arg) {
     if (g_second && self == *reinterpret_cast<void**>(g_second + 0x34))
         return;
+    const scenefocusrun::Amount amount(self, arg);  // (weapon.txt "scenefocus": with the toy in his hands the blur never laid down alone)
     g_post(self, nullptr, arg);
 }
 
@@ -816,6 +864,8 @@ void __fastcall LightsHook(void* self, void*, void* a, void* b, void* c, void* d
 
 // Its view: its sky's map is the eyes', no debug drawing.
 void __fastcall ViewSetupHook(uint8_t* self, void*, void* a, uint8_t* view) {
+    if (view)
+        thermalview::BeforeSetup(view + thermallook::kStateAt, self == g_second);  // (weapon.txt "thermal": the scope's own picture's light and heat)
     g_viewSetup(self, nullptr, a, view);
     if (self == g_second && g_first && view) {
         *reinterpret_cast<uint32_t*>(view + 0x1F2A0) = *reinterpret_cast<uint32_t*>(g_first + kViewFirst + 0x1F2A0);  // (the last frame's: FrameHook lends it this frame's before it's drawn)
@@ -1011,6 +1061,7 @@ ID3D11ShaderResourceView* Picture() {
 }
 
 int PictureSize() { return g_size.load(std::memory_order_relaxed); }
+bool Able() { return PictureSize() > 0 && !g_govHeld.load(std::memory_order_relaxed); }
 
 bool PictureFrom(int eye, const float* v, float* rows) {
     if (eye < 0 || eye > 1)
@@ -1034,7 +1085,7 @@ bool PictureFrom(int eye, const float* v, float* rows) {
     return true;
 }
 
-void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal, bool magnified) {
+void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal, bool magnified, float spread, float atScope) {
     if (g_size.load(std::memory_order_relaxed) <= 0 || eye < 0 || eye > 1)
         return;
     std::lock_guard lock(g_rowsMutex);
@@ -1055,6 +1106,8 @@ void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, f
     line.off = offPixels;
     line.power = power;
     line.magnified = magnified;
+    line.spread = spread;
+    line.looks = atScope;
     line.eye = eye;
     line.when = now;
     line.frame = g_drawnFrame.load(std::memory_order_relaxed);
@@ -1074,8 +1127,8 @@ void SetKickSlack(float radians) {
 // its line and in front of the eye (Wanted's own rule for keeping the view on).
 static bool LensLookedLocked(ULONGLONG now) {
     const Line& line = g_line;
-    return line.when && now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && line.radius >= 55.0f &&
-           scopegov::LensOnLine(line.off, line.radius, line.focal) && scopegov::InFront(line.at[2]);
+    return line.when && now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && SeenRadius(line) >= 55.0f &&
+           scopegov::LensOnLine(SeenOff(line), SeenRadius(line), line.focal) && scopegov::InFront(line.at[2]);
 }
 
 void SetGovernor(bool on) {

@@ -28,7 +28,6 @@ namespace magposes {
 // The hand on a side lever that hardly stands off the gun, as the game's own reload has it (the user, 2026-11-05: "exactly positioned with the lever... next to the lever on the right side of the gun"), the fingers closed on the lever.
 #include "magposes/aek971_lever.h"
 #include "magposes/ak74_lever.h"
-#include "magposes/mp7_lever.h"
 #include "magposes/an94_lever.h"
 #include "magposes/g3a3_lever.h"
 #include "magposes/aks74u_lever.h"
@@ -58,13 +57,6 @@ namespace magposes {
 #include "magposes/m249_lid.h"
 #include "magposes/m249_belt.h"
 #include "magposes/m249_way.h"
-// The MP7's (#117, 2026-12-22): its magazine held by its base under the grip as the game's own hand is (tools/magfit.cpp base, on its shape made
-// on the bench), and its way out of the grip and back in, its own reload's (tools/boxway.cpp, MP7_partial.bin).
-#include "magposes/mp7_base.h"
-#include "magposes/mp7_way.h"
-// The PKP's (Operation Swordbreaker): the game's own reload does it all with the RIGHT hand (its left stays on the handguard), so each hand is that one
-// mirrored onto the left glove and fitted on this gun's own mesh (tools/magfit.cpp vanillaright, then soft): its box at its left end, its feed cover on
-// top; its handle over and under (magfit over, under); its belt as its own reload has it; its box's way off and on (tools/boxway.cpp).
 #include "magposes/pkp.h"
 #include "magposes/pkp_lid.h"
 #include "magposes/pkp_lever_over.h"

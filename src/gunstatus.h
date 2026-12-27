@@ -75,7 +75,7 @@ inline constexpr Gun kGuns[] = {
     {"M98B", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "straight in, held by its floor plate, its bolt turnbolt's (m98brows.h); by hand on our server 2026-12-23"},
     {"M39 EMR", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22"},
     {"SVD", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22"},
-    {"M40A5", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22"},
+    {"M40A5", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, held by its floor plate, its bolt turnbolt's (m40a5mprows.h); by hand on our server 2026-12-22"},
     {"SV-98", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22"},
     {"FAMAS", "Assault rifle", Held::kOwnRow, Reload::kByHand, "by its own row (famasrows.h); by hand on our server 2026-12-23"},
     {"SCAR-L", "Assault rifle", Held::kOwnRow, Reload::kByHand, "by its own row (scarlrows.h); by hand on our server 2026-12-23"},

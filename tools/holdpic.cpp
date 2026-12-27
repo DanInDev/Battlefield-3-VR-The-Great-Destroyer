@@ -111,6 +111,11 @@ constexpr Gun kGuns[] = {
     // P90_partial_gloves.bin); their palms their rows'.
     {"g36c", "G36C_partial_gloves.bin", 21105, 0, "mesh_21105_0_", 0, {-0.0331f, -0.0791f, 0.2139f}, {0.0054f, -0.0299f, 0.5380f}, false},
     {"p90", "P90_partial_gloves.bin", 16398, 0, "mesh_16398_0_", 3, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, false},
+    // The M9 (2026-12-21, src/trainpistol.h): in the train's bare arms, its idle clip played offline onto the gloves (M9_partial_gloves.bin); its palms its
+    // rows'. Its right hand here is the game's, up to 17 mm in the grip: the mod opens its fingers (trainpistol::OpenGrip, tools/trainpistoltest.cpp h1).
+    {"m9", "M9_partial_gloves.bin", 11970, 0, "mesh_11970_0_", 3, {-0.060f, -0.058f, -0.023f}, {0.015f, -0.063f, 0.027f}, false},
+    // The standalone M320 (Operation Guillotine, src/m320alone.h; a level with gloves): its palms its row's (its two recordings' still frames).
+    {"m320alone", "M320ALONE_fire.bin", 12450, 0, "mesh_12450_0_", 0, {-0.0232f, -0.0735f, 0.1944f}, {0.0276f, -0.0640f, 0.4787f}, false},
     {"m416", "M320_vanilla.bin", 12768, 0, "gun_", 2, {}, {}, true},
 };
 

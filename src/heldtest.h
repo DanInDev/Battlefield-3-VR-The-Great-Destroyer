@@ -45,6 +45,42 @@ inline bool LeverTrigger(float t) {
     return t >= 1.3f && t < 2.6f;
 }
 
+// 11's path, a turn bolt's gun (the M40A5, the SV-98, the M98B): down onto the knob from above, turned up, drawn back, held there, pushed home, turned down
+// and away. knob, up, back: the knob home, turned up, and turned up and drawn back, from where the hand holds the seated magazine. Its trigger
+// (BoltTrigger) from 1.2 to 3.5 s.
+constexpr int kBoltKeys = 13;
+inline void BoltKeys(const float knob[3], const float up[3], const float back[3], const float rest[3], Key out[kBoltKeys]) {
+    const float over[3] = {knob[0], knob[1] + 0.2f, knob[2]};
+    const float times[kBoltKeys] = {0.0f, 0.5f, 1.0f, 1.3f, 1.65f, 1.75f, 2.15f, 2.45f, 2.85f, 2.95f, 3.3f, 3.8f, 4.3f};
+    const float* at[kBoltKeys] = {rest, over, knob, knob, up, up, back, back, up, up, knob, over, rest};
+    for (int k = 0; k < kBoltKeys; ++k) {
+        out[k].time = times[k];
+        for (int i = 0; i < 3; ++i)
+            out[k].off[i] = at[k][i];
+    }
+}
+inline bool BoltTrigger(float t) {
+    return t >= 1.2f && t < 3.5f;
+}
+
+// "heldtest 1" (6 and 10 with it): from the magazine it has just seated on to the lever round the gun: out to the gun's left at the magazine's height, up
+// beside it, and over the lever, to come down on it (a magazine on the gun's top, the P90's: beside its lever, not over it). onMagazine: the hand's middle
+// there on the gun's frame, with the seated magazine in it; lever: Gun::lever. Till 2026-12-16 it went straight from the one to the other, up through the
+// gun: the gun's shape pushed the free glove out of itself all the way, 18 cm off the MP7's handle as it closed on it.
+constexpr int kRoundKeys = 3;
+inline void RoundTheGun(const float onMagazine[3], const float lever[3], Key out[kRoundKeys]) {
+    const bool beside = onMagazine[1] > lever[1];  // (the magazine over the lever)
+    const float at[kRoundKeys][3] = {{onMagazine[0] + 0.20f, onMagazine[1], onMagazine[2]},
+                                     {lever[0] + 0.20f, lever[1] + (beside ? 0.0f : 0.10f), lever[2]},
+                                     {lever[0] + (beside ? 0.14f : 0.0f), lever[1] + (beside ? 0.0f : 0.14f), lever[2]}};
+    const float times[kRoundKeys] = {6.15f, 6.4f, 6.55f};
+    for (int k = 0; k < kRoundKeys; ++k) {
+        out[k].time = times[k];
+        for (int i = 0; i < 3; ++i)
+            out[k].off[i] = at[k][i] - onMagazine[i];
+    }
+}
+
 // Where keys have the hand t into the test: between two keys eased in and out (smoothstep), the last key's after the last. hands.cpp eases its heldtest
 // keys in a loop of its own, the same way (with each key's tilt too, every heldtest's): a change to one is a change to both.
 inline void KeyAt(const Key* keys, int count, float t, float off[3]) {
@@ -80,16 +116,18 @@ inline void Square(const float* a, const float* b, float* x, float* y, float* z)
 
 // The wrist as a real hand has it on a lever, in the gun's axes (x left, y up, z forward): over the top (fromBelow false) the palm down, the fingers over
 // to the gun's right and a little forward, the thumb towards the shooter; from under it the palm up, the fingers to the gun's right and a little up. A
-// handle on the gun's left (the G3's, the UMP-45's) is reached from its own side either way: the palm towards the gun, the fingers forward. out (3x3,
-// rows): the gloves' bind space into the gun's frame, a turn: the hand's own axes there (along its fingers, out of its palm, from its thumb to its little
-// finger: handpose.cpp's kAlong, kPalm, kAcross, made square) onto these, made square.
+// handle on the gun's left (the G3's, the UMP-45's) is reached from its own side: the palm towards the gun, the fingers forward; from under it, the palm
+// towards the gun and up, the fingers forward and a little down (the F2000's own hold from below has it so, magposes/f2000_lever_under.h; with no hold of
+// its own from there a gun is asked for the first: hands.cpp). out (3x3, rows): the gloves' bind space into the gun's frame, a turn: the hand's own axes
+// there (along its fingers, out of its palm, from its thumb to its little finger: handpose.cpp's kAlong, kPalm, kAcross, made square) onto these, made
+// square.
 inline void LeverWrist(bool onItsLeft, bool fromBelow, float out[9]) {
     constexpr float kBindAlong[3] = {0.437f, -0.544f, 0.716f}, kBindPalm[3] = {-0.639f, -0.748f, -0.179f};
-    const float along[3] = {onItsLeft ? 0.2f : fromBelow ? -0.976f : -0.954f, onItsLeft ? 0.0f : fromBelow ? 0.217f : 0.0f, onItsLeft ? 0.98f : fromBelow ? 0.0f : 0.3f};
-    const float palm[3] = {onItsLeft ? -0.98f : fromBelow ? 0.217f : 0.0f, onItsLeft ? 0.0f : fromBelow ? 0.976f : -1.0f, onItsLeft ? 0.2f : 0.0f};
+    constexpr float kAlong[2][2][3] = {{{-0.954f, 0.0f, 0.3f}, {-0.976f, 0.217f, 0.0f}}, {{0.2f, 0.0f, 0.98f}, {0.0f, -0.36f, 0.93f}}};  // [on its left][from below]
+    constexpr float kPalm[2][2][3] = {{{0.0f, -1.0f, 0.0f}, {0.217f, 0.976f, 0.0f}}, {{-0.98f, 0.0f, 0.2f}, {-0.76f, 0.60f, 0.24f}}};
     float b[3][3], g[3][3];
     detail::Square(kBindAlong, kBindPalm, b[0], b[1], b[2]);
-    detail::Square(along, palm, g[0], g[1], g[2]);
+    detail::Square(kAlong[onItsLeft][fromBelow], kPalm[onItsLeft][fromBelow], g[0], g[1], g[2]);
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             out[i * 3 + j] = g[0][i] * b[0][j] + g[1][i] * b[1][j] + g[2][i] * b[2][j];

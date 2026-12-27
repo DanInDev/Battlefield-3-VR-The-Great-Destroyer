@@ -62,6 +62,7 @@
 
 #include "loadscale.h"
 #include "../src/steer.h"
+#include "owntime.h"
 
 namespace {
 
@@ -842,22 +843,14 @@ void Check9() {
         for (int i = 0; i < 3; ++i)
             in[k].from[i] = static_cast<float>(kLine[i]), in[k].to[i] = static_cast<float>(hands[i]);
     }
-    LARGE_INTEGER frequency, a, b;
-    QueryPerformanceFrequency(&frequency);
+    // (The quickest of 200 sets, by the thread's own time: a busy PC's other programs aren't in it.)
     steer::State st;
     volatile float sink = 0;
-    constexpr int kUpdates = 2000000;
-    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
-    QueryPerformanceCounter(&a);
-    for (int n = 0; n < kUpdates; ++n) {
+    const double us = owntime::Quickest(200, 6400, [&](int n) {
         const steer::Output o = steer::Update(in[n & 63], st);
         sink = sink + o.turn.w;
-    }
-    QueryPerformanceCounter(&b);
-    const double us =
-        static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kUpdates;
-    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
-    Report("9", "the time an Update takes", us < 2.0 * slower, "%.3f us an Update (< 2 x %.2f)", us, slower);
+    });
+    Report("9", "the time an Update takes", us < 2.0, "%.3f us an Update (< 2)", us);
 }
 
 }  // namespace

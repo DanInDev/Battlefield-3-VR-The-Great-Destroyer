@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace gunshape {
 
 // Each gun's collision shape (tools/gunshape.cpp writes them from its mesh dump, to build\guns\<name>.bin next to the DLL; on a player's PC shapemake.h has it made the first time the gun is held; the user,
@@ -9,6 +11,9 @@ namespace gunshape {
 bool Distance(const float* p, float& distance, float* normal);
 // The distance alone (a seventh of the work: no way out).
 bool Distance(const float* p, float& distance);
+// The shape those two read right now (null: none; never freed), and the distance to that one's surface whatever gun's is asked for since: for a look at it on a thread of its own (solidjudgerun.cpp).
+const void* Shape();
+bool DistanceIn(const void* shape, const float* p, float& distance);
 
 // Which gun's shape Distance reads from now on. Loaded the first time it's asked for. False when it has none: Distance then says so, and nothing's kept out.
 bool Use(const char* name);
@@ -28,6 +33,24 @@ void SetSoon(bool on);
 // A shape made since it was found missing (shapemake.h): its file is loaded now, on the caller's thread, in place of the "none" kept for its name,
 // so the next Use(name) has it. A shape already loaded is never replaced (Distance may be reading it). True when the name has a shape now.
 bool Reload(const char* name);
+
+// A shape of boxes instead of a file (a mounted gun's metal: turretmetaldata.h): each box's corners, its low x y z and its high, tenths of a millimetre.
+struct Box {
+    int16_t at[6];
+};
+// Distance answers for the boxes' shape of that name while this lives, then for the gun in hand's again (the hands' thread, one at a time). Made the first time it's asked for, on a
+// thread of its own (some 0.1 s, 5 MB); ready is false till then: Distance has no shape meanwhile.
+class While {
+public:
+    While(const char* name, const Box* boxes, int count);
+    ~While();
+    While(const While&) = delete;
+    While& operator=(const While&) = delete;
+    bool ready = false;
+
+private:
+    const void* before_ = nullptr;
+};
 
 // For tools (tools/shapemaketest.cpp): the folder the shapes are in (with its last backslash) instead of guns\ next to the module.
 void SetFolder(const wchar_t* folder);

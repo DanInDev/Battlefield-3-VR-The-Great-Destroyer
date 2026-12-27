@@ -215,6 +215,21 @@ Zoomed, the game's eye on the M416's body (bone 2) is at (0, 0.112, 0.148), look
 - **The chevron** (the scope's 12-index draw, `PlaceReticle`) sits 29 cm ahead of the zoomed eye in the model, 2 degrees off for each centimetre the eye is off the tube's axis. It's drawn on each eye's own line along the sights, the same size to the eye, so it shows where the bullets go from wherever the eye is in the tube. `reticlefar 0` puts it back.
 - **The film:** `standin 1 -9 25 -0.066 0.082 0.403` looks down the tube at the car about 12 m off, and shots land within about 5 px (0.3 degrees) of the chevron's tip. Dust on the rock drifts: sparks on metal are the way to tell.
 
+## The launchers' kick once the rocket has left (2026-12-21, off by default)
+
+The rocket flies where the game's look points for its first frames, and the kick turns the look, so a kick struck on the frame the round is seen
+leaving could steer it. With weapon.txt `launchers 1` (`src/launchkick.h`, `recoilrun.cpp`), for the SMAW, the Stinger, the Javelin and the AT4, never
+the grenade launcher:
+
+- **recoil.txt `launchwait 0.067`**: the kick strikes 67 ms after the round is seen leaving (0 at once, 0.5 at most). At 40 m/s the rocket is
+  2.7 m out by then.
+- **recoil.txt `launchaim 1`**: from the round's leaving till the kick has settled (3 s at most) the look stays on the hands' own line; the gun is
+  drawn kicked. `launchaim 0`: the look follows the kick.
+- A round counted with the fire button up for a second is no shot. Letting go of the launcher or switching while it waits drops the kick.
+- `gun SMAW 0`, `gun Stinger 0`, `gun Javelin 0` and `gun RPG-7 0` in recoil.txt still leave those kicks out whole: take them out to feel them.
+
+Tests: launchkicktest, recoilruntest 24. Not yet seen in the game: a real rocket's flight with it on.
+
 ## The left hand and the front grip
 
 The left glove goes with its controller like any free hand. A squeeze with the palm within 25 cm of the game's own left palm on the launcher

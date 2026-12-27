@@ -10,6 +10,7 @@
 #include "ammo.h"
 #include "effects.h"
 #include "handmag.h"
+#include "leverfeel.h"
 #include "log.h"
 #include "skin.h"
 #include "sounds.h"
@@ -33,6 +34,7 @@ constexpr float kSlapSpeed = 0.7f;       // m/s: slower is a touch, not a slap
 constexpr float kSlapSide = 0.005f, kSlapOnRelease = 0.07f;
 constexpr float kTouchSlapSpeed = 0.05f;  // m/s
 constexpr float kPullTravel = 0.07f;     // as far back as the handle goes
+static_assert(kPullTravel == leverfeel::kRifleTravel);
 constexpr float kPullToCharge = 0.045f;  // pulled at least this far and let go: a round chambered
 constexpr double kSpringHome = 0.06;     // s: the handle let go, back home
 // The ejection port's cover springs open on its hinge with each shot and snaps shut before the next
@@ -55,6 +57,7 @@ const reload::Hand kNoHands[2] = {};
 
 // The gun's half, one of each: the bolt, the cover, the handle and its spring home.
 bool g_boltBack = false;
+bool g_closedEmpty = false;  // home on an empty chamber (weapon.txt "racklive", leverfeel.h): its round thrown out by the handle, or fired with the magazine out
 int g_grabbedBy = -1;  // the hand that has the charging handle: 0 the left, 1 the right, -1 none
 float g_grabZ = 0.0f, g_pull = 0.0f, g_maxPull = 0.0f;
 double g_releasedAt = -1.0;
@@ -104,16 +107,18 @@ bool Finite3(const float* p) {
 
 // True when a round went in and the bolt is home.
 bool Chamber(const char* how) {
-    if (!g_boltBack)
+    if (!g_boltBack && !g_closedEmpty)
         return false;
     // With the magazine out or empty there's nothing to chamber: it stays back for a full one (the
     // one round the gun keeps never fires, so one round left is empty).
     int loaded = 0, spare = 0;
     if (skin::MagazineOut() || !ammo::Get(loaded, spare) || loaded <= 1) {
         Log("Reload: %s with no rounds to chamber", how);
+        if (g_closedEmpty && !skin::MagazineOut())  // (an empty magazine's follower catches the bolt, as after the last shot; with none in it goes home)
+            g_boltBack = true, g_closedEmpty = false;
         return false;
     }
-    g_boltBack = false;
+    g_boltBack = g_closedEmpty = false;
     Log("Reload: %s: a round is chambered", how);
     return true;
 }
@@ -184,9 +189,12 @@ void UpdateHands(const float* gunPose, const Hand hands[2], bool hasShape) {
     // last draw, and the count in hand is then the held gun's (a gun taken up from the ground has a slot of its own).
     int loaded = 0, spare = 0;
     if (skin::RifleInHand() && !skin::HeldGunInHand() && ammo::Get(loaded, spare)) {
-        if (g_lastLoaded > 1 && loaded <= 1 && !skin::MagazineOut() && !g_boltBack) {
+        if (g_lastLoaded > 1 && loaded <= 1 && !skin::MagazineOut() && !ChamberEmpty()) {
             g_boltBack = true;
             Log("Reload: the magazine ran dry; the bolt is locked back");
+        } else if (leverfeel::RackLive() && g_lastLoaded > 1 && loaded <= 1 && skin::MagazineOut() && !ChamberEmpty()) {
+            g_closedEmpty = true;  // (no magazine to catch the bolt back)
+            Log("Reload: the chamber's round fired with the magazine out: nothing left in the gun, its bolt home; a magazine in, the handle chambers the next");
         }
         g_lastLoaded = loaded;
     }
@@ -243,15 +251,19 @@ void UpdateHands(const float* gunPose, const Hand hands[2], bool hasShape) {
             if (g_maxPull >= (g_fullStroke ? kPullTravel * handmag::kFullStroke : kPullToCharge)) {
                 Chamber(g == 0 ? "charging handle pulled" : "charging handle pulled by the right hand");
                 if (!g_boltBack)  // the bolt goes home (empty, it stays caught back)
-                    sounds::Play("bolt");
+                    sounds::PlayHandle("bolt", handlesound::When::kLetGo);
             }
             Log("Reload: charging handle let go%s, pulled %.0f mm", g == 0 ? "" : " by the right hand", g_maxPull * 1000.0f);
         } else {
             g_pull = std::clamp(g_grabZ - palm[g][2], 0.0f, kPullTravel);
             g_maxPull = std::max(g_maxPull, g_pull);
+            if (g_closedEmpty && g_maxPull >= kPullToCharge && g_pull <= 0.004f) {  // (eased home by the hand after its round was thrown out: the next goes in all the same)
+                Chamber("charging handle eased home");
+                g_maxPull = g_pull;
+            }
             if (g_pull > 0.02f && !g_chargeSounded) {
                 g_chargeSounded = true;
-                sounds::Play("lever");  // (none yet: the game's M416 never pulls its handle, and its data has no sound of it)
+                sounds::PlayHandle("lever", handlesound::When::kDrawn);  // (none yet: the game's M416 never pulls its handle, and its data has no sound of it)
             }
         }
     }
@@ -277,8 +289,10 @@ void UpdateHands(const float* gunPose, const Hand hands[2], bool hasShape) {
     for (int s = 0; s < 2; ++s) {
         // (Kept up to date all the time, or a hand already resting there as the bolt locks back would count as coming to it.)
         const bool slapped = Slapped(palm[s], g_lastPalmBy[s], have[s] && g_havePalmBy[s] ? dt : 0.0f, touch[s], g_wasOnReleaseBy[s], kBoltReleaseOnGun, hasShape);
-        if (slapped && g_grabbedBy < 0 && g_boltBack && Chamber(kSlappedHow[s][touch[s] ? 1 : 0]))
+        if (slapped && g_grabbedBy < 0 && g_boltBack && Chamber(kSlappedHow[s][touch[s] ? 1 : 0])) {
             sounds::Play("bolt");
+            leverfeel::NoteSlap(s);
+        }
     }
     for (int s = 0; s < 2; ++s) {
         if (have[s])
@@ -299,6 +313,15 @@ bool BoltBack() {
     return g_boltBack;
 }
 
+bool ChamberEmpty() {
+    return g_boltBack || g_closedEmpty;
+}
+
+void ChamberThrown() {
+    if (!g_boltBack)
+        g_closedEmpty = true;
+}
+
 bool HandleHeld() {
     return g_grabbedBy >= 0;
 }
@@ -308,9 +331,9 @@ int HandleSide() {
 }
 
 void ReleaseBolt() {
-    if (g_boltBack)
+    if (g_boltBack || g_closedEmpty)
         Log("Reload: the game's own reload chambers a round");
-    g_boltBack = false;
+    g_boltBack = g_closedEmpty = false;
 }
 
 float HandleBack() {

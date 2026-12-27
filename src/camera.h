@@ -81,6 +81,12 @@ struct ViewTurn {
     bool hull = false;
     float hullRows[9] = {};
     bool sightOnGun = false;  // the HUD keeps to the game's own camera all the same (cockpit::SightOnGun)
+    // No arm or gun of the mod's in the picture built with this turn, a scripted scene's own in it (weapon.txt "scenestart 1" alone: scenestart.h, skin.cpp):
+    // a scripted camera's turn goes to the body's views too though the look is still written, as it is through a scene's first two or three pictures, so
+    // the scene's arms are on the scene from the first picture they're in. False otherwise: nothing of the turn changes.
+    bool sceneArms = false;
+    // With a scripted camera, the body's own views left as the game made them, the gun and the arms placed by the mod.
+    bool BodyLeft() const { return haveLook && !sceneArms; }
 };
 // How dark the view's edge is to be in the picture now being made, 0 to 1 (mountseat::DarkEdge and the vehicle's turning).
 float EdgeDark();
@@ -146,12 +152,29 @@ struct BodyTurn {
 int BodyTurns(BodyTurn* out, int most);
 // Whether BodyTurns has any: two atomics read, for every upload to ask cheaply. Any thread.
 bool BodyTurnWanted();
+// The newest build's main camera was the player's own, turned with the head: neither a scripted one nor one left as the game made it. Any thread.
+bool NewestIsPlayers();
 // views.cpp, once a frame before its TurnToHead calls (on the same thread): the turn published now is the one
 // they all use, so a turn published in between can't give the two eyes and their cull cameras different ones.
 void BeginViews();
 // The frame's turn as BeginViews latched it puts the cameras at a mounted gun's eye (ViewTurn::seat): the eye (the world). False otherwise (the game's
 // camera's place, as ever). The view builder's thread, after BeginViews.
 bool FrameSeatEye(float* eye);
+// Going Hunting's jet, its back seat (mountseat::JetBuild, views.cpp): this build's cameras turned as the jet's frame turned by the head (jetseat.h's
+// EyeRows: right, up and back as the jet's, the head's turn on them, never made level), whatever the game's camera looks at; the first-person camera left
+// as the game made it. rows9: the jet's right, up and back (three each, the world); nullptr: as before. The view builder's thread, after BeginViews
+// (which takes it away: one build's).
+void SetFrameJet(const float* rows9);
+// A camera of this build turned as the jet's frame turned by the head (TurnToHead with SetFrameJet's frame; never one it refused: no turn latched, not a
+// camera, a scripted one with weapon.txt "cutsceneturn 0"). The view builder's thread, after TurnToHead.
+bool FrameJetTurned();
+// The frame's turn as BeginViews latched it: the head's place in the room (metres, x right, y up, z back) and whether the headset knows it. False with no
+// turn latched. The view builder's thread, after BeginViews.
+bool FrameHeadPlace(float* place, bool& known);
+// ... and the head's turn itself (x, y, z, w), as the build's cameras are turned by it.
+bool FrameHead(float* q);
+// ... and the number of the pose they're built with (ViewTurn::poseId); 0: no head's turn in this build.
+uint32_t FramePose();
 // Which head pose each picture was really drawn with. The view builder runs on its own thread, so whether a build gets
 // the pose published at the last Present or the one before it depends on where that thread is when the render thread
 // comes out of xrWaitFrame: a fixed number of frames back ([stereo] pose_lag) was right while the game took the whole
@@ -182,6 +205,9 @@ bool FrameSeatEye(float* eye);
 //  - The world's turn (DrawnWorldView), always: the rows themselves, for xr_runtime.cpp to hold against the pose it tells the headset.
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads = 0);
 bool DrawnNamed();  // the frame has had an upload that fits a build
+// Whether the build the frame's first such upload fits had the game's scripted camera: the picture being drawn, where BodyTurnWanted tells the newest build (which
+// can be the next picture's already). False: no upload has named one yet. Any thread.
+bool DrawnScripted(bool& scripted);
 // An eye's finished picture is going onto the window (overlay.cpp: 0 the first eye's, the left; 1 the second's): the main-view uploads before the first are the left
 // eye's passes', and the last of them is what "nameby 1" and the world's turn go by. Any thread.
 void NoteEyePicture(int picture);
@@ -287,6 +313,8 @@ bool ShownTurn(float& cameraYaw, float& takenYaw);
 // the game drew it facing its own way, as in the cutscenes of The Great Destroyer). scripted: how many
 // of them were scripted cameras (a cutscene's or a ride's), turned about their own yaw.
 int TakeTurned(int* scripted = nullptr);
+// ... so far in the picture being handed over, nothing taken (hands.cpp, asked before xr_runtime.cpp counts it: sceneends.h).
+int TurnedSoFar(int* scripted);
 // weapon.txt "viewlog N": for N seconds, log each frame's view turn (hand, written look, game
 // camera's yaw and place, head, shown).
 void LogTurns(int seconds);
@@ -333,6 +361,10 @@ bool GameWeaponBuild(uint32_t& number, float& yaw, float& pitch);
 // The newest build of the weapon camera read whole with its up (the matrix's second row, as the game wrote it: its roll), for the AT4's rocket along
 // the tube (skin.cpp, at4shot::DirectionAlong). False with none in the last 200 ms. Any thread.
 bool GameWeaponFrame(float& yaw, float& pitch, float* up);
+// The newest build of the weapon camera's rows read whole (right, up, back: nine floats, as the game wrote them, before any turn of the mod's) and that
+// write's age (ms, to QueryPerformanceCounter's grain). False with none written yet or its rows not finite; no age limit here (the caller's: Going
+// Hunting's jet seat takes it within 30 ms, weapon.txt jetmeasure 2, and logs it). Any thread (mountseat.cpp's JetBuild on the view builder).
+bool GameWeaponRows(float* rows9, double& ageMs);
 
 // How many times the game built its main render camera since the last call.
 uint32_t TakeCameraBuilds();

@@ -321,7 +321,7 @@ void Present(IDXGISwapChain* swap) {
             fresh = g_headAt && GetTickCount64() - g_headAt < 200;
         }
         views::BuiltCameras kitCams;
-        if (fresh && views::LastCameras(kitCams) && !kitCams.offCentre) {
+        if (fresh && views::LastCameras(kitCams)) {
             worldmarks::NoteKitPlace(realHead, kitCams);
             // (#165: and where the free hands are, for the Lua to say which is at a vehicle's body.)
             wristglance::V3 at[2] = {};
@@ -510,7 +510,7 @@ void Present(IDXGISwapChain* swap) {
 
     views::BuiltCameras cams;
     ID3D11Texture2D* back = nullptr;
-    if (!views::LastCameras(cams) || cams.offCentre || !(cams.eyeFov > 0.0f) || FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))) || !back) {
+    if (!views::LastCameras(cams) || !(cams.eyeFov > 0.0f) || FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))) || !back) {
         Drop(map);
         return;
     }
@@ -549,6 +549,7 @@ void Present(IDXGISwapChain* swap) {
             e.eye[i].tanHalfFovY = std::tan(cams.eyeFov * 0.5f);
             e.eye[i].aspect = cams.eyeAspect > 0.0f ? cams.eyeAspect : e.half / e.height;
             e.eye[i].nearPlane = cams.nearPlane > 0.0f ? cams.nearPlane : 0.06f;
+            views::OffCentre(i, e.eye[i].right, e.eye[i].up);  // (a headset whose pictures are drawn off-centre: a Pimax; else left 0 0)
         }
         // (Under the panels: first.)
         if (marks) {

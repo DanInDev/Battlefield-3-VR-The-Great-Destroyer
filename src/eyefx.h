@@ -6,6 +6,8 @@
 //  - The depth of field's two composites are known by their pixel shaders, not by their viewport: each view's own, drawn over its own eye only.
 //  - The HUD, drawn once for both eyes, gets a depth: each eye's copy moved toward the other by half the disparity of a flat plane that far away, so it
 //    no longer sits at infinity drawn over a gun 40 cm off. And, the owner's call, it can be drawn smaller about each eye's middle.
+//  - The HUD is laid out over the window's 2:1 and drawn with whatever viewport was set last: the window's, spread over both eyes, is laid into each
+//    eye's own square instead (InEyeSquare).
 //  - The sky's pixel shaders are known by their constants and inputs, for the sky's view rays made from the view's own camera (skyrays.cpp).
 
 #include <algorithm>
@@ -22,6 +24,7 @@ namespace eyefx {
 // from its own blur chain on its own pictures: the first view's belongs to the left eye, the second's to the right, whatever viewport it is drawn with.
 constexpr uint64_t kDofByDistance = 0x94a5f6c1e17c947dull;
 constexpr uint64_t kClearMiddle = 0x2b2ca40a51aa1b4dull;
+constexpr uint64_t kBlood = 0x5553fe3fbb6528bbull;  // the player's hurt: blood and the red over the whole picture (two masks weighed by the draw's colour, red alone)
 inline bool IsDofComposite(uint64_t checksum) { return checksum == kDofByDistance || checksum == kClearMiddle; }
 
 // ---- The HUD's depth ----
@@ -69,16 +72,23 @@ struct Rect {
 };
 
 // A HUD draw's viewport as the game sets it (at the window's left edge, the HUD laid out in an eye's square: its middle at (eye / 2, eye / 2)), drawn k times
-// as big about that middle and moved dx to the right.
-inline Viewport Place(const Viewport& v, float eye, float k, float dx) {
+// as big about that middle and moved dx to the right and dy down.
+inline Viewport Place(const Viewport& v, float eye, float k, float dx, float dy = 0.0f) {
     const float c = 0.5f * eye;
-    return {c + k * (v.x - c) + dx, c + k * (v.y - c), k * v.w, k * v.h};
+    return {c + k * (v.x - c) + dx, c + k * (v.y - c) + dy, k * v.w, k * v.h};
 }
 // A scissor rectangle of the game's, placed alike: outward to whole pixels.
-inline Rect PlaceRect(const Rect& r, float eye, float k, float dx) {
+inline Rect PlaceRect(const Rect& r, float eye, float k, float dx, float dy = 0.0f) {
     const float c = 0.5f * eye;
-    return {static_cast<long>(std::floor(c + k * (static_cast<float>(r.left) - c) + dx)), static_cast<long>(std::floor(c + k * (static_cast<float>(r.top) - c))),
-            static_cast<long>(std::ceil(c + k * (static_cast<float>(r.right) - c) + dx)), static_cast<long>(std::ceil(c + k * (static_cast<float>(r.bottom) - c)))};
+    return {static_cast<long>(std::floor(c + k * (static_cast<float>(r.left) - c) + dx)), static_cast<long>(std::floor(c + k * (static_cast<float>(r.top) - c) + dy)),
+            static_cast<long>(std::ceil(c + k * (static_cast<float>(r.right) - c) + dx)), static_cast<long>(std::ceil(c + k * (static_cast<float>(r.bottom) - c) + dy))};
+}
+// The window's viewport (both eyes side by side, 2:1) laid into the left eye's square: what is at x of the window goes to x / 2, its rows as they are. It is
+// where the same draw lands when it comes with an eye's viewport (0, 0, eye, eye) instead. The right eye's copy is that moved an eye to the right, as ever.
+constexpr Viewport InEyeSquare(const Viewport& v) { return {0.5f * v.x, v.y, 0.5f * v.w, v.h}; }
+// A scissor rectangle of the window's, laid alike: outward to whole pixels (half a pixel of the window's is kept, not cut).
+inline Rect InEyeSquare(const Rect& r) {
+    return {static_cast<long>(std::floor(0.5 * static_cast<double>(r.left))), r.top, static_cast<long>(std::ceil(0.5 * static_cast<double>(r.right))), r.bottom};
 }
 // The same with a size and a move of its own each way.
 inline Viewport Place(const Viewport& v, float eye, float kx, float ky, float dx, float dy) {
@@ -122,6 +132,35 @@ inline Rect Intersect(const Rect& a, const Rect& b) {
         r.bottom = r.top;
     return r;
 }
+
+// A HUD draw placed for each eye (moved its share toward the other eye, scaled about each eye's middle), split by the half of the window it came from. The
+// HUD as the game lays it reaches over the whole window, two eyes wide: its left half the left eye's (and copied into the right eye), its right half the
+// right eye's alone (the ammo's piece is there). So the left eye's part is the left half moved right, the right eye's own is the right half moved left and
+// scaled about the right eye's middle, and the copy is the left half moved a whole eye right less the share; each cut where its half ends, so a move never
+// shows the other half's edge (moved left, the copy showed the window's middle at the right eye's far edge, and the left eye's cut lost the right half). A
+// draw laid in the eye's own square has nothing past its half: the same cuts take nothing from it. x only: rows are the eye's own (moved alike in both: Place's dy).
+struct EyeSplit {
+    float leftDx = 0.0f, rightDx = 0.0f, copyDx = 0.0f;  // Place's dx for the left eye's part, the right half's own, and the left half's copy
+    long leftEnd = 0, rightFrom = 0, copyEnd = 0;         // cut to [0, leftEnd), [rightFrom, 2 eye) and [eye, copyEnd) of the window
+};
+inline EyeSplit SplitForEyes(float eye, float k, float shift) {
+    EyeSplit s;
+    s.leftDx = shift;
+    s.rightDx = eye * (1.0f - k) - shift;
+    s.copyDx = eye - shift;
+    const float c = 0.5f * eye;
+    const auto placed = [&](float x, float dx) { return c + k * (x - c) + dx; };  // where Place puts the window's x
+    s.leftEnd = static_cast<long>(std::min(eye, std::ceil(placed(eye, s.leftDx))));
+    s.rightFrom = static_cast<long>(std::max(eye, std::floor(placed(eye, s.rightDx))));
+    s.copyEnd = static_cast<long>(std::min(2.0f * eye, std::ceil(placed(eye, s.copyDx))));
+    return s;
+}
+
+// ---- What lies over an eye's whole picture ----
+// Blood, the drops and the dirt a level hangs on the screen: one picture over the whole of an eye's, seen as lying far off, so in one direction for both eyes. While both pictures are
+// about straight ahead that is the same place of each. With each made for its own lens (lensfit.h; a Pimax) straight ahead is at another place of each: it's laid about that then, as the
+// HUD is (shift: the left eye's moved right by it, the right eye's left; down: both), and so much bigger that it still reaches every corner.
+inline float CoverScale(float eye, float shift, float down) { return eye > 1.0f ? 1.0f + 2.0f * (std::max(std::fabs(shift), std::fabs(down)) + 1.0f) / eye : 1.0f; }
 
 // ---- The sky ----
 // The sky's pixel shaders (111 of them in the 4251 dumped, 2026-11-25: with and without clouds, the panoramic backdrop, fog) share one set of constants:
@@ -245,8 +284,14 @@ inline bool EyesOwnPicture(const Viewport& v, uint32_t targetWidth, uint32_t tar
 // in it is taken from the matrix: its columns for the picture's x and y (the camera's right and up over the picture's half-tangents across and up, exact:
 // the place only enters its other two columns), with ahead square to both (its side taken from the whole matrix, which is good enough for a side). The
 // picture's own angle and its window's move come from the mod, which wrote them into the camera (views.cpp; skyrays.cpp binds them in b1). Between the corners
-// the rays then come out along the very line of each pixel however far off-centre the window is moved; the game's shader normalises them as before. Nothing
-// of the game's is read on the CPU: its constant buffer is bound to this shader as well.
+// the rays then come out along the very line of each pixel however far off-centre the window is moved; the game's shader normalises them as before. Their
+// length is the game's too: its corners come normalised (length 1 when centred), and a pass reads the length (the haze over the scene): the rays whole, a
+// corner twice as long. And they run the other way: from the far point back to the eye. The game's own six corners read back in the game (2026-12-17,
+// the first run in the game: the eyes' size was misread until then; skyrays 2's look in the log) were each the mod's ray negated, the same length to five
+// digits; the mod's, the line out, washed the sky and the haze over the buildings white.
+// So all of them are divided by the centred picture's corner length, one factor for all four corners (every direction kept): a centred picture's are the
+// game's own, an off-centre one's the centred one's length along each line. Nothing of the game's is read on the CPU: its constant buffer is bound to
+// this shader as well.
 constexpr char kSkyRaysVs[] = R"(
 cbuffer Globals : register(b0) {
     float4 g_skip[19];
@@ -271,7 +316,9 @@ void VS(uint id : SV_VertexID, out float4 pos : SV_Position, out float3 ray : TE
     const float3 rough = float3(dot(g_invViewProj[0], middle), dot(g_invViewProj[1], middle), dot(g_invViewProj[2], middle)) / w - g_camPos.xyz;
     if (dot(ahead, rough) < 0.0)
         ahead = -ahead;
-    ray = ahead + (c.x + 2.0 * g_eye.y) * side * normalize(across) + (c.y + 2.0 * g_eye.z) * up * normalize(upward);
+    // The game's lengths: its corners each of length 1 when centred, so one factor for all (the centred picture's corner length) keeps every direction.
+    // And the game's way: its rays run from the far point back to the eye (its corners in the game, 2026-12-17: each the line out negated).
+    ray = -(ahead + (c.x + 2.0 * g_eye.y) * side * normalize(across) + (c.y + 2.0 * g_eye.z) * up * normalize(upward)) / sqrt(1.0 + side * side + up * up);
 }
 )";
 
@@ -297,8 +344,9 @@ inline void SkyRay(const float invRows[4][4], const float cam[3], const float ey
     float ahead[3] = {upward[1] * across[2] - upward[2] * across[1], upward[2] * across[0] - upward[0] * across[2], upward[0] * across[1] - upward[1] * across[0]};
     const float lh = length(ahead);
     const float sign = ahead[0] * rough[0] + ahead[1] * rough[1] + ahead[2] * rough[2] < 0.0f ? -1.0f : 1.0f;
+    const float corner = std::sqrt(1.0f + side * side + up * up);  // the centred picture's corner length (the shader's one factor)
     for (int r = 0; r < 3; ++r)
-        out[r] = sign * ahead[r] / lh + (x + 2.0f * eye[1]) * side * across[r] / la + (y + 2.0f * eye[2]) * up * upward[r] / lu;
+        out[r] = -(sign * ahead[r] / lh + (x + 2.0f * eye[1]) * side * across[r] / la + (y + 2.0f * eye[2]) * up * upward[r] / lu) / corner;
 }
 
 }  // namespace eyefx

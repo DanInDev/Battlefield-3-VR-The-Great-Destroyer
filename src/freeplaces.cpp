@@ -1,8 +1,8 @@
 // Free hands' film places for rounds 4-9 (freeplaces.h): where a scripted hand's controller is for each place, for either side. Each place is
 // a glove (the gloves' bind space into the view's) put where that side's glove works the rifle, then taken back to its controller through the
 // line-up; the right's glove is the left's tables mirrored (its line-up, palm point and holds), never fitted again. Round 13's places on the
-// body are the grip point itself, the same for either hand, and are checked against holster.h's default places when this builds. Pure: no game
-// calls, no logs.
+// body are the grip point itself, the same for either hand, and are checked against holster.h's default places when this builds. Rounds 16-19's
+// hold an M67 where the round wants it, or have a finger in the ring of the one in the other hand (pinhand.h). Pure: no game calls, no logs.
 #include "freeplaces.h"
 
 #include <cmath>
@@ -10,8 +10,10 @@
 
 #include "ammozone.h"
 #include "handpose.h"
+#include "grenade.h"
 #include "holster.h"
 #include "m320.h"
+#include "pinhand.h"
 #include "pouch.h"
 #include "reload.h"
 
@@ -124,6 +126,15 @@ static_assert(SizeSq(kHolsterDefaults.shoulder, Plus(kNeckEgg.mid, r13::kInShoul
               "round 13's lost take: lost inside the right shoulder on its way into the back of the neck, presumed there (or at the rib)");
 static_assert(r13::kLeaveIn[3] > r13::kLeaveIn[2] && r13::kLeaveIn[3] - r13::kLeaveIn[2] <= kHolsterDefaults.unseenTake,
               "round 13's lost take: squeezed after the loss, within the take's seconds");
+
+// ---- Rounds 16 to 19's places (freetest.h round16): the left chest where a grenade is taken and nothing else, each hand's rest in no place ----
+namespace r16 = freetest::round16;
+static_assert(SizeSq(holster::kLeftChestEgg, Plus(kAtNeck, r16::kChest)) <= 0.04f && PlacesHolding(Plus(kAtNeck, r16::kChest), ammozone::kPutBackMore) == 1,
+              "round 16's kChest: the middle of holster.h's left chest, in no other place");
+static_assert(PlacesHolding(Plus(kAtNeck, r16::kRest[0]), ammozone::kPutBackMore) == 0 && PlacesHolding(Plus(kAtNeck, r16::kRest[1]), ammozone::kPutBackMore) == 0 &&
+                  SizeSq(holster::kLeftChestEgg, Plus(kAtNeck, r16::kRest[0]), grenade::Settings{}.chestMore) > 1.0f && r16::kRest[0][1] > -0.5f &&
+                  r16::kRest[1][1] > -0.5f,
+              "round 16's kRest: in no place (the left chest grown as a take has it, the belly with its put-back), over the magnet's 0.5 m gate");
 
 const float kIdentity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 
@@ -382,8 +393,26 @@ bool OnGun(const Scene& scene, const Hand& h, Where where, float along, const fl
             for (int j = 0; j < 3; ++j)
                 onGun[i * 4 + j] = gAlong[i] * bAlong[j] + gPalm[i] * bPalm[j] + gAcross[i] * bAcross[j];
         const float fist[3] = {side == 1 ? -scene.fistInGlove[0] : scene.fistInGlove[0], scene.fistInGlove[1], scene.fistInGlove[2]};
-        const float knob[3] = {scene.lever[0], scene.lever[1] + (under ? -0.005f : 0.005f), scene.lever[2] - along * scene.leverTravel};
+        float knob[3] = {scene.lever[0], scene.lever[1] + (under ? -0.005f : 0.005f), scene.lever[2] - along * scene.leverTravel};
+        if (scene.boltLift > 0.0f) {
+            // (The first third of the way turned up, the rest drawn back, a little past its stop.)
+            const float u = std::fmin(std::fmax(under ? 1.0f - along : along, 0.0f), 1.0f), up = std::fmin(u / 0.35f, 1.0f) * (scene.boltLift + 0.05f);
+            const float turn = scene.lever[0] < scene.boltAxis[0] ? -up : up, c = std::cos(turn), s = std::sin(turn);
+            const float x = scene.lever[0] - scene.boltAxis[0], y = scene.lever[1] - scene.boltAxis[1];
+            knob[0] = scene.boltAxis[0] + c * x - s * y;
+            knob[1] = scene.boltAxis[1] + s * x + c * y;
+            knob[2] = scene.lever[2] - std::fmax(u - 0.35f, 0.0f) / 0.6f * (scene.leverTravel + 0.004f);
+        }
         PutAt(onGun, fist, knob);
+        Compose(gun, onGun, glove);
+        return true;
+    }
+    case Where::kShell:
+    case Where::kShellPort: {
+        // A tube shotgun's shell in this side's glove (round 20), as that gun's hand has one there.
+        float onGun[12];
+        if (!scene.shellGlove || !scene.shellGlove(where == Where::kShellPort, along, side, onGun) || !Finite(onGun, 12))
+            return false;
         Compose(gun, onGun, glove);
         return true;
     }
@@ -392,8 +421,41 @@ bool OnGun(const Scene& scene, const Hand& h, Where where, float along, const fl
     }
 }
 
-// The controller's grip pose (the room) for the hand at one place (body: kBodyAt's and kLauncherAt's own). False: not now.
-bool Place(const Scene& scene, const Hand& h, Where where, float along, const float* shift, const float* body, float* grip) {
+// The left glove's axes in the gloves' bind space: where its fingers point and its palm faces (handpose.cpp's kAlong and kPalm; the right's x negated).
+constexpr float kGloveFingers[3] = {0.437f, -0.544f, 0.716f}, kGlovePalm[3] = {-0.639f, -0.748f, -0.179f};
+
+// The turn (into a 3x4, its place 0) that points the side's glove's fingers along fingers and faces its palm along palm (made square to them); false
+// when those two are no two ways.
+bool FacingTurn(int side, const float fingers[3], const float palm[3], float* out) {
+    float b[3][3] = {{side == 1 ? -kGloveFingers[0] : kGloveFingers[0], kGloveFingers[1], kGloveFingers[2]},
+                     {side == 1 ? -kGlovePalm[0] : kGlovePalm[0], kGlovePalm[1], kGlovePalm[2]}};
+    float g[3][3] = {{fingers[0], fingers[1], fingers[2]}, {palm[0], palm[1], palm[2]}};
+    for (float(*w)[3] : {b, g}) {
+        const float n = std::sqrt(LengthSq(w[0]));
+        if (!(n > 1e-6f) || !std::isfinite(n))
+            return false;
+        for (int i = 0; i < 3; ++i)
+            w[0][i] /= n;
+        const float d = w[0][0] * w[1][0] + w[0][1] * w[1][1] + w[0][2] * w[1][2];
+        for (int i = 0; i < 3; ++i)
+            w[1][i] -= d * w[0][i];
+        const float m = std::sqrt(LengthSq(w[1]));
+        if (!(m > 1e-3f) || !std::isfinite(m))
+            return false;
+        for (int i = 0; i < 3; ++i)
+            w[1][i] /= m;
+        w[2][0] = w[0][1] * w[1][2] - w[0][2] * w[1][1], w[2][1] = w[0][2] * w[1][0] - w[0][0] * w[1][2], w[2][2] = w[0][0] * w[1][1] - w[0][1] * w[1][0];
+    }
+    std::memset(out, 0, 12 * sizeof(float));
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            out[i * 4 + j] = g[0][i] * b[0][j] + g[1][i] * b[1][j] + g[2][i] * b[2][j];
+    return true;
+}
+
+// The controller's grip pose (the room) for the hand at one place (body: kBodyAt's and kLauncherAt's own, and kHeldAt's, turned as turn says). False:
+// not now.
+bool Place(const Scene& scene, const Hand& h, Where where, float along, const float* shift, const float* body, uint8_t turn, float* grip) {
     if (!std::isfinite(along))
         return false;
     const int side = h.side;
@@ -457,6 +519,35 @@ bool Place(const Scene& scene, const Hand& h, Where where, float along, const fl
         PutAt(glove, h.anchor, face);
         break;
     }
+    case Where::kHeldAt: {
+        // The glove turned as the round says, the middle of the M67 it holds (grenaderows.h kHold, where a grenade in it is drawn) at body in the head's
+        // axes: right, up, forward.
+        if (!Finite(body, 3) || turn >= r16::kTurns)
+            return false;
+        const r16::Way& way = r16::kWays[side][turn];
+        if (!FacingTurn(side, way.fingers, way.palm, glove))
+            return false;
+        float held[12], middle[3];
+        pinhand::Held(kIdentity, side, scene.leftInverted, held);  // (the M67 in the glove's own space)
+        Transform(held, grenaderows::kMesh.centre, middle);
+        const float at[3] = {body[0], body[1], -body[2]};
+        PutAt(glove, middle, at);
+        break;
+    }
+    case Where::kRing: {
+        // Its hooked index in the ring of the M67 the other hand holds where its controller is this frame, moved along the pin's axis (the way it's
+        // pulled) and by the shift, the M67's own axes.
+        const int other = 1 - side;
+        if (!scene.haveGrip[other] || !Finite(scene.grip[other], 12) || !Finite(shift, 3) || (scene.gloves != 0 && scene.gloves != 1))
+            return false;
+        float holder[12], m67[12], by[3];
+        pinhand::Glove(scene.grip[other], scene.lineUp, other, holder);
+        pinhand::Held(holder, other, scene.leftInverted, m67);
+        const r16::PinAt& pin = r16::kPinAt[side][scene.gloves];
+        for (int i = 0; i < 3; ++i)
+            by[i] = shift[i] + pin.shift[i] + grenaderows::kMesh.pinAxis[i] * along;
+        return pinhand::GloveAtRing(m67, side, scene.gloves, pin.turn, by, glove) && pinhand::GripBehind(glove, scene.lineUp, side, grip);
+    }
     default: {
         // On the rifle as drawn last frame, moved by the shift along its own axes.
         if (!scene.haveGun || !Finite(scene.gunRoom, 12) || !Finite(shift, 3))
@@ -492,17 +583,17 @@ bool Grip(const Scene& scene, const freetest::Step& step, int side, float grip[1
     const float u = b * b * (3.0f - 2.0f * b);
     float at[12];
     if (step.from == Where::kNone || u >= 1.0f) {
-        if (!Place(scene, h, step.where, step.along, step.shift, step.body, at))
+        if (!Place(scene, h, step.where, step.along, step.shift, step.body, step.turn, at))
             return false;
     } else {
         float from[12];
-        if (!Place(scene, h, step.from, step.fromAlong, step.shift, step.fromBody, from))
+        if (!Place(scene, h, step.from, step.fromAlong, step.shift, step.fromBody, step.fromTurn, from))
             return false;
         if (u <= 0.0f) {
             std::memcpy(at, from, sizeof(at));
         } else {
             float to[12];
-            if (!Place(scene, h, step.where, step.along, step.shift, step.body, to) || !BlendPoses(from, to, u, at))
+            if (!Place(scene, h, step.where, step.along, step.shift, step.body, step.turn, to) || !BlendPoses(from, to, u, at))
                 return false;
         }
     }

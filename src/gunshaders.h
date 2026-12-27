@@ -22,8 +22,10 @@ cbuffer Lens : register(b0) {
     float4 view;          // the viewport: x, y, width, height
     float4 size;          // the copy's width, height; z 1: dark glass
     float4 marksAt;       // x: the sheet of this sight's markings per unit of slope; y: 1 with any
-    float4 sharpen;       // x: how much its edges are steepened; y 1: a night sight's glass
+    float4 sharpen;       // x: how much its edges are steepened; yzw: a thermal sight's (thermallook.h)
     float4 secondX, secondY, secondW;  // with its own picture: a way in the arms' space into that picture (scopeview.h)
+    float4 ease;          // x 1 to 2: what's seen stays in the middle of the glass (scopeease.h's Look: over 1 its dark, y its kOpen, z kShut, w kRim)
+    float4 night;         // x 1: a night sight's glass (togethersights.h)
 };
 Texture2D picture : register(t0);
 Texture2D marks : register(t1);
@@ -148,7 +150,17 @@ float4 PS(float4 pos : SV_Position) : SV_Target {
     const float3 toPlane = ray * dot(middle.xyz - eye.xyz, scopeZ.xyz) / along + eye.xyz - middle.xyz;
     const float off = length(toPlane);
     // The same way in, with its angle from the scope's line divided by the power: what's seen there.
-    const float2 slope = float2(dot(ray, scopeX.xyz), dot(ray, scopeY.xyz)) / along / eye.w;
+    float2 slope = float2(dot(ray, scopeX.xyz), dot(ray, scopeY.xyz)) / along / eye.w;
+    // ... or, with "scopeease" (scopeease.h's Look), by where on the glass it is, wherever the eye is behind it: the line in its middle. Dark with the eye beside it.
+    float open = 1.0;
+    if (ease.x > 0.5) {
+        const float3 from = eye.xyz - middle.xyz;
+        const float behind = -dot(from, scopeZ.xyz);
+        const float2 on = float2(dot(toPlane, scopeX.xyz), dot(toPlane, scopeY.xyz));
+        const float2 aside = float2(dot(from, scopeX.xyz), dot(from, scopeY.xyz)) / max(behind, 0.001) + on / middle.w * ease.w;
+        slope = on / max(behind, 0.001) / eye.w;
+        open = behind > 0.001 ? (1.0 - smoothstep(ease.y, ease.z, length(aside))) * saturate(2.0 - ease.x) : 0.0;
+    }
     const float3 way = scopeZ.xyz + scopeX.xyz * slope.x + scopeY.xyz * slope.y;
 #ifdef OWN_PICTURE
     // A picture really drawn along the sight's line, for this frame: what's looked at where it is. The edge of it dark, past what it was drawn for.
@@ -163,10 +175,19 @@ float4 PS(float4 pos : SV_Position) : SV_Target {
     float3 color = size.z > 0.5 ? float3(0.0, 0.0, 0.0) : Nearer(uv);
 #endif
     // A night sight (togethersights.h): the light amplified, the dark most of all, and shown in one green, as the game's own IRNV picture zoomed is.
-    if (sharpen.y > 0.5) {
+    if (night.x > 0.5) {
         const float light = sqrt(dot(Squeeze(color), float3(0.30, 0.59, 0.11)));
         color = Unsqueeze(saturate(light * float3(0.04, 0.85, 0.28)));
     }
+#ifdef THERMAL
+    // A thermal sight's (thermallook.h's Thermal, put before this text): dark again where the glass is dark without it (its ramp's dark isn't black).
+    color = Thermal(color, sharpen, marksAt.zw);
+#ifdef OWN_PICTURE
+    color *= 1.0 - smoothstep(0.96, 1.0, max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0);
+#else
+    color *= size.z > 0.5 ? 0.0 : 1.0;
+#endif
+#endif
     // Its lines, numbers and aim points, by the same slope: they stay on what's under them as the eye moves.
     if (marksAt.y > 0.5) {
         const float2 m = float2(0.5 + slope.x * marksAt.x, 0.5 - slope.y * marksAt.x);
@@ -176,7 +197,7 @@ float4 PS(float4 pos : SV_Position) : SV_Target {
     }
     // A scope only shows so wide a view: with the eye well off its line, or looking in from far to one side, what's beyond that is black, as through a real one. Not a reflex sight, which has no such thing.
     if (eye.w > 1.2)
-        color *= 1.0 - smoothstep(0.30, 0.38, length(slope) * eye.w);
+        color *= (1.0 - smoothstep(0.30, 0.38, length(slope) * eye.w)) * open;
     // The glass's edge a little dark, as the view's edge through a scope is.
     return float4(color * lerp(1.0, eye.w > 1.2 ? 0.25 : 1.0, smoothstep(0.82, 1.0, off / middle.w)), 1.0);
 }

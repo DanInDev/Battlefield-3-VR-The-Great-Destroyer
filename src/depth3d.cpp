@@ -13,7 +13,11 @@
 #include <unordered_map>
 #include <vector>
 
+#include "burstcount.h"
+#include "cabinown.h"
+#include "casings.h"
 #include "effects.h"
+#include "gripicon_run.h"
 #include "log.h"
 
 namespace {
@@ -71,15 +75,25 @@ void OnClear(ID3D11DepthStencilView* dsv, UINT flags, FLOAT value) {
 }
 
 void STDMETHODCALLTYPE Clear0(ID3D11DeviceContext* c, ID3D11DepthStencilView* v, UINT f, FLOAT d, UINT8 s) {
+    if (cabinrun::OwnDraw())  // (the tank's inside, the mod's own drawing: its depth is no eye's of the game's)
+        return g_origClear[0](c, v, f, d, s);
     OnClear(v, f, d);
+    if (gripicon::Watching())
+        gripicon::NoteClear(v, f);
     if (effects::TailRecording())
         effects::TailClear(c, v, f, d, s);
+    if (casings::Mode() == 2)
+        casings::NoteClear(c, v, f);  // (the eyes' depths: where the mod's own lying casings are drawn)
     g_origClear[0](c, v, f, d, s);
 }
 void STDMETHODCALLTYPE Clear1(ID3D11DeviceContext* c, ID3D11DepthStencilView* v, UINT f, FLOAT d, UINT8 s) {
     OnClear(v, f, d);
+    if (gripicon::Watching())
+        gripicon::NoteClear(v, f);
     if (effects::TailRecording())
         effects::TailClear(c, v, f, d, s);
+    if (casings::Mode() == 2)
+        casings::NoteClear(c, v, f);  // (the eyes' depths: where the mod's own lying casings are drawn)
     g_origClear[1](c, v, f, d, s);
 }
 
@@ -849,7 +863,7 @@ ID3D11Texture2D* g_burst[kBurstMost] = {};
 std::atomic<int> g_burstFrames{0};
 std::atomic<int> g_burstEvery{1};  // one picture each this many frames: a slower film of a few seconds
 std::atomic<bool> g_burstGo{false};
-std::atomic<int> g_burstAfter{0};  // frames before the first picture (BurstArm's after), taken as its textures are made
+std::atomic<int> g_burstAfter{0};  // frames before the first picture (BurstArm's after), taken at the step after the arming
 int g_burstMade = 0, g_burstTaken = 0, g_burstWait = 0;
 
 void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
@@ -864,18 +878,15 @@ void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
             if (SUCCEEDED(device->CreateTexture2D(&d, nullptr, &g_burst[i])))
                 g_burstMade = i + 1;
         Log("Depth 3D: burst: %d textures ready", g_burstMade);
-        if (const int after = g_burstAfter.exchange(0); after > 0) {
-            g_burstWait = after;
-            Log("Depth 3D: burst: its first picture %d frames from its start", after);
-        }
     }
-    if (!g_burstGo.load())
-        return;
-    if (g_burstWait > 0) {
-        --g_burstWait;
-        return;
+    // (Also armed again before its start, its textures made already: the wait was kept back till the next textures then, and the first picture came that
+    // much early.)
+    if (const int after = g_burstTaken ? 0 : g_burstAfter.exchange(0); after > 0) {
+        g_burstWait = after;
+        Log("Depth 3D: burst: its first picture %d frames from its start", after);
     }
-    g_burstWait = g_burstEvery.load() - 1;
+    if (!g_burstMade || !burstcount::Takes(g_burstGo.load(), g_burstEvery.load(), g_burstWait))
+        return;
     ID3D11DeviceContext* context = nullptr;
     device->GetImmediateContext(&context);
     context->CopyResource(g_burst[g_burstTaken++], picture);
@@ -906,6 +917,10 @@ void BurstArm(int frames, int every, int after) {
 void BurstStart() {
     if (g_burstFrames.load())
         g_burstGo = true;
+}
+
+bool BurstTaking() {
+    return g_burstFrames.load() != 0 && g_burstGo.load();
 }
 
 bool SaveIfAsked(ID3D11Device* device, ID3D11Texture2D* picture, const wchar_t* name) {

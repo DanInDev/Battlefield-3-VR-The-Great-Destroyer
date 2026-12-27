@@ -15,11 +15,14 @@
 #include "firstchance.h"
 #include "framemem.h"
 #include "gamebuild.h"
+#include "grenades.h"
+#include "guardread.h"
 #include "input.h"
 #include "keybindfile.h"
 #include "launchreport.h"
 #include "log.h"
 #include "luacrash.h"
+#include "m67kit.h"
 #include "sounds.h"
 #include "posebridge.h"
 #include "together.h"
@@ -207,6 +210,18 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
         e->NumberParameters >= 1 ? (e->ExceptionInformation[0] == 1 ? "writing" : e->ExceptionInformation[0] == 8 ? "running" : "reading") : "?",
         what, GetCurrentThreadId(), GetCurrentThreadId() == g_presentThread ? ", the render thread" : "", c->Eax, c->Ebx,
         c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    // The crashed thread's own stack (this runs on it), and whether it can still grow: a guard page under its limit. None there, and an address just under
+    // the limit: its guard pages were switched off by another thread's touch (guardread.h).
+    {
+        const auto* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+        const auto top = reinterpret_cast<uintptr_t>(tib->StackBase), limit = reinterpret_cast<uintptr_t>(tib->StackLimit);
+        MEMORY_BASIC_INFORMATION under{};
+        const bool told = VirtualQuery(reinterpret_cast<LPCVOID>(limit - 1), &under, sizeof(under)) == sizeof(under);
+        Log("CRASH? its stack: %08X to %08X (%u KB so far), %s under it; the address %s", static_cast<unsigned>(limit), static_cast<unsigned>(top),
+            static_cast<unsigned>((top - limit) / 1024),
+            !told ? "not told what's" : (under.Protect & PAGE_GUARD) ? "a guard page" : under.State == MEM_COMMIT ? "NO guard page (it can't grow)" : "nothing",
+            touched < limit && limit - touched <= 0x10000 ? "just under it" : touched >= limit && touched < top ? "in it" : "elsewhere");
+    }
     // The game's memory for one frame's draws as it stands (framemem.cpp, guarded reads): when it's full the game writes
     // through the null a request of it brought back, on a job thread, at an address under 1000h.
     framemem::LogForCrash();
@@ -331,6 +346,14 @@ void KeepOnTop() {
         g_previousFilter = previous;
         Log("Crash log: on (the game's own crash filter %s; its image %.1f MB)", previous ? "handed on to" : "none", g_gameSize / 1048576.0);
     }
+    // The guard pages of the game's threads' stacks that the mod's own reads touched (guardread.h): at the first, then once a minute at most.
+    static uint32_t s_told = 0;
+    static ULONGLONG s_toldAt = 0;
+    const uint32_t armed = guardread::g_armed.load(std::memory_order_relaxed), left = guardread::g_left.load(std::memory_order_relaxed);
+    if (armed + left != s_told && (!s_toldAt || now - s_toldAt >= 60000)) {
+        s_told = armed + left, s_toldAt = now;
+        Log("Guard pages: the mod's reads touched %u since the start, %u armed again at once%s", s_told, armed, left ? ", the rest gone by then" : "");
+    }
 }
 
 }  // namespace crash
@@ -380,6 +403,9 @@ DWORD WINAPI Start(LPVOID) {
     launchreport::GameFolder(config::Get().folderReport);
     // The player's own key bindings from the game's settings (read only, on a thread of their own: keybind.h): every key the mod sends follows them.
     keybind::Start();
+    // The M67's kit (m67kit.h): the game's own draw of its grenade remembered on this PC, read on a thread of its own while the game starts, so that the
+    // run's first grenade in the hand is drawn; with none (grenades.txt "first 1"), the game's shaders' code kept on them from the hooks' first on.
+    m67kit::Begin(gamebuild::Stamp(), grenades::FirstAtStart());
     if (!hooks::Install()) {
         Log("Hook install failed; mod inactive");
         launchreport::Problem(launchreport::kModIn, "the mod couldn't hook the game's drawing, so VR can't start");

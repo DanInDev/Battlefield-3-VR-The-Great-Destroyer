@@ -122,6 +122,20 @@ void ProjectionChecks() {
     left.offset = -0.032f, right.offset = 0.032f;
     wristview::Clip4 cl, cr;
     const V3 ahead{0.0f, 0.0f, -0.4f};
+    {
+        // A window moved 0.12 of its width left and 0.11 of its height down (a Pimax's left eye): straight ahead 120 px right and 110 px up of the middle, at any depth.
+        wristview::Eye moved = e;
+        moved.right = -0.12f, moved.up = -0.11f;
+        bool there = true;
+        for (const float z : {-0.4f, -5.0f}) {
+            wristview::Clip4 cm;
+            float mx = 0, my = 0;
+            there = there && wristview::Clip(head, moved, {0.0f, 0.0f, z}, cm);
+            wristview::ToPixel(cm, 1000.0f, 1000.0f, mx, my);
+            there = there && std::fabs(mx - 620.0f) < 0.5f && std::fabs(my - 390.0f) < 0.5f;
+        }
+        Check(there, "1d  an eye's picture drawn off-centre: straight ahead that share off its middle, near and far");
+    }
     const bool ok = wristview::Clip(head, left, ahead, cl) && wristview::Clip(head, right, ahead, cr);
     float lx = 0, ly = 0, rx = 0, ry = 0;
     if (ok) {

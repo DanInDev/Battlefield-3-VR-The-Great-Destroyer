@@ -20,16 +20,17 @@
 //   the launcher's case        a cylinder of 44.5 mm about its line, as tools/rocketfit.cpp fitted it
 // The right hand: where it draws the table (handmag.cpp: a magazine, a handle on the gun's middle; the belt's pinch, the shell and the round, all
 // flipped onto it with handpose::LeftToRight), the glove's mirror image on the gun mirrored about the part's middle (the hold as handmag::HoldFor
-// mirrors it); a lever off the gun's middle is a fist in the right hand, no table. An object round its own line (the shell, the round) is the same for
-// it as for the left, the mirror image of the same grip.
+// mirrors it); a lever off the gun's middle has hands of the right's own (Gun::rightLever, src/sidelever.h: rigid, measured on their guns exactly by
+// tools/sidelevertest.cpp, not here), or a fist where there's none yet. An object round its own line (the shell, the round) is the same for it as for the
+// left, the mirror image of the same grip.
 // Since the lanes of 2026-12-09 merged into int-1209, their tables too, fitted on the old glove that day: the AS Val's magazine and its two levers
 // (lane-asval-1209: src/magposes/asval.h and asval_lever.h rigid, drawn as fitted; asval_lever_under.h widened), on the gun as the rest, and every
 // gun's magazine held by its base (lane-magbase-1209: src/magposes/<gun>_base.h, all twelve widened; fitted again that evening at the glove's own
 // width standing on the palm by its floor plate, the AS Val's with them, lane-asvalmag-1209: rigid), on its magazine as tools/magfit.cpp
 // base and tools/magbasetest.cpp load it (its draw seated on the gun's frame, its other draws added: an AK's ribs, the Mk11's sleeve, the Saiga's
 // shells) and on the gun's own shape (a hand taking the seated one out by its base), the right's the left's mirrored about the magazine's middle
-// (handmag::MirrorHold). The knife's and the machete's hands (src/kniferows.h) are the game's own, recorded and made rigid: drawn as recorded, nothing
-// to measure here (tools/leftliketest.cpp l9 holds them rigid). Comrades' street guns (lane-streetguns-1209, merged after the refit): the F2000's,
+// (handmag::MirrorHold). The knife's hand (src/kniferows.h) is the game's own, recorded and made rigid: drawn as recorded, nothing to measure here, and the
+// machete's fist is measured on its own meshes by tools/fistcheck.h (tools/leftliketest.cpp l9 holds them rigid). Comrades' street guns (lane-streetguns-1209, merged after the refit): the F2000's,
 // the SG 553's, the G36C's and the P90's magazines and levers, fitted on their lane at the glove's own width with the fingers whole, so rigid (made
 // and whole the same), measured on their guns as the rest, from dumps of the game's own files (gamesounds --mesh) posed at their rows' rests
 // (<gun>test --rest), as their fits were made on; their shapes made as the mod makes them (shaperecipes.h's rows).
@@ -468,7 +469,7 @@ struct GunTable {
     int count, start, frame;  // the gun's draw in the mesh dump and its frame bone (src/shaperecipes.h)
     const char* parts;  // the bones its shape leaves out, the part the hand holds among them
     const char* own;    // the part the fit was made on (magfit's <magazine bone>), for its own numbers; null: not one alone
-    float right;        // the part's middle (x) the right's hold is mirrored about; NAN: no table in the right hand (a fist)
+    float right;        // the part's middle (x) the right's hold is mirrored about; NAN: not this table in the right hand (its own there: Gun::rightLever)
 };
 
 }  // namespace
@@ -514,14 +515,15 @@ int main(int argc, char** argv) {
         {"magposes::kRpkLeverUnderFingers", magposes::kRpkLeverUnderFingers, magposes::kRpkLeverUnderHold, "rpk_lever_under.h", "rpk", 24492, 0, 3, "0,1", "0", none},
         {"magposes::kSaiga12kLeverUnderFingers", magposes::kSaiga12kLeverUnderFingers, magposes::kSaiga12kLeverUnderHold, "saiga12k_lever_under.h", "saiga12k", 14970, 0, 2, "0", "0", none},
         // The AS Val's (lane-asval-1209; its shape's recipe: draw 15012, frame bone 1, the slide 0 and the magazine 3 left out; its magazine's grab at x 0,
-        // its bolt handle's knob at x -0.0284, off the middle: a fist in the right hand). The magazine and the lever over the top rigid: drawn as fitted.
+        // its bolt handle's knob at x -0.0284, off the middle: not this hand in the right's). The magazine and the lever over the top rigid: drawn as fitted.
         {"magposes::kAsValFingers", magposes::kAsValFingers, magposes::kAsValHold, "asval.h", "asval", 15012, 0, 1, "0,3", "3", 0.0f},
         {"magposes::kAsValLeverFingers", magposes::kAsValLeverFingers, magposes::kAsValLeverHold, "asval_lever.h", "asval", 15012, 0, 1, "0,3", "0", none},
         {"magposes::kAsValLeverUnderFingers", magposes::kAsValLeverUnderFingers, magposes::kAsValLeverUnderHold, "asval_lever_under.h", "asval", 15012, 0, 1, "0,3", "0", none},
         // Comrades' street guns (lane-streetguns-1209, merged after the refit), fitted on their lane at the glove's own width with the fingers whole
         // (rigid: made and whole the same): their recipes' draws, frame bones and parts (src/shaperecipes.h), each table's own part its row's magazine
         // or handle bone; the right's about the magazine's grab's x (the P90's box: wide, its middle 0), a lever's mirrored about 0 where its knob is
-        // on the gun's middle (the G36C's handle, the P90's knobs), else a fist (the F2000's and the SG 553's handles, 4.2 and 3.0 cm to a side).
+        // on the gun's middle (the P90's knobs), else its own (the F2000's and the SG 553's handles, 4.2 and 3.0 cm to a side; the G36C's, folded out to
+        // the gun's other side for it: Gun::rightLever).
         // Their dumps are the game's own files' (gamesounds --mesh), posed at their rows' rests (<gun>test --rest), as the fits were made on.
         {"magposes::kF2000Fingers", magposes::kF2000Fingers, magposes::kF2000Hold, "f2000.h", "f2000", 18720, 0, f2000rows::kFrameBone, "1,2,3", "2", f2000rows::kGrab[0]},
         {"magposes::kF2000LeverFingers", magposes::kF2000LeverFingers, magposes::kF2000LeverHold, "f2000_lever.h", "f2000", 18720, 0, f2000rows::kFrameBone, "1,2,3", "1", none},
@@ -530,7 +532,7 @@ int main(int argc, char** argv) {
         {"magposes::kSg553LeverFingers", magposes::kSg553LeverFingers, magposes::kSg553LeverHold, "sg553_lever.h", "sg553", 17937, 0, sg553rows::kFrameBone, "0,1", "0", none},
         {"magposes::kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers, magposes::kSg553LeverUnderHold, "sg553_lever_under.h", "sg553", 17937, 0, sg553rows::kFrameBone, "0,1", "0", none},
         {"magposes::kG36cFingers", magposes::kG36cFingers, magposes::kG36cHold, "g36c.h", "g36c", 21105, 0, g36crows::kFrameBone, "2,3,4", "4", g36crows::kGrab[0]},
-        {"magposes::kG36cLeverFingers", magposes::kG36cLeverFingers, magposes::kG36cLeverHold, "g36c_lever.h", "g36c", 21105, 0, g36crows::kFrameBone, "2,3,4", "2", 0.0f},
+        {"magposes::kG36cLeverFingers", magposes::kG36cLeverFingers, magposes::kG36cLeverHold, "g36c_lever.h", "g36c", 21105, 0, g36crows::kFrameBone, "2,3,4", "2", none},
         {"magposes::kP90Fingers", magposes::kP90Fingers, magposes::kP90Hold, "p90.h", "p90", 16398, 0, p90rows::kFrameBone, "0,1", "0", 0.5f * (p90rows::kGrab[0] + p90rows::kGrabTo)},
         {"magposes::kP90LeverFingers", magposes::kP90LeverFingers, magposes::kP90LeverHold, "p90_lever.h", "p90", 16398, 0, p90rows::kFrameBone, "0,1", "1", 0.0f},
     };
@@ -568,7 +570,7 @@ int main(int argc, char** argv) {
             std::snprintf(what, sizeof(what), "the same, the hand mirrored about x %.3f (its hold as handmag mirrors it)", g.right);
             Say(g.name, "right", Measure(g.fingers, toGun, g.right, onGun), what);
         } else {
-            std::printf("  (the right: a fist on this lever, off the gun's middle: no table)\n");
+            std::printf("  (the right: not this hand on this lever, one of its own: sidelevertest)\n");
         }
     }
 

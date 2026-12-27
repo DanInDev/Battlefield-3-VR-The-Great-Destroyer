@@ -1,4 +1,4 @@
-// The M40A5's magazine in the left glove by its floor plate (m40a5rows.h kMag's base grip; by its middle: m40a5.h): magfit base with the gun's shape (build\guns\m40a5.bin, its
+// The M40A5's magazine in the left glove by its floor plate (m40a5mprows.h kMag's base grip; by its middle: m40a5.h): magfit base with the gun's shape (build\guns\m40a5.bin, its
 // trigger, bolt and magazine left out). The game's own reload gives no hand to fit: its left hand stays on the fore-end while the magazine drops, then
 // goes up out of the view (m40a5_empty.bin 3.9 to 6.2 s). The magazine is short and nearly flush (4.4 cm, 1.2 cm below the stock), so the hand cups it
 // from below by its floor plate, the fingers round its sides.

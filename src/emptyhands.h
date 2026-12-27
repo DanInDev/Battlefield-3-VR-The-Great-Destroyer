@@ -30,7 +30,7 @@
 // By the knife's own draws they are the player's only once the knife is up, and stay so as it goes down, never past its last draw.
 // Not on (as before): a gun in hand or drawn lately (free hands' profile, a switch's bridge included; a gun the mod stamps drawn in the last kGunFrames
 // frames); the knife drawn in a hand ("knifehand" on: its own path; Dima's machete too with its own switch on, "machetehand": knifehand.h); the
-// machete otherwise (its switch off till the owner approves it: kniferows.h kMacheteApproval) but on Dima's levels, where it's his knife (Comrades,
+// machete otherwise (its switch off: kniferows.h kMacheteApproval) but on Dima's levels, where it's his knife (Comrades,
 // Kaffarov's start: hands.cpp takes it for the knife while his arms are drawn, skin::DimaArmsLately, its draws noted and left out as the knife's); a
 // cutscene, a scripted turn or a
 // fist fight (the stab's own scene is the game's arms: the owner's rule for scenes), and the calm after one (skin.cpp's bare hands' gate: 0.5 s after a
@@ -78,6 +78,10 @@ inline constexpr Gear kGear[] = {
     // (weapons/gadgets/m224/m224_sponly_1p_mesh, m224-carry.md section 1): the body 13155/0, its bomb 696/13155, the depth pass 13851/13851, all three
     // seen drawn in the run (GUILLOTINE_RUN_CRITIC_2026-12-02.md, R1).
     {"Weapons/Gadgets/M224/M224_SPOnly", "the M224 mortar", {{13155, 0}, {696, 13155}, {13851, 13851}}},
+    // The claymore and the C4 (chargerules.h kKind, found by their blueprints wherever they stand here; docs/research/charges.md): only with weapon.txt "heldclaymore" (on by default), "heldc4 1"
+    // (hands.cpp's EmptyHandsRead reads none otherwise, charges::GearOff: the game's own arms with it, as before).
+    {"Weapons/Gadgets/Claymore/Claymore", "the claymore", {{8124, 0}, {8124, 8124}}},
+    {"Weapons/Gadgets/C4/C4", "the C4", {{7239, 0}, {8070, 7239}, {15309, 15309}}},
 };
 constexpr int kGearCount = static_cast<int>(sizeof(kGear) / sizeof(kGear[0]));
 // Two names alike by their letters and digits in any case ("Weapons/Gadgets/M224/M224_SPOnly" and "weapons/gadgets/m224/m224_sponly").
@@ -174,6 +178,10 @@ struct In {
     bool gloves = false;       // the Marines' gloves (or Dima's arms, dimaarms.h) drawn lately, the player's own (skin::MarineGlovesLately): the arms the mod can draw
     bool measuring = false;    // weapon.txt "knifehold" on
     int gear = -1;             // the game's weapon read this frame is carried gear (kGear's index: GearOf its blueprint's name), -1 not
+    bool ladder = false;       // on a ladder with weapon.txt "ladderhands 1" (ladder.h): with no gun drawn the hands are the player's, whatever the weapon
+    bool gunDue = false;       // the game's weapon a gun the hands hold, not drawn yet since play came back (sceneends.h GunDue): as on a ladder till it is
+    bool knifeDue = false;     // the knife up in a new soldier's hands and nothing drawn in them yet (sceneends.h KnifeDue): the hands the player's own till it is
+    bool first = false;        // play's first picture after a scene (sceneends.h FirstOfPlay): scripted and calm are its own already, for hands.cpp's note alone
     int gearFramesAgo = -1;    // that gear's own first-person draws last seen so many frames ago (skin::GearDrawnFramesAgo; -1 never)
 };
 
@@ -257,13 +265,13 @@ inline Out Step(State& s, const In& in, bool freeHandsOn = false) {
     const bool gearUp = !knife && !going && gear >= 0 && gear < kGearCount;
     if (common != Why::kNone && !(gearUp && (common == Why::kKnifeInHand || common == Why::kMeasuring)))
         o.why = common;
-    else if (!knife && !going && !gearUp)
+    else if (!knife && !going && !gearUp && !in.ladder && !in.gunDue)
         o.why = Why::kNotKnife;
     else if (in.gunProfile || gunDrawn)
         o.why = Why::kGun;
     else if (gearUp)
         o.why = GearDrawn(in) ? Why::kNone : Why::kGearNotDrawn;
-    else if (!knifeDrawn)
+    else if (!knifeDrawn && !in.ladder && !in.gunDue && !(knife && in.knifeDue))
         o.why = Why::kKnifeNotDrawn;
     else
         o.why = Why::kNone;
@@ -289,13 +297,17 @@ inline Out Step(State& s, const In& in, bool freeHandsOn = false) {
 inline bool GunAsleep(const State& s, const In& in) {
     const bool knife = in.weaponKnown ? in.knife : s.knifeWas;
     const int gear = in.weaponKnown ? (in.knife ? -1 : in.gear) : s.gearWas;
-    const bool up = ((knife || s.goingSince != 0) && KnifeDrawn(in)) || (!knife && gear >= 0 && gear < kGearCount && GearDrawn(in));
+    const bool up = in.ladder || in.gunDue || (knife && in.knifeDue) || ((knife || s.goingSince != 0) && KnifeDrawn(in)) || (!knife && gear >= 0 && gear < kGearCount && GearDrawn(in));
     return in.mode == Mode::kOn && in.handsOn && !in.bareArms && up && !in.gunProfile && !GunDrawn(in);
 }
 // What GunAsleep found up, for its line: the carried gear's name when that is the game's weapon (read now, or as last judged), else "the knife".
 inline const char* UpName(const State& s, const In& in) {
     const bool knife = in.weaponKnown ? in.knife : s.knifeWas;
     const int gear = in.weaponKnown ? (in.knife ? -1 : in.gear) : s.gearWas;
+    if (in.ladder && !(knife && KnifeDrawn(in)) && !(!knife && gear >= 0 && gear < kGearCount && GearDrawn(in)))
+        return "on a ladder: nothing";  // ("Hands: on a ladder: nothing up, no gun in hand: ...")
+    if (in.gunDue)
+        return "your gun not drawn yet: nothing";
     return !knife && gear >= 0 && gear < kGearCount ? kGear[gear].name : "the knife";
 }
 

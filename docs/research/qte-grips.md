@@ -327,7 +327,9 @@ live` between a set-aside line and the next count-again line, except in its last
 after the set-aside line (a scene, a prompt or a load before it starts the 10 s again). In a scene with the six still live a refusal names the
 quick-time event first (pausemenu.h and usepoint.h ask it before the scene), as before. A load says a count-again line only if the six are still read a
 second into it; otherwise the next line is a new set-aside line. With nobody in the headset none of this steps outside a weapon.txt `qtetest` window
-with the stand-in on (`QteAloneOn`): there `ReleaseAll` stores the flag false every frame anyway.
+with the stand-in on (`QteAloneOn`): there `ReleaseAll` stores the flag false every frame anyway. On 2026-12-16 (Comrades walked by a script with
+`qtetest 900`, missions/comrades.md section 10) the six stayed live 94.9 s after the corridor's fight and the set-aside line came 10 s into play; B, A
+and a free grip's click weren't tried.
 
 **No live off switch:** no weapon.txt word turns the rule off (`qtefight 0` would stop the grips answering fights too); a fault found in the game
 means a rebuild.

@@ -15,11 +15,16 @@
 
 #include "clumarks.h"
 #include "gunshaders.h"
+#include "irnvsight.h"
 #include "log.h"
+#include "offcentre.h"
+#include "scopeease.h"
 #include "scopeglare.h"
 #include "scopeview.h"
 #include "shadercache.h"
 #include "shaders.h"
+#include "thermalview.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -37,6 +42,8 @@ struct Constants {
     float marksAt[4];
     float sharpen[4];
     float second[12];
+    float ease[4];  // scopeease.h's (x 0: none of it)
+    float night[4];  // x 1: a night sight's glass (together mode's: togethersights.h)
 };
 
 std::atomic<float> g_sharpen{0.35f};
@@ -647,11 +654,26 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
         const bool lensSeen = toPixels(lensAt, atLens) && toPixels(edgeAt, atEdge);
         const float lensPixels = lensSeen ? std::hypot(atEdge[0] - atLens[0], atEdge[1] - atLens[1]) : 0.0f;
         const bool farSeen = toPixels(distant, atFar);
+        // (scopeease.h, weapon.txt "scopeease": what's seen in the middle of the glass, for every magnified sight but the Javelin's CLU, with a picture of its
+        // own alone: the eye's own picture has the scope's inside there. The glass's half width from this eye, a slope along its line, says how wide that
+        // picture has to be; how much this eye is at the scope, whether it's worth one.)
+        const bool eased = scopeease::On() && lens.power > scopeease::kPower && lens.marks != &clumarks::kMarks;
+        const float behind = (lensAt[0] - lens.eye[0]) * lens.scope[2] + (lensAt[1] - lens.eye[1]) * lens.scope[6] + (lensAt[2] - lens.eye[2]) * lens.scope[10];
+        const float spread = eased && behind > 0.001f ? std::fmin(lens.radius / behind, 1.0f) : 0.0f;
+        const float from[3] = {lens.eye[0] - lensAt[0], lens.eye[1] - lensAt[1], lens.eye[2] - lensAt[2]};
+        const float inScope[3] = {from[0] * lens.scope[0] + from[1] * lens.scope[4] + from[2] * lens.scope[8], from[0] * lens.scope[1] + from[1] * lens.scope[5] + from[2] * lens.scope[9], -behind};
+        // (A gun something pushes back to the eye: the glass counts, and is told, as far off as the hands hold it. scopeease.h, g_back.)
+        const float back = eased ? scopeease::g_back.load(std::memory_order_relaxed) : 0.0f, told = scopeease::Told(behind, back);
+        const float atScope = eased ? scopeease::AtScope(inScope, back) : 0.0f;
         // The sight being looked through is what the picture of its own is drawn along.
         if (lensPixels >= kLeastPixels && farSeen && lens.haveView) {
-            const float focal = 0.5f * viewport.Height * std::sqrt(lens.vp[4] * lens.vp[4] + lens.vp[5] * lens.vp[5] + lens.vp[6] * lens.vp[6]);
-            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, lensPixels, std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal,
-                                lens.magnified);
+            // (The y row's scale less its part along w: a picture drawn off-centre puts one there, offcentre.h; centred, its length as ever.)
+            const float focal = 0.5f * viewport.Height * offcentre::SplitRow(lens.vp + 4, lens.vp + 12, 1).scale;
+            const float offPixels = std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]) * told, widePixels = lensPixels * told;
+            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, widePixels, offPixels, lens.power, focal, lens.magnified, spread, atScope);
+            // (Either eye's while the picture's drawn: the one that doesn't look goes dark softly, and in the same look.)
+            const bool looked = scopeease::Looked(atScope, false) || (eased && scopeview::Showing());
+            thermalview::Note(lens, looked ? scopeease::Big(widePixels) : widePixels, looked ? scopeease::Off(offPixels) : offPixels, focal);
         }
         float secondRows[12];
         // (A lens magnified under 1.5 by its own word, the Javelin's CLU: its own picture as a magnified sight's. Every other lens as before.)
@@ -676,11 +698,13 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 c->CopySubresourceRegion(g.copy, 0, box.left, box.top, 0, target, 0, &box);
             Constants k{};
             k.sharpen[0] = g_sharpen.load(std::memory_order_relaxed);
-            k.sharpen[1] = lens.night ? 1.0f : 0.0f;
+            k.night[0] = lens.night ? 1.0f : 0.0f;
             k.size[2] = anything || ownPicture ? 0.0f : 1.0f;  // its line's nowhere in the picture: dark glass
             if (ownPicture)
                 std::memcpy(k.second, secondRows, sizeof(k.second));
             k.size[3] = g_ownGain.load(std::memory_order_relaxed);
+            if (eased && ownPicture)
+                k.ease[0] = 1.0f + scopeease::DarkFor(lens.eyeIndex), k.ease[1] = scopeease::kOpen, k.ease[2] = scopeease::kShut, k.ease[3] = scopeease::kRim;
             ID3D11ShaderResourceView* marks = lens.marks ? MapFor(lens.marks) : nullptr;
             if (marked)
                 *marked = marks != nullptr;
@@ -711,6 +735,8 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 k.middle[3] = lens.radius;
                 k.view[0] = viewport.TopLeftX, k.view[1] = viewport.TopLeftY, k.view[2] = viewport.Width, k.view[3] = viewport.Height;
                 k.size[0] = static_cast<float>(ownPicture ? scopeview::PictureSize() : desc.Width), k.size[1] = static_cast<float>(ownPicture ? scopeview::PictureSize() : desc.Height);
+                // A thermal sight's glass (thermalview.h, weapon.txt "thermal"): its look's numbers and its shader; null: the glass as ever.
+                ID3D11PixelShader* const thermalPs = thermalview::Fill(lens, ownPicture != nullptr, k.sharpen, k.marksAt) ? thermalview::Shader(device, ownPicture != nullptr) : nullptr;
                 c->UpdateSubresource(g.constants, 0, nullptr, &k, 0, 0);
                 // The game's state, kept till End: only what the pixel side needs. The disc's own vertex shader, input and depth test stay as they are.
                 Kept& kept = t_kept;
@@ -720,7 +746,7 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 c->PSGetConstantBuffers(0, 1, &kept.cb);
                 c->OMGetBlendState(&kept.blend, kept.factor, &kept.mask);
 
-                c->PSSetShader(ownPicture ? g.ownPs : g.ps, nullptr, 0);
+                c->PSSetShader(thermalPs ? thermalPs : ownPicture ? g.ownPs : g.ps, nullptr, 0);
                 ID3D11ShaderResourceView* views[2] = {ownPicture ? ownPicture : g.copyView, marks};
                 c->PSSetShaderResources(0, 2, views);
                 ID3D11SamplerState* samplers[2] = {g.sampler, g.marksSampler};
@@ -992,8 +1018,32 @@ ID3D11ShaderResourceView* CluMap(ID3D11Device* device) {
     return view;
 }
 
+// The night sight's cross (irnvsight.h) when it waits among the maps: the mod's own, made on the CPU, never left to the game's sheet.
+static void ThermalMaps() {
+    const auto waiting = [](const Map& m) { return m.marks == &irnvsight::kMarks && !m.view && !m.failed; };
+    {
+        std::lock_guard lock(g_pendingMutex);
+        if (std::none_of(g_maps.begin(), g_maps.end(), waiting))
+            return;
+    }
+    ID3D11Device* device = nullptr;
+    if (g.ps)
+        g.ps->GetDevice(&device);
+    ID3D11ShaderResourceView* const view = device ? thermalview::MarksMap(device) : nullptr;
+    SafeRelease(device);
+    std::lock_guard lock(g_pendingMutex);
+    for (Map& m : g_maps)
+        if (waiting(m)) {
+            m.view = view;
+            m.failed = !view;
+        }
+}
+
 void OnFrame() {
     GlareFrame();  // (weapon.txt "scopeglare": scopeglare.h)
+    if (togetherpolicy::On(togetherpolicy::Feature::kGameLights))
+        thermalview::Frame();
+    ThermalMaps();
     // A sight's markings wanted for the first time: the Javelin CLU's whenever they're waiting, wherever they stand among the maps (a sight still
     // waiting for the game's sheet never holds them back: they need none), and the first other sight's waiting, as always (clumarks::WantedNow).
     clumarks::Wanted now;

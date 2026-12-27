@@ -269,7 +269,7 @@ void RowWiring() {
     const bool order = read != std::string::npos && seat != std::string::npos && crouch != std::string::npos && read < seat && read < crouch &&
                        loopEnd != std::string::npos && loopEnd > crouch && select != std::string::npos && select < loopEnd &&
                        // (Together mode: the left X opens the menu and B held is the view's, so the step is the campaign's alone.)
-                       Has(input, "    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)\n        PauseStep(bAsRead);");
+                       Has(input, "    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether) {\n        PauseStep(bAsRead);");
     const size_t release = input.find("void ReleaseAll(");
     const bool letGo = release != std::string::npos && input.find("if (pausemenu::LetGo(g_pause)) {", release) < input.find("\n}\n", release);
     // Escape no action's key: BindingOf has no case for it (sent as itself), and the mod's own keys never include it.

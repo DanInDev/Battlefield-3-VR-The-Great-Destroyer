@@ -10,8 +10,10 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "eyefx.h"
+#include "fullcamrun.h"
 #include "log.h"
 #include "overlay.h"
 #include "scopeview.h"
@@ -153,7 +155,74 @@ void SetMode(int mode) {
                                    : "the view rays made from each eye's own camera always (skyrays 2: a test)");
 }
 
-bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void(UINT, UINT)>& draw) {
+// skyrays 2 (a test) only, once a run: the game's own six corners (its vertex buffer at the draw's first vertex) and the rows its sky shader reads, beside
+// the mod's own rays at the same corners, in the log: where the two differ says what the mod has wrong. Copies made readable for this one look.
+void LookOnce(ID3D11DeviceContext* ctx, ID3D11Buffer* constants, UINT first, UINT start, const float eyeNumbers[4]) {
+    ID3D11Device* device = nullptr;
+    ctx->GetDevice(&device);
+    if (!device)
+        return;
+    const auto copyOf = [&](ID3D11Buffer* b, std::vector<uint8_t>& out) {
+        D3D11_BUFFER_DESC d;
+        b->GetDesc(&d);
+        D3D11_BUFFER_DESC s{};
+        s.ByteWidth = d.ByteWidth;
+        s.Usage = D3D11_USAGE_STAGING;
+        s.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Buffer* staging = nullptr;
+        if (FAILED(device->CreateBuffer(&s, nullptr, &staging)))
+            return false;
+        ctx->CopyResource(staging, b);
+        D3D11_MAPPED_SUBRESOURCE m{};
+        const bool ok = SUCCEEDED(ctx->Map(staging, 0, D3D11_MAP_READ, 0, &m));
+        if (ok) {
+            out.assign(static_cast<const uint8_t*>(m.pData), static_cast<const uint8_t*>(m.pData) + d.ByteWidth);
+            ctx->Unmap(staging, 0);
+        }
+        staging->Release();
+        return ok;
+    };
+    std::vector<uint8_t> cb, vb;
+    const size_t at = size_t(first) * 16 + 304;
+    if (copyOf(constants, cb) && cb.size() >= at + 80) {
+        float rows[5][4];
+        std::memcpy(rows, cb.data() + at, sizeof(rows));
+        for (int r = 0; r < 5; ++r)
+            Log("Sky look: the sky shader's row %d (offset %u): %.5g %.5g %.5g %.5g", 19 + r, unsigned(at + 16 * r), rows[r][0], rows[r][1], rows[r][2], rows[r][3]);
+        Log("Sky look: the eye's numbers (b1): %.5f %.5f %.5f", eyeNumbers[0], eyeNumbers[1], eyeNumbers[2]);
+        const float corners[6][2] = {{-1, 1}, {1, 1}, {-1, -1}, {-1, -1}, {1, 1}, {1, -1}};
+        for (const auto& c : corners) {
+            float ray[3];
+            eyefx::SkyRay(rows, rows[4], eyeNumbers, c[0], c[1], ray);
+            Log("Sky look: the mod's ray at (%+.0f, %+.0f): %.5f %.5f %.5f", c[0], c[1], ray[0], ray[1], ray[2]);
+        }
+    } else
+        Log("Sky look: the sky shader's constants not read (%zu bytes, rows at %zu)", cb.size(), at);
+    ID3D11Buffer* buffer = nullptr;
+    UINT stride = 0, offset = 0;
+    ctx->IAGetVertexBuffers(0, 1, &buffer, &stride, &offset);
+    if (buffer && stride >= 4 && stride <= 256 && copyOf(buffer, vb)) {
+        Log("Sky look: the game's vertex buffer: %zu bytes, stride %u, offset %u, first vertex %u", vb.size(), stride, offset, start);
+        for (UINT v = 0; v < 6; ++v) {
+            const size_t from = size_t(offset) + size_t(start + v) * stride;
+            if (from + stride > vb.size())
+                break;
+            char line[400] = "";
+            for (UINT k = 0; k < stride / 4 && k < 12; ++k) {
+                float f;
+                std::memcpy(&f, vb.data() + from + 4 * k, 4);
+                std::snprintf(line + std::strlen(line), sizeof(line) - std::strlen(line), " %.5g", f);
+            }
+            Log("Sky look: the game's vertex %u:%s", v, line);
+        }
+    } else
+        Log("Sky look: the game's vertex buffer not read (%s, stride %u)", buffer ? "there" : "none", stride);
+    if (buffer)
+        buffer->Release();
+    device->Release();
+}
+
+bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void(UINT, UINT)>& draw, UINT start) {
     const int mode = g_mode.load(std::memory_order_relaxed);
     if (mode <= 0 || count != 6 || scopeview::Drawing() || (mode == 1 && !OffCentreNow()))
         return false;
@@ -166,7 +235,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void(UINT, U
         return false;
     // Which eye's scene this is (its picture not yet on the window), its angle and its window's move (views.cpp wrote them into its cameras).
     const int eye = overlay::EyePicturesSoFar();
-    const float fov = views::RenderedFov();
+    const float fov = views::DrawnFov();
     if ((eye != 0 && eye != 1) || !(fov > 0.2f && fov < 3.0f)) {
         Refuse(kNoEye);
         return false;
@@ -179,7 +248,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void(UINT, U
             return false;
         }
     }
-    float eyeNumbers[4] = {std::tan(0.5f * fov), 0.0f, 0.0f, 0.0f};
+    float eyeNumbers[4] = {std::tan(0.5f * fullcamrun::TrueFov(fov)), 0.0f, 0.0f, 0.0f};
     views::OffCentre(eye, eyeNumbers[1], eyeNumbers[2]);  // (false: centred, 0 0)
     {
         // Depth off altogether, as the sky is drawn (logged "depth off"): with it on, even compared ALWAYS, writes would put the mod's depth of 0 there.
@@ -293,6 +362,9 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void(UINT, U
     D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
     ctx->IAGetPrimitiveTopology(&topology);
 
+    static std::atomic<bool> s_looked{false};
+    if (mode == 2 && !s_looked.exchange(true))
+        LookOnce(ctx, constants, part ? first : 0, start, eyeNumbers);
     ctx->UpdateSubresource(g_eyeBuffer, 0, nullptr, eyeNumbers, 0, 0);
     ctx->VSSetShader(ours, nullptr, 0);
     if (part)

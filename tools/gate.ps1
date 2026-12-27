@@ -109,10 +109,15 @@ try {
 			# one after another beside them (two never share a file at one time), and those that time something alone at the end. Told by each one's source.
 			$source = @{}
 			foreach ($m in [regex]::Matches((Get-Content (Join-Path $root 'CMakeLists.txt') -Raw), 'add_executable\(([A-Za-z0-9_]+test)\s+(tools/\S+?\.cpp)')) { $source[$m.Groups[1].Value] = $m.Groups[2].Value }
+			# Named here: minutes of simulated walking whose clock can't fail them beside others. slideguntest only prints its time; guntopstest T1 takes the
+			# least of 40 turns against 1500 us. Begun first, so the short ones fill the lanes beside them.
+			$beside = @('slideguntest', 'guntopstest')
+			$tests = @($tests | Where-Object { $_ -in $beside }) + @($tests | Where-Object { $_ -notin $beside })
 			$lane = @{}
 			foreach ($test in $tests) {
 				$text = if ($source[$test]) { Get-Content (Join-Path $root $source[$test]) -Raw } else { '' }
-				$lane[$test] = if (-not $text -or $text -match 'loadscale\.h|steady_clock|high_resolution_clock|QueryPerformanceCounter|GetTickCount|timeGetTime|\bSleep\(|sleep_for') { 'alone' }
+				$lane[$test] = if ($test -in $beside) { 'free' }
+					elseif (-not $text -or $text -match 'loadscale\.h|steady_clock|high_resolution_clock|QueryPerformanceCounter|GetTickCount|timeGetTime|\bSleep\(|sleep_for') { 'alone' }
 					elseif ($text -match 'fopen(_s)?\([^;]*"[wa]|ofstream|CreateFile|CreateProcess|CreateDirectory|create_director|MoveFile|WriteAll|remove\(|DeleteFile|CopyFile|_putenv|SetEnvironment|CreateMutex|CreateEvent|CreateNamedPipe|\bbind\(|system\(') { 'files' }
 					else { 'free' }
 			}
@@ -176,6 +181,8 @@ try {
 					Write-Host "      $test passes now: remove its line from tools\gate-known.txt ($($k.Why))"
 				}
 			}
+			$slow = @($done.Values | Sort-Object Seconds -Descending | Select-Object -First 10 | ForEach-Object { "$($_.Test) $($_.Seconds)" })
+			Write-Host "      slowest, seconds: $($slow -join ', ')"
 			if ($problems) { $problems + "logs: build-gate\gate-tests\<test>.txt" }
 		}
 	}

@@ -3,8 +3,8 @@
 // hands.cpp runs (src/handmag.cpp), and the places in the sources that carry it (docs/research/street-guns.md). The street guns' template
 // (tools/sg553test.cpp, tools/streetrec.h), the gun one GunSpec. Each check prints PASS or FAIL, SKIP with the command that makes what it reads, or
 // UNPROVEN (what only the game in play proves); then the totals. The exit code is the number failed. Reads only (but --rest).
-//   T1  every fitted table of the gun (its magazine's hold and fingers, its handle's): each turn's determinant within 0.001 of 1 (bareholdtest h9a's
-//       rule), the holds rigid
+//   T1  every fitted table of the gun (its magazine's hold and fingers, its handle's, the left's and the right's): each turn's determinant within 0.001
+//       of 1 (bareholdtest h9a's rule), the holds rigid
 //   T2  the rows themselves: its magazine's block every named place, its back edges in order, its own fitted hands; the AK family's block without a
 //       bolt catch (no button, a fresh one knocks it out, rocked in its 22 degrees, not straight, no way, no kick of its lever); its handle folded
 //       forward of its hinge, swung 90 degrees out to the left about it; its sights its irons' dots' line at the muzzle's distance, its zoomed eye
@@ -44,9 +44,14 @@
 //   B2  either hand: a fresh one from the belly near the empty well goes home by itself
 //   B3  either hand: a fresh one swept into the seated one at 2 m/s knocks it out (the Afghan flick); at 0.4 m/s it only touches
 //   B4  either hand: X does nothing to it (no button: the game's own reload, held); its back edges what a fresh one strikes
-//   B5  either hand: the handle on top taken (over the top: no hand from below), swung out by the rows' 90 degrees within 0.1 s, drawn its whole
-//       travel (10.5 cm), let go: a round chambered, swung home; drawn 3.6 cm (under half): none; 6.0 cm (past half): one
+//   B5  either hand: the handle on top taken (over the top: no hand from below), swung out by the rows' 90 degrees within 0.1 s, to the gun's left for
+//       the left and to its right for the right, drawn its whole travel (10.5 cm), let go: a round chambered, swung home from the side it's out on, never
+//       through to the other; drawn 3.6 cm (under half): none; 6.0 cm (past half): one; the fingers on it that hand's own table's every frame
+//   B6  the right's pull the left's mirror image: the handle's tip as it's drawn mirrored to 0.3 mm with the hand all on it, the glove's hand's middle to
+//       5 mm (its table's its own: the right glove's mesh isn't the left's mirrored); the left's after it swings it to the left again
 //   B7  the right's hold on the magazine the left's mirrored about its middle
+//   B8  the hands changed over in the middle of a pull, 6 cm back, either way round: the last hand's handle let go of on that frame (a round chambered)
+//       and home from the side it's out on, never through to the other; the new hand on it, at once or once it's home, never has it on the last one's side
 //   S1  skin.cpp: the row of its header's constants (its reload's note), its HeldMagBones with the carrier drawn with the handle from their rests, the
 //       word's nine sites (its default g36crows::kOnByDefault in the flag, its reset and a read with no line, never a bare true, false, 1 or 0; its change
 //       line saying "the default" by it), kStreetGuns' row, kHeldParts' dots row, kHeldEyes' row, its scatter row and both asserts (the chain after the
@@ -62,6 +67,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -149,8 +155,10 @@ void T1() {
     const Table tables[] = {
         {"kG36cHold", magposes::kG36cHold, 1, true},
         {"kG36cLeverHold", magposes::kG36cLeverHold, 1, true},
+        {"kG36cLeverRightHold", magposes::kG36cLeverRightHold, 1, true},
         {"kG36cFingers", magposes::kG36cFingers[0], handpose::kBones, false},
         {"kG36cLeverFingers", magposes::kG36cLeverFingers[0], handpose::kBones, false},
+        {"kG36cLeverRightFingers", magposes::kG36cLeverRightFingers[0], handpose::kBones, false},
     };
     float worstDet = 0.0f, worstTurn = 0.0f;
     const char* worstName = "none";
@@ -184,11 +192,14 @@ void T2() {
     back = back && kBack[0][0] > kBack[1][0] && kBack[1][0] > kBack[2][0] && kBack[0][0] == kLowestLip && kBase[1] == kBack[2][0] &&
            std::fabs(kBase[2] - kBack[2][1]) < 0.001f && kBase[0] == kTop[0] && kRelease[2] < kBack[0][1];
     const bool hands = g.hold == magposes::kG36cHold && g.fingers == magposes::kG36cFingers && g.leverHold == magposes::kG36cLeverHold &&
-                       g.leverFingers == magposes::kG36cLeverFingers && g.leverUnderHold == nullptr && g.leverUnderFingers == nullptr && kReloadMeasured;
+                       g.leverFingers == magposes::kG36cLeverFingers && g.leverUnderHold == nullptr && g.leverUnderFingers == nullptr && kReloadMeasured &&
+                       g.rightLever[0].hold == magposes::kG36cLeverRightHold && g.rightLever[0].fingers == magposes::kG36cLeverRightFingers &&
+                       g.rightLever[1].hold == nullptr;
     const bool ak = !g.button && !g.noKnock && !g.boltCatch && !g.straight && std::fabs(g.rockIn - kRockInDegrees * kDegree) < 1e-6f && g.kickLever == 0.0f &&
                     g.belt == nullptr && g.leverNotch == 0.0f && !g.wide && g.way == nullptr;
     // Its handle: folded forward of its hinge (its tip 4 cm ahead of it), swung 90 degrees out to the gun's left (+x) about it.
     const bool handle = g.leverSwing == kHandleSwing && Near(kHandleSwing, 90.0f * kDegree, 1e-5f) && g.leverPivot[0] == kHandlePivot[0] &&
+                        handmag::SwingSide(g, 0) == 1.0f && handmag::SwingSide(g, 1) == -1.0f &&
                         g.leverPivot[1] == kHandlePivot[1] && kHandleTip[2] > kHandlePivot[1] && Near(kHandleTip[2] - kHandlePivot[1], 0.040f, 0.002f) &&
                         kHandlePivot[1] > kHandleRest[2] && kHandleTravel > kLookBack;
     // Its sights: its dots' line at the muzzle's distance and side, its rear dots then the front dot behind the muzzle; its zoomed eye behind kRearZ.
@@ -926,41 +937,56 @@ void B4(int side) {
 }
 
 struct Rack {
-    bool taken = false, let = false, charged = false, home = false;
-    float back = 0.0f, swing = 0.0f, swungIn = 0.0f;
+    bool taken = false, let = false, charged = false, home = false, own = false;  // own: this hand's fingers on it its own table's, every frame
+    float back = 0.0f, swing = 0.0f, swungIn = 0.0f, other = 0.0f;  // swing: the most to this hand's side (the left's the gun's left, the right's its right), other: to the other
     int swungAt = -1;
+    std::vector<std::array<float, 8>> path;  // a frame each: the handle's tip as it's drawn (on the gun), the glove's hand's middle (on the gun), its blend, how far back
 };
-// The handle on top taken over the top (the hand's middle 3 cm out to the gun's left of its tip, a fist, the back of the hand up), drawn straight back
-// 4 mm a frame, let go.
-Rack DrawHandle(int side, int frames) {
-    Reset(side);
+// The handle on top taken over the top (the hand's middle 3 cm out to the gun's left of its tip, the right's to its right, a fist, the back of the hand
+// up), drawn straight back 4 mm a frame, let go.
+Rack DrawHandle(int side, int frames, bool fresh = true) {
+    if (fresh)
+        Reset(side);
     handmag::Frame f = Base(side);
-    const float at[3] = {kKnob[0] + 0.03f, kKnob[1], kKnob[2]};
+    const float way = side == 1 ? -1.0f : 1.0f;
+    const float at[3] = {way * (kKnob[0] + 0.03f), kKnob[1], kKnob[2]};
     GloveAtKnob(side, at, f.glove);
     handmag::Update(f);
     f.trigger = 1.0f;
     Rack k;
     handmag::Result r = handmag::Update(f);
+    const float(*const table)[12] = side == 1 ? magposes::kG36cLeverRightFingers : magposes::kG36cLeverFingers;
     k.taken = r.leverTaken;
-    k.swing = r.leverSwing;
-    if (k.swing >= kHandleSwing - 1e-4f)
-        k.swungAt = 0;
+    k.own = true;
+    const auto swung = [&](const handmag::Result& now, int i) {
+        k.own = k.own && now.leverFingers == table;
+        k.swing = std::max(k.swing, way * now.leverSwing);
+        k.other = std::max(k.other, -way * now.leverSwing);
+        if (k.swungAt < 0 && way * now.leverSwing >= kHandleSwing - 1e-4f)
+            k.swungAt = i;
+        // (The tip turned about the hinge and drawn back, as skin.cpp's PullLever draws the handle's bone.)
+        const float c = std::cos(now.leverSwing), s = std::sin(now.leverSwing), dx = kHandleTip[0] - kHandlePivot[0], dz = kHandleTip[2] - kHandlePivot[1];
+        float middle[3] = {}, onGun[3] = {};
+        Apply(now.glove, kHandInGlove[side], middle);
+        ToGun(middle, onGun);
+        k.path.push_back({kHandlePivot[0] + c * dx + s * dz, kHandleTip[1], kHandlePivot[1] - s * dx + c * dz - now.leverBack, onGun[0], onGun[1], onGun[2], now.gloveBlend, now.leverBack});
+    };
+    swung(r, 0);
     for (int i = 1; i <= frames; ++i) {
         const float back[3] = {at[0], at[1], at[2] - 0.004f * i};
         GloveAtKnob(side, back, f.glove);
         r = handmag::Update(f);
         k.back = r.leverBack;
-        k.swing = std::max(k.swing, r.leverSwing);
-        if (k.swungAt < 0 && r.leverSwing >= kHandleSwing - 1e-4f)
-            k.swungAt = i;
+        swung(r, i);
     }
     f.trigger = 0.0f;
     r = handmag::Update(f);
     k.let = r.leverLet, k.charged = r.charged;
-    float last = r.leverBack, swing = r.leverSwing;
+    float last = r.leverBack, swing = way * r.leverSwing;
     for (int i = 0; i < 24; ++i) {
         const handmag::Result h = handmag::Update(f);
-        last = h.leverBack, swing = h.leverSwing;
+        last = h.leverBack, swing = way * h.leverSwing;
+        k.other = std::max(k.other, -swing);
     }
     k.home = last == 0.0f;
     k.swungIn = swing;
@@ -969,16 +995,34 @@ Rack DrawHandle(int side, int frames) {
 void B5(int side) {
     const Rack all = DrawHandle(side, 30), short9 = DrawHandle(side, 9), past15 = DrawHandle(side, 15);
     char what[500];
-    std::snprintf(what, sizeof(what), "the %s hand's trigger at the handle's tip on top: taken %d, swung out %.1f degrees (the rows' %.0f) by frame %d (0.1 s: 7 wanted), "
-                                      "drawn %.1f mm (its travel %.1f), let go: a round chambered %d, the handle home %d and swung in (%.1f degrees) %d; drawn %.0f mm: "
-                                      "none %d; drawn %.0f mm (past half): one %d",
-                  kSide[side], all.taken, all.swing / kDegree, kHandleSwing / kDegree, all.swungAt, all.back * 1000.0f, kHandleTravel * 1000.0f,
-                  all.let && all.charged, all.home, all.swungIn / kDegree, all.swungIn <= 0.01f, short9.back * 1000.0f, short9.let && !short9.charged,
-                  past15.back * 1000.0f, past15.let && past15.charged);
-    Check(all.taken && Near(all.swing, kHandleSwing, 1e-4f) && all.swungAt >= 0 && all.swungAt <= 7 && Near(all.back, kHandleTravel, 0.002f) && all.let &&
-              all.charged && all.home && all.swungIn <= 0.01f && short9.taken && short9.let && !short9.charged && past15.taken && past15.let && past15.charged &&
-              short9.back < kHandleTravel * 0.5f && past15.back > kHandleTravel * 0.5f,
+    std::snprintf(what, sizeof(what), "the %s hand's trigger at the handle's tip on top: taken %d, its fingers on it its own table's %d, swung out %.1f degrees to the gun's %s (the "
+                                      "rows' %.0f) by frame %d (0.1 s: 7 wanted), %.1f to the other side; drawn %.1f mm (its travel %.1f), let go: a round chambered %d, the handle home %d and swung in (%.1f "
+                                      "degrees) %d; drawn %.0f mm: none %d; drawn %.0f mm (past half): one %d",
+                  kSide[side], all.taken, all.own, all.swing / kDegree, kSide[side], kHandleSwing / kDegree, all.swungAt, all.other / kDegree, all.back * 1000.0f,
+                  kHandleTravel * 1000.0f, all.let && all.charged, all.home, all.swungIn / kDegree, all.swungIn <= 0.01f, short9.back * 1000.0f,
+                  short9.let && !short9.charged, past15.back * 1000.0f, past15.let && past15.charged);
+    Check(all.taken && all.own && Near(all.swing, kHandleSwing, 1e-4f) && all.other <= 0.0f && all.swungAt >= 0 && all.swungAt <= 7 && Near(all.back, kHandleTravel, 0.002f) &&
+              all.let && all.charged && all.home && all.swungIn <= 0.01f && short9.taken && short9.let && !short9.charged && past15.taken && past15.let &&
+              past15.charged && short9.back < kHandleTravel * 0.5f && past15.back > kHandleTravel * 0.5f,
           "B5", what);
+}
+void B6() {
+    const Rack left = DrawHandle(0, 30), right = DrawHandle(1, 30), after = DrawHandle(0, 15, false);
+    float tip = 0.0f, hand = 0.0f;
+    int frames = 0;
+    for (size_t i = 0; i < left.path.size() && i < right.path.size(); ++i) {
+        const std::array<float, 8>&l = left.path[i], &r = right.path[i];
+        if (l[6] < 1.0f || r[6] < 1.0f || static_cast<int>(i) < left.swungAt)  // (the hands all on it, the handle all the way out: the right's is sooner)
+            continue;
+        ++frames;
+        const float lt[3] = {-l[0], l[1], l[2]}, lh[3] = {-l[3], l[4], l[5]};
+        tip = std::max(tip, Distance(lt, &r[0])), hand = std::max(hand, Distance(lh, &r[3]));
+    }
+    char what[420];
+    std::snprintf(what, sizeof(what), "the handle by the right against the left's, mirrored across the gun's middle, %d frames: its tip %.2f mm apart at most (0.3), the hand's middle "
+                                      "%.1f (5); the left's right after the right's: out %.1f degrees to the left, %.1f to the right",
+                  frames, tip * 1000.0f, hand * 1000.0f, after.swing / kDegree, after.other / kDegree);
+    Check(frames > 20 && tip <= 0.0003f && hand <= 0.005f && after.taken && Near(after.swing, kHandleSwing, 1e-4f) && after.other <= 0.0f, "B6", what);
 }
 
 void B7() {
@@ -995,6 +1039,67 @@ void B7() {
     std::snprintf(what, sizeof(what), "the hands' middles on the seated magazine: left (%.4f %.4f %.4f), right (%.4f %.4f %.4f): mirrored about its middle x %.4f",
                   lg[0], lg[1], lg[2], rg[0], rg[1], rg[2], middle);
     Check(Near(lg[0] - middle, middle - rg[0], 0.002f) && Near(lg[1], rg[1], 0.002f) && Near(lg[2], rg[2], 0.002f), "B7", what);
+}
+
+// The handle drawn 6 cm by the last hand, then the other hand fed: at once (the module's own let-go), or the frame after the last one's is dropped
+// (hands.cpp's dropHeld: no longer the hand at work), its trigger pulled at its tip the frame after that, or once the handle's home.
+struct Over {
+    bool let = false, fromLast = false, home = false, taken = false, own = true;
+    float through = 0.0f, wrong = 0.0f, out = 0.0f;  // radians: past the middle on its way home; on the last hand's side with the new one on it; out to the new one's
+};
+Over ChangeOver(int last, bool dropped, bool atOnce) {
+    const int now = 1 - last;
+    const float way = now == 1 ? -1.0f : 1.0f;
+    const float at[3] = {way * (kKnob[0] + 0.03f), kKnob[1], kKnob[2]};
+    Reset(last);
+    handmag::Frame f = Base(last);
+    for (int i = -2; i <= 15; ++i) {
+        const float back[3] = {-at[0], at[1], at[2] - 0.004f * std::max(i, 0)};
+        GloveAtKnob(last, back, f.glove);
+        f.trigger = i < -1 ? 0.0f : 1.0f;
+        handmag::Update(f);
+    }
+    Over o;
+    const auto swung = [&](const handmag::Result& r) { (o.taken ? o.wrong : o.through) = std::max(o.taken ? o.wrong : o.through, (o.taken ? -way : way) * r.leverSwing); };
+    const auto letGo = [&](const handmag::Result& r) { o.let = r.leverLet && r.charged, o.fromLast = r.side == last && -way * r.leverSwing >= kHandleSwing - 1e-4f; };
+    if (dropped) {
+        f.dropHeld = true;
+        letGo(handmag::Update(f));
+    }
+    f = Base(now);
+    GloveAtKnob(now, at, f.glove);
+    handmag::Result r = handmag::Update(f);
+    if (!dropped)
+        letGo(r);
+    swung(r);
+    for (int i = 0; i < (atOnce ? 0 : 8); ++i)
+        swung(r = handmag::Update(f));
+    o.home = atOnce || (r.leverSwing == 0.0f && r.leverBack == 0.0f);
+    f.trigger = 1.0f;
+    const float(*const table)[12] = now == 1 ? magposes::kG36cLeverRightFingers : magposes::kG36cLeverFingers;
+    for (int i = 0; i < 20; ++i) {
+        r = handmag::Update(f);
+        o.taken = o.taken || r.leverTaken;
+        o.own = o.own && r.leverFingers == table;
+        swung(r);
+        o.out = std::max(o.out, way * r.leverSwing);
+    }
+    return o;
+}
+void B8() {
+    int right = 0;
+    Over worst;
+    for (int i = 0; i < 8; ++i) {
+        const Over o = ChangeOver(i & 1, (i & 2) != 0, (i & 4) != 0);
+        right += o.let && o.fromLast && o.home && o.taken && o.own && o.through <= 0.0f && o.wrong <= 0.0f && Near(o.out, kHandleSwing, 1e-4f);
+        worst.through = std::max(worst.through, o.through), worst.wrong = std::max(worst.wrong, o.wrong);
+    }
+    char what[500];
+    std::snprintf(what, sizeof(what), "the hands changed over with the handle 60 mm back (from either, the last one's dropped first or not, the new one's trigger at once or once it's "
+                                      "home): let go of there, a round chambered, home from its own side (%.1f degrees past the middle), then out to the new hand's, its own "
+                                      "fingers on it (%.1f on the last one's side) %d of 8",
+                  worst.through / kDegree, worst.wrong / kDegree, right);
+    Check(right == 8, "B8", what);
 }
 
 // ---------------------------------------------------------------- S: the sources
@@ -1190,7 +1295,9 @@ int main(int argc, char** argv) {
         B4(side);
         B5(side);
     }
+    B6();
     B7();
+    B8();
     S1(src);
     S2(src);
     return Totals("g36ctest");

@@ -21,7 +21,7 @@ namespace jngrows {
 inline constexpr unsigned kBody = 17481, kBodyStart = 0, kDepth = 17481, kDepthStart = 17481;
 inline constexpr int kFrameBone = 3, kTriggerBone = 0, kHandleBone = 2, kMagBone = 1, kDepthMag = 1, kDepthRound = -1, kDepthFrame = 3;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 560 m/s. Its two vaults aren't in it: 5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 54;
+inline constexpr size_t kSpreadRow = 56;
 inline constexpr float kSpeed = 560.0f;
 inline constexpr const char* kShape = "jng";
 

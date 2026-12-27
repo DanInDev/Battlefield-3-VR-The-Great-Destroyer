@@ -22,7 +22,7 @@ inline constexpr unsigned kRoundsCount = 2808, kRoundsStart = 0;
 inline constexpr int kFrameBone = 0, kHammerBone = 1, kBarrelBone = 2, kLoaderBone = 3, kCylinderBone = 4, kRoundsBone = 0, kCaseBones = 5;
 inline constexpr int kDepthFrame = 6;  // its depth pass's bones: the body's from here on, the cartridges' under it
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 370 m/s. Its two vaults aren't in it: 2.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 57;
+inline constexpr size_t kSpreadRow = 59;
 inline constexpr float kSpeed = 370.0f;
 inline constexpr const char* kShape = "mp412";
 

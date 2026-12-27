@@ -34,15 +34,23 @@ struct Values {
     float snapPerMetre = 0.1f, snapMost = 0.25f;
     int snapSound = 1;
     bool lowSqueeze = false;  // the column only for a squeeze closed with the hand already lowered
+    int m320Alone = -1;       // "m320alone 0|1": -1 no line (launchers.h's switch)
+    bool m320Dry = false;     // "m320dry 1"
     int dpadEject = 1;        // the Frame's left D-pad right: 0 nothing, 1 X with the gun in the left hand by its pistol grip, 2 X whoever holds it
     bool aEject = true;       // the right A on the Touch family and the Index: X's job with the gun in the right hand by its pistol grip (ejectkey.h)
     bool roundsFire = false;  // "fire 1": a test round's trigger pulls may fire real rounds (none by default)
+    float burstAt = -1.0f;    // "burst s n": a test round's pictures from s seconds into it (under 0: none), n frames from each to the next
+    int burstEvery = 1;
+    bool live = false;        // "live" (or "live 1"): a test round's grenades go off (duds by default, and by "live 0")
 };
 
 Values g_now;
+std::atomic<int> g_m320Alone{-1};
+std::atomic<bool> g_m320Dry{false};
 std::atomic<int> g_dpadEject{1};  // g_now's, for input.cpp (its Sync reads it)
 std::atomic<bool> g_aEject{true};  // (the same)
 bool g_read = false;  // the first read logs the whole state, later ones what changed
+unsigned g_reads = 0;  // how many times it's been read
 
 float Clamp(float v, float lo, float hi, float otherwise) {
     return std::isfinite(v) ? std::fmin(std::fmax(v, lo), hi) : otherwise;
@@ -144,6 +152,18 @@ void Parse(FILE* f, Values& v) {
             v.aEject = n != 0;
         else if (std::strncmp(line, "fire", 4) == 0 && sscanf_s(line + 4, "%d", &n) == 1)
             v.roundsFire = n == 1;
+        else if (std::strncmp(line, "m320alone", 9) == 0 && sscanf_s(line + 9, "%d", &n) == 1)
+            v.m320Alone = n != 0 ? 1 : 0;
+        else if (std::strncmp(line, "m320dry", 7) == 0 && sscanf_s(line + 7, "%d", &n) == 1)
+            v.m320Dry = n == 1;
+        else if (std::strncmp(line, "burst", 5) == 0) {
+            const int got = sscanf_s(line + 5, "%f %d", &a[0], &n);
+            if (got >= 1 && std::isfinite(a[0]) && a[0] >= 0.0f) {
+                v.burstAt = std::fmin(a[0], 120.0f);
+                v.burstEvery = got >= 2 ? (n < 1 ? 1 : n > 72 ? 72 : n) : 1;
+            }
+        } else if (std::strncmp(line, "live", 4) == 0)
+            v.live = sscanf_s(line + 4, "%d", &n) != 1 || n != 0;
     }
 }
 
@@ -209,6 +229,14 @@ void LogChanges(const Values& was, const Values& v, bool all) {
     if ((all && v.roundsFire) || (!all && v.roundsFire != was.roundsFire))
         Log(v.roundsFire ? "Free hands: a test round's trigger pulls fire real rounds (fire 1), only with two hands on the gun and the head 45 degrees down"
                          : "Free hands: a test round's trigger pulls fire nothing (fire 0)");
+    if ((all && v.m320Alone >= 0) || (!all && v.m320Alone != was.m320Alone))
+        Log(v.m320Alone < 0    ? "Free hands: the grenade launcher's grip alone as weapon.txt \"launchers\" says (no m320alone line)"
+            : v.m320Alone != 0 ? "Free hands: the grenade launcher fires from its own grip alone too, by either hand (m320alone 1)"
+                               : "Free hands: the grenade launcher fires only with a hand on the rifle's pistol grip (m320alone 0)");
+    if ((all && v.m320Dry) || (!all && v.m320Dry != was.m320Dry))
+        Log(v.m320Dry ? "Free hands: the grenade launcher's pulls dry: its kick only, no grenade (m320dry 1)" : "Free hands: the grenade launcher's pulls fire (m320dry 0)");
+    if ((all && v.live) || (!all && v.live != was.live))
+        Log(v.live ? "Free hands: a test round's grenades go off (live)" : "Free hands: a test round's grenades are duds");
     // (Never "Free hands: on" or "off" at their start: the films wait for those words. The last "Free hands: guns:" line is the state.)
     if (v.gunsUnknown && (all || !was.gunsUnknown))
         Log("Free hands: \"guns\" takes m416 or all: every gun stays on");
@@ -251,9 +279,12 @@ void Read() {
     }
     LogChanges(g_now, v, !g_read);
     g_now = v;
+    g_m320Alone = v.m320Alone;
+    g_m320Dry = v.m320Dry;
     g_dpadEject = v.dpadEject;
     g_aEject = v.aEject;
     g_read = true;
+    ++g_reads;
 }
 
 bool On() { return g_now.on; }
@@ -302,10 +333,22 @@ int SnapSound() { return g_now.snapSound; }
 
 bool LowSqueeze() { return g_now.lowSqueeze; }
 
+int M320Alone() { return g_m320Alone.load(std::memory_order_relaxed); }
+bool M320Dry() { return g_m320Dry.load(std::memory_order_relaxed); }
 int DpadEject() { return g_dpadEject.load(std::memory_order_relaxed); }
 
 bool AEject() { return g_aEject.load(std::memory_order_relaxed); }
 
 bool RoundsFire() { return g_now.roundsFire; }
+
+bool Burst(float& at, int& every) {
+    at = g_now.burstAt;
+    every = g_now.burstEvery;
+    return g_now.burstAt >= 0.0f;
+}
+
+unsigned Reads() { return g_reads; }
+
+bool Live() { return g_now.live; }
 
 }  // namespace freetune

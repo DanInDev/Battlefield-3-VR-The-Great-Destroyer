@@ -1512,10 +1512,12 @@ void OnFrame(unsigned long long now, int level, int parts, bool pickupsVerified)
     if (want < kPartsCensus && g_levelSaid >= kPartsCensus)
         g_movedStale.store(true, std::memory_order_relaxed);
     g_levelSaid = want;
+    // (Read as soon as pickups' own checks are through, the switch up or not: floorcarry.cpp's hook goes over the pose's first bytes right after them, and
+    // "parts" turned up later in the same game would never find that function as read.)
+    if (pickupsVerified && !g_verified && !g_failed)
+        Verify();
     if (want == kPartsOff && !g_hooked.load(std::memory_order_relaxed))
         return;
-    if (want >= kPartsCensus && pickupsVerified && !g_verified && !g_failed)
-        Verify();
     if (want >= kPartsCensus && g_verified && !g_hooked.load() && !g_failed)
         HookAll();
     if (!g_hooked.load(std::memory_order_relaxed))

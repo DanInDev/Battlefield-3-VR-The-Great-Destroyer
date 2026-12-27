@@ -56,6 +56,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "stickzone.h"
+
 namespace stance {
 
 enum Pose : int { kStand = 0, kCrouch = 1, kProne = 2 };
@@ -394,9 +396,9 @@ inline Out Step(State& s, const Frame& f) {
             }
         }
     }
-    // The gestures. Only a push near straight down or up counts, never a turn (its sideways part under about a third of it): every controller has the
-    // stick, Quest's too.
-    const bool straight = std::fabs(f.stickX) < 0.35f * std::fabs(f.stickY);
+    // The gestures. Only a push near straight down or up counts, never a turn (its sideways part under half of it, and there nothing turns:
+    // stickzone.h): every controller has the stick, Quest's too.
+    const bool straight = stickzone::Upright(f.stickX, f.stickY);
     const bool down = f.stickY < -0.8f && straight, up = f.stickY > 0.8f && straight;
     int gesture = -1;
     if (down && !s.downSince) {

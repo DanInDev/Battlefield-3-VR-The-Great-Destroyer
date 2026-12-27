@@ -34,7 +34,13 @@ struct Frame {
     float body = 0.0f;      // ... the game yaw the room's straight ahead shows (s_body)
     bool haveGame = false;  // the game's own facing read: the weapon camera as the game wrote it, fresh (camera::GameWeaponAngles)
     float game = 0.0f;      // ... its yaw
+    // The game's facing known not to be the yaw written (lying, its body behind the look: pronelimit.h), or the game leading (a scripted moment on foot): the
+    // walk by it whatever is written. Without the two, all as above.
+    bool faced = false;     // aim::GameFaces, or in a scripted moment its weapon camera
+    bool leads = false;     // ... a scripted moment's: only where it's further than kLeadsLeast off the turn the picture holds (the same, but for a build's lag)
+    float faces = 0.0f;     // ... its yaw
 };
+constexpr float kLeadsLeast = 2.0f / 57.2957795f;
 
 // The walk's turn as it was before 2026-12-03 (every frame, look written or not).
 inline float Before(const Frame& f) {
@@ -42,14 +48,23 @@ inline float Before(const Frame& f) {
 }
 
 // Whether this frame's walk goes by the game's own facing: mouse aim's yaw (a look yaw, not written), the facing and the picture's body known and
-// finite. A scripted moment, a scene or a seat with no look yaw keep the old turn (head - held) bit for bit: there the shown camera may not be the
-// weapon camera, and the look may still be known.
+// finite. A scene or a seat with no look yaw keeps the old turn (head - held) bit for bit: there the shown camera may not be the weapon camera, and
+// the look may still be known. (A scripted moment on foot goes by ByFacing, asked first.)
 inline bool ByGame(const Frame& f) {
     return f.look && !f.written && f.haveBody && f.haveGame && std::isfinite(f.body) && std::isfinite(f.game) && std::isfinite(f.head);
 }
 
+// Whether it goes by the facing told (faced).
+inline bool ByFacing(const Frame& f) {
+    if (!f.faced || !f.haveBody || !std::isfinite(f.body) || !std::isfinite(f.faces) || !std::isfinite(f.head))
+        return false;
+    return !f.leads || !(std::fabs(std::remainder(f.head - (f.body - f.faces) - Before(f), kTwoPi)) <= kLeadsLeast);
+}
+
 // The walk's turn (radians, left positive) for input::SetMoveTurn.
 inline float Turn(const Frame& f) {
+    if (ByFacing(f))
+        return std::remainder(f.head - (f.body - f.faces), kTwoPi);
     if (!ByGame(f))
         return Before(f);
     return std::remainder(f.head - (f.body - f.game), kTwoPi);

@@ -22,7 +22,7 @@ namespace l86rows {
 inline constexpr unsigned kBody = 16785, kBodyStart = 0, kDepth = 16785, kDepthStart = 16785;
 inline constexpr int kFrameBone = 2, kTriggerBone = 0, kHandleBone = 3, kMagBone = 1, kDepthMag = 1, kDepthRound = -1, kDepthFrame = 2;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 640 m/s. Its two vaults aren't in it: 3.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 47;
+inline constexpr size_t kSpreadRow = 49;
 inline constexpr float kSpeed = 640.0f;
 inline constexpr const char* kShape = "l86";
 

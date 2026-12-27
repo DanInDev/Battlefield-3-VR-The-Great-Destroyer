@@ -16,12 +16,14 @@ namespace streamview {
 // image: the orientation the left eye's picture was drawn for (in the headset layers' space), or null when the
 // headset had no frame (idle): the middle of the eye's picture then. fov: what the left eye's picture covers.
 // Nothing happens unless the back buffer holds two square eyes side by side.
-void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov);
+// from: where on the back buffer the eye-wide part shown begins: 0, the left eye's half; for a loading screen shown whole (loadeye.h, weapon.txt
+// "loadeye 1") the column its middle half begins at, the view then never narrower than that screen's own picture.
+void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, int from = 0);
 
 // No VR session running (none started yet, or the runtime gone): the same, the middle of the left eye's picture, whether the stream view is on or
 // off: the window never shows the two eyes side by side then (a player's report, 2026-12-03: with no session the window showed both eyes, which
-// Virtual Desktop streamed to his headset as two pictures). Said once in the log.
-void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov);
+// Virtual Desktop streamed to his headset as two pictures). Said once in the log. from: as for Draw.
+void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov, int from = 0);
 
 // On or off (Home in game, [stereo] stream_view, weapon.txt "streamview 0/1").
 void SetOn(bool on);
@@ -55,7 +57,8 @@ void Reset();
 // it. The film's part of the back buffer (x, y, width, height: as the game fits it) is copied out and drawn over the whole back buffer, stretched so
 // the window's shape (Aspect) shows it in proportion, black at its sides or above and below where the shapes differ. Off (Home, "streamview 0"),
 // or the window in its own 2:1 shape: nothing, the window as the game drew it (the film with its bars). GPU copies only.
-void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height);
+// always: whatever the stream view's switch (no VR session: DrawNoHeadset, as DrawIdle).
+void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height, bool always = false);
 // The film over: its copy let go of (about 40 MB of the graphics card's memory at the headset's picture size).
 void FilmOver();
 

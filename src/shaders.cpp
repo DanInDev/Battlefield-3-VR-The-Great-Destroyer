@@ -12,9 +12,15 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "bonelayout.h"
 #include "eyefx.h"
 #include "hudmarks.h"
+#include "jethuddraw.h"
+#include "lateshaders.h"
+#include "lensround.h"
+#include "lightblock.h"
 #include "log.h"
+#include "m67kit.h"
 #include "postpin.h"
 #include "shadercode.h"
 
@@ -72,27 +78,40 @@ void SaveCode(uint64_t checksum, const void* code, SIZE_T size) {
     fclose(f);
 }
 
+// One of the game's pixel shaders with its code: as the game makes it, or (before) one it had made before the mod was in, as LearnMadeBefore finds it. Of
+// those, one the hook has seen made since stays what the hook says (false: nothing noted).
+bool NotePixel(ID3D11PixelShader* ps, const void* code, SIZE_T size, bool before) {
+    const uint64_t c = Checksum(code, size);
+    const bool sky = eyefx::IsSkyShader(code, size);
+    {
+        std::lock_guard lock(g_mutex);
+        if (before && g_checksums.count(ps))
+            return false;
+        g_checksums[ps] = c;  // a pointer the driver hands out again gets its new shader's
+        if (sky)
+            g_sky.insert(ps);
+        else
+            g_sky.erase(ps);
+    }
+    if (sky && g_skyMade.fetch_add(1, std::memory_order_relaxed) == 0)
+        Log("Shaders: the sky's pixel shaders known by their constants and inputs (the first %016llx)", static_cast<unsigned long long>(c));
+    postpin::NoteShader(ps, c, code, size);  // the vignette's shaders (postpin.h)
+    jethud::NoteShader(ps, code, size);  // the vehicles' HUD glass (jethuddraw.h)
+    lightblock::NoteShader(ps, code, size);  // which read the light where a thing stands (lightblock.h)
+    lensround::NoteShader(ps, c, code, size);  // the dirt a light shows on the glass (lensround.h)
+    if (m67kit::Learning())
+        m67kit::NoteShader(ps, code, size, c, true);  // (no kit of the M67's on this PC yet: its code kept on it, m67kit.h)
+    if (g_dumpCode)
+        SaveCode(c, code, size);
+    shadercode::Note(c, code, size);  // (an item of a server's kit saved: itemcache.h)
+    return true;
+}
+
 HRESULT STDMETHODCALLTYPE HookedCreatePixelShader(ID3D11Device* device, const void* code, SIZE_T size,
                                                   ID3D11ClassLinkage* linkage, ID3D11PixelShader** out) {
     const HRESULT hr = g_origCreate(device, code, size, linkage, out);
-    if (SUCCEEDED(hr) && out && *out && code && size) {
-        const uint64_t c = Checksum(code, size);
-        const bool sky = eyefx::IsSkyShader(code, size);
-        {
-            std::lock_guard lock(g_mutex);
-            g_checksums[*out] = c;  // a pointer the driver hands out again gets its new shader's
-            if (sky)
-                g_sky.insert(*out);
-            else
-                g_sky.erase(*out);
-        }
-        if (sky && g_skyMade.fetch_add(1, std::memory_order_relaxed) == 0)
-            Log("Shaders: the sky's pixel shaders known by their constants and inputs (the first %016llx)", static_cast<unsigned long long>(c));
-        postpin::NoteShader(*out, c);  // the vignette's shaders (postpin.h)
-        if (g_dumpCode)
-            SaveCode(c, code, size);
-        shadercode::Note(c, code, size);
-    }
+    if (SUCCEEDED(hr) && out && *out && code && size)
+        NotePixel(*out, code, size, false);
     return hr;
 }
 
@@ -102,30 +121,72 @@ using CreateVertexShaderFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const vo
 CreateVertexShaderFn g_origCreateVs = nullptr;
 std::unordered_map<ID3D11VertexShader*, uint64_t> g_vsChecksums;
 
+bool NoteVertex(ID3D11VertexShader* vs, const void* code, SIZE_T size, bool before) {
+    const uint64_t c = Checksum(code, size);
+    {
+        std::lock_guard lock(g_mutex);
+        if (before && g_vsChecksums.count(vs))
+            return false;
+        g_vsChecksums[vs] = c;
+    }
+    if (m67kit::Learning())
+        m67kit::NoteShader(vs, code, size, c, false);
+    if (g_dumpCode)
+        SaveCode(c, code, size);
+    shadercode::Note(c, code, size);  // (an item of a server's kit saved: itemcache.h)
+    return true;
+}
+
 HRESULT STDMETHODCALLTYPE HookedCreateVertexShader(ID3D11Device* device, const void* code, SIZE_T size,
                                                    ID3D11ClassLinkage* linkage, ID3D11VertexShader** out) {
     const HRESULT hr = g_origCreateVs(device, code, size, linkage, out);
-    if (SUCCEEDED(hr) && out && *out && code && size) {
-        const uint64_t c = Checksum(code, size);
-        {
-            std::lock_guard lock(g_mutex);
-            g_vsChecksums[*out] = c;
-        }
-        if (g_dumpCode)
-            SaveCode(c, code, size);
-        shadercode::Note(c, code, size);
-    }
+    if (SUCCEEDED(hr) && out && *out && code && size)
+        NoteVertex(*out, code, size, false);
     return hr;
 }
 
+// The shaders the game had made before the hooks were in (lateshaders.h), noted as if it made them now. Twice: one made a moment before the hooks may not have
+// been written into its place beside its code yet at the first look.
+DWORD WINAPI LearnThread(void*) {
+    for (int look = 0; look < 2; ++look) {
+        if (look)
+            Sleep(2000);
+        unsigned pixels = 0, vertices = 0;
+        lateshaders::Stats s;
+        try {
+            s = lateshaders::Find(GetModuleHandleW(L"d3d11.dll"), [&](const lateshaders::Found& f) {
+                if (f.pixel)
+                    pixels += NotePixel(static_cast<ID3D11PixelShader*>(f.shader), f.code, f.size, true);
+                else
+                    vertices += NoteVertex(static_cast<ID3D11VertexShader*>(f.shader), f.code, f.size, true);
+            });
+        } catch (...) {  // (no room for the look: what the hooks see is known, as before)
+            Log("Shaders: no memory to look for those the game made before the mod was in");
+            return 0;
+        }
+        if (pixels || vertices)
+            Log("Shaders: %u pixel and %u vertex shaders the game had made before the mod was in%s, known now from its own memory (%u MB looked through in %.0f ms, "
+                "%u with their code; %u pixel shaders without)",
+                pixels, vertices, look ? ", found at a second look" : "", s.megabytes, s.ms, s.pixels + s.vertices, s.alone);
+        else if (!look)
+            Log("Shaders: none made before the mod was in (%u MB of the game's memory looked through in %.0f ms)", s.megabytes, s.ms);
+    }
+    return 0;
+}
+
+// The input layouts: Direct3D gives back no layout's elements, so while the M67's kit is learnt (m67kit.h) each one's are kept on it.
 using CreateInputLayoutFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const D3D11_INPUT_ELEMENT_DESC*, UINT, const void*, SIZE_T, ID3D11InputLayout**);
 CreateInputLayoutFn g_origCreateLayout = nullptr;
 
-HRESULT STDMETHODCALLTYPE HookedCreateInputLayout(ID3D11Device* device, const D3D11_INPUT_ELEMENT_DESC* elements, UINT n, const void* code, SIZE_T size,
+HRESULT STDMETHODCALLTYPE HookedCreateInputLayout(ID3D11Device* device, const D3D11_INPUT_ELEMENT_DESC* elements, UINT count, const void* code, SIZE_T size,
                                                   ID3D11InputLayout** out) {
-    const HRESULT hr = g_origCreateLayout(device, elements, n, code, size, out);
+    const HRESULT hr = g_origCreateLayout(device, elements, count, code, size, out);
     if (SUCCEEDED(hr) && out && *out)
-        shadercode::MarkLayout(*out, elements, n);
+        bonelayout::Mark(*out, elements, count);  // (a mesh on bones or not: bonelayout.h)
+    if (SUCCEEDED(hr) && out && *out && m67kit::Learning())
+        m67kit::NoteLayout(*out, elements, count, code, size);
+    if (SUCCEEDED(hr) && out && *out)
+        shadercode::MarkLayout(*out, elements, count);  // (an item of a server's kit saved: itemcache.h)
     return hr;
 }
 
@@ -148,6 +209,16 @@ uint64_t HashBytes(const void* data, size_t size) {
 // each time it's made, the first 32 a run (as its HUD movie is loaded: the game's start, maybe a level's load), with the texture's address for a 'tail'
 // dump; said only once a run, a check at a later load found no line (the review of 2026-12-02). The others once each kind.
 void MarkHudSheet(const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D* texture) {
+    // (The red arcs where a hit came from: their sheet by its data, the crosshair's of the same size told apart.)
+    if (hudmarks::ArcsMarkOf(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize, initial ? initial->pSysMem : nullptr,
+                             initial ? initial->SysMemPitch : 0) == hudmarks::kDamageArcs) {
+        const hudmarks::Mark arcs = hudmarks::kDamageArcs;
+        texture->SetPrivateData(hudmarks::kMarkGuid, 1, &arcs);
+        static std::atomic<int> s_arcsSaid{0};
+        if (s_arcsSaid.fetch_add(1) < 32)
+            Log("Shaders: a 128x64 BC3 sheet made, %p: the game's damage indicator, by its data (left out of the HUD unless weapon.txt huddamage 1 or gamehud 1)", static_cast<void*>(texture));
+        return;
+    }
     if (!hudmarks::Sheet16(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize))
         return;
     const hudmarks::Mark mark = hudmarks::MarkOf(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize,
@@ -166,6 +237,8 @@ void MarkHudSheet(const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA
 
 HRESULT STDMETHODCALLTYPE HookedCreateTexture2D(ID3D11Device* device, const D3D11_TEXTURE2D_DESC* desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D** out) {
     const HRESULT hr = g_origCreateTexture(device, desc, initial, out);
+    if (m67kit::Making())
+        return hr;  // (the M67's kit's own, or its staging copies: no sheet of the game's)
     if (SUCCEEDED(hr) && out && *out && desc)
         MarkHudSheet(*desc, initial, *out);
     if (SUCCEEDED(hr) && out && *out && desc && desc->Width == 512 && desc->Height == 512 && desc->MipLevels == 1 && desc->ArraySize == 1 &&
@@ -196,9 +269,11 @@ void InstallTextureHook(void* createTexture2D) {
 }
 
 void InstallLayoutHook(void* createInputLayout) {
-    if (!createInputLayout ||
-        MH_CreateHook(createInputLayout, &HookedCreateInputLayout, reinterpret_cast<void**>(&g_origCreateLayout)) != MH_OK)
-        Log("Shaders: CreateInputLayout could not be hooked (no item of the kit can be saved)");
+    if (!createInputLayout || MH_CreateHook(createInputLayout, &HookedCreateInputLayout, reinterpret_cast<void**>(&g_origCreateLayout)) != MH_OK) {
+        Log("Shaders: CreateInputLayout could not be hooked: no kit of the game's M67 can be learnt on this PC (the run's first grenade in the hand isn't "
+            "drawn till the game draws its own), and no item of a server's kit can be saved");
+        m67kit::NoLayoutHook();
+    }
 }
 
 ID3D11Texture2D* ScopeSheet() {
@@ -247,6 +322,18 @@ bool InstallHook(void* createPixelShader) {
         return false;
     }
     return true;
+}
+
+void LearnMadeBefore() {
+    if (!g_origCreate && !g_origCreateVs)
+        return;
+    if (HANDLE thread = CreateThread(nullptr, 0, LearnThread, nullptr, 0, nullptr))
+        CloseHandle(thread);
+}
+
+void NoteAs(ID3D11PixelShader* ps, uint64_t checksum) {
+    std::lock_guard lock(g_mutex);
+    g_checksums[ps] = checksum;
 }
 
 uint64_t ChecksumOf(ID3D11PixelShader* ps) {

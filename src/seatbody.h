@@ -63,6 +63,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "seatdrive.h"
 #include "viewturn.h"
 
 namespace seatbody {
@@ -80,6 +81,7 @@ struct Build {
     float gameRows[9] = {};
     bool haveGameRows = false;
     uint32_t serial = 0;
+    double at = 0.0;  // when (s; 0 not known): the vehicle's speed is worked out from it (seatdrive.h)
 };
 
 // Which of a build's places a view was made from.
@@ -120,11 +122,12 @@ constexpr double kFacing = 0.5;
 // (metres a radian: the arms half a metre from the eyes). The turret's swing tells builds apart by the game camera's place, the head's turn by the rows.
 constexpr double kAngleCost = 0.5;
 // The arms' space: a view whose eye is within this of the origin on every axis (metres; viewturn::kBodyReach, the body lock's).
-// In a vehicle's seat further: a Growler driver's stood at 5.0 m, just past the body lock's 5 (2026-12-26, #161), the drive's tunnel at 6.6.
-constexpr double kReach = 16.0;
+constexpr double kReach = viewturn::kBodyReach;
+// In a cockpit seat of together mode's further: a Growler driver's stood at 5.0 m, just past the body lock's 5 (2026-12-26, #161), the drive's tunnel at 6.6.
+constexpr double kCockpitReach = 16.0;
 
-inline bool InArms(const double eye[3]) {
-    return std::fabs(eye[0]) < kReach && std::fabs(eye[1]) < kReach && std::fabs(eye[2]) < kReach;
+inline bool InArms(const double eye[3], double reach = kReach) {
+    return std::fabs(eye[0]) < reach && std::fabs(eye[1]) < reach && std::fabs(eye[2]) < reach;
 }
 
 // The nearest of a build's places to a view's eye, within a limit or not: which, its whole metres (the arms' space's origin it gives) and how far off
@@ -179,6 +182,29 @@ inline Source SourceOf(const double eye[3], const Build& b, bool arms, double or
     return SourceWithin(eye, b, arms, kExact, origin, residual, nearest);
 }
 
+// A main view: at an eye of a build, exactly, in the world, with that build's rows.
+inline bool MainInWorld(const viewturn::BodyView& v, const Build* builds, int count) {
+    for (int b = 0; b < count; ++b) {
+        double origin[3] = {};
+        if (!builds[b].have || !viewturn::RowsAlike(v.rows, builds[b].rows))
+            continue;
+        if (const Source s = SourceOf(v.eye, builds[b], false, origin); s == Source::kView0 || s == Source::kView1)
+            return true;
+    }
+    return false;
+}
+// InArms where the space's origin stays at the level's zero on an axis too (armszero.h; zero: weapon.txt's word), by the fresh builds' own cameras; never a main
+// view, in the middle of the level, where the space is the world itself.
+inline bool InArms(const viewturn::BodyView& v, const Build* builds, int count, bool zero, double reach = kReach) {
+    bool arms = InArms(v.eye, reach), middle = false;
+    for (int b = 0; zero && b < count; ++b)
+        if (builds[b].have) {
+            arms = arms || armszero::InArms(v.eye, builds[b].game, reach);
+            middle = middle || armszero::Middle(builds[b].game);
+        }
+    return arms && !(middle && MainInWorld(v, builds, count));
+}
+
 // The angle between two cameras' rows (right, up, back; nine numbers each): the turn from one to the other, radians (from the trace; NaN: pi).
 inline double RowsAngle(const float* a, const float* b) {
     double trace = 0.0;
@@ -209,6 +235,7 @@ inline bool Facing(const float* rows, const Build& b) {
 // was then: the next frame's opening body views, before any main view of their own, go by that age).
 constexpr uint32_t kMainsToTell = 2;  // a pass's word: at least this many of its main views at one view's eye
 struct Passes {
+    double reach = kReach;  // how far the arms' space goes in this seat (PlacePerView's)
     uint32_t frame = 0xFFFFFFFFu;
     uint32_t mains[2][2] = {};   // this frame's main views: [pass][the view whose eye they were at]
     int lastWord[2] = {-1, -1};  // each pass's word from the frame before's whole count (-1: too few, a tie, or both passes at one view)
@@ -218,6 +245,26 @@ struct Passes {
     bool haveAge = false;
     double origin[3] = {};       // the arms' space's origin as the seat's body views gave it last (whole metres: BodyPlace, kSure)
     bool haveOrigin = false;
+    seatdrive::Drive drive;      // the vehicle's own drive (weapon.txt "turretsteady"; off: everything here as before it)
+    // What became of the gunner's own views of a pass, by each as the game made it (weapon.txt "turretpair"; PlacePerView). An eye's arms are drawn twice, their depth alone and then
+    // their colour, and the same view is sent before each. Asked twice it was now and then told twice: a guess before the frame's main views, their name for its build after them; or
+    // between the two another build with its eye as near. A hundredth of a millimetre between them leaves every side of an arm behind its own depth: black arms in one eye for a blink
+    // (16 of some 12,000 pictures of the rides of 2026-12-23).
+    struct Told {
+        uint32_t frame = 0xFFFFFFFFu;
+        int pass = -2;
+        double eye[3] = {};  // as the game made it
+        float rows[9] = {};
+        bool moved = false, rowsSet = false, byPlace = false, carried = false;
+        uint8_t verdict = 0, source = 0;
+        int view = -1;
+        uint32_t serial = 0;  // its build (0 none)
+        float put[9] = {}, move[3] = {};
+        double origin[3] = {}, by[3] = {}, placeOff = 0.0, rowsAngle = 0.0;
+    } told[4];
+    int nextTold = 0;
+    bool pair = false;  // told each upload by skin.cpp (weapon.txt's word)
+    bool zero = false;  // ... "turretzero" (armszero.h)
 };
 // Two origins (whole metres) the same.
 inline bool SameOrigin(const double a[3], const double b[3]) {
@@ -290,6 +337,48 @@ inline int FrameBuild(const Passes& p, const Build* builds, int count) {
             return b;
     return -1;
 }
+// The same for one of the gunner's own views with rows (as the game made it), the frame's first before any main view of it has named the build. The age is wrong there whenever the next
+// build comes in the middle of a picture: a build behind as the last one ended, none as this one begins; and the first eye's arms had their depth from the head a picture before and
+// their colour from this one's, black as soon as the head stirs. So: pictures go in order (as camera.cpp NoteDrawnView has it), the oldest build no picture was of yet, among those whose
+// rows the view carries: it is the weapon camera's, copied and not worked out again, and names the build by itself whenever the gun turned at all. named: 1 as the age had it, 2 another.
+constexpr float kCopied = 2e-6f;
+constexpr uint32_t kInOrder = 3;  // (further behind than this nothing was named for a while: the age's guess)
+inline float RowsOff(const float* a, const float* b) {
+    float off = 0.0f;
+    for (int i = 0; i < 9; ++i)
+        off = std::fmax(off, std::fabs(a[i] - b[i]));
+    return off;
+}
+inline bool Carries(const float* rows, const Build& b) {
+    return b.have && b.serial && (RowsOff(rows, b.rows) < kCopied || (b.haveGameRows && RowsOff(rows, b.gameRows) < kCopied));
+}
+inline int ViewsBuild(const Passes& p, const Build* builds, int count, const float* rows, int& named) {
+    const int guess = FrameBuild(p, builds, count);
+    named = 0;
+    if (!p.pair || count <= 0 || (p.mainFrame == p.frame && p.mainSerial))
+        return guess;
+    bool any = false;
+    for (int b = 0; b < count; ++b)
+        any = any || Carries(rows, builds[b]);
+    const uint32_t last = p.mainSerial, newest = builds[0].serial;  // (last: the picture before's, as its main views named it)
+    const bool order = last && newest >= last && newest - last <= kInOrder;
+    int next = -1, same = -1, first = -1;
+    for (int b = 0; b < count; ++b) {  // (the newest first)
+        if (!builds[b].have || !builds[b].serial || (any && !Carries(rows, builds[b])))
+            continue;
+        if (first < 0)
+            first = b;
+        if (builds[b].serial > last)
+            next = b;
+        else if (builds[b].serial == last)
+            same = b;
+    }
+    const int by = order && next >= 0 ? next : order && same >= 0 ? same : any ? first : guess;
+    if (by < 0)
+        return guess;
+    named = by == guess ? 1 : 2;
+    return by;
+}
 // What a pass is known to draw: the frame before's word (its whole count: steady through the second pass's leftover opening), else this frame's count so
 // far (-1 neither, -2 mixed in this frame).
 inline int KnownView(const Passes& p, int pass) {
@@ -342,6 +431,7 @@ struct Placed {
     Source source = Source::kNone;
     int build = -1;           // the build it fits (builds' index), -1 none
     int view = -1;            // the view its pass draws, -1 not known
+    bool carried = false;     // ... told with the arms' space on its way between two whole metres (DrivenPlace)
     bool byPlace = false;     // the body's by the place proof (its rows not one of the builds' to 0.01 degrees, or its place not within kExact)
     bool rowsSet = false;     // the body's, its rows not its build's to 0.01 degrees: the build's turned rows put on it (the picture's own)
     double eye[3] = {};       // its eye as made (the arms' space, or the world)
@@ -356,6 +446,12 @@ struct Placed {
     double scaleAcross = 0.0, scaleUp = 0.0;
     bool inArms = false;
     bool otherFov = false;
+    bool again = false;       // the view of this pass told before, sent again: placed as it was, bit for bit ("turretpair")
+    bool guessed = false;     // ... but the frame's main views have named another build since: the first was told by a wrong guess
+    int named = 0;            // the frame's first view: ViewsBuild's
+    // Left as another man's (DrivenPlace's others): how far its space is from his last view's own (m), how long that is ago (s).
+    bool refused = false;
+    double gone[3] = {}, since = 0.0;
 };
 
 // The body's place: a fresh build (builds: the newest first, count of them) and its place a view at eye with rows was made from. First the exact proof
@@ -423,11 +519,60 @@ inline bool BodyPlace(const viewturn::BodyView& v, const Build* builds, int coun
     // chance, a camera's shake against a head's turn), else the one found. Its own rows kept when they are that build's to 0.01 degrees (the first
     // proof's views, as before), else that build's turned rows put on it (rowsSet). The origin, whole metres, is the view's own whichever build's place
     // gave it: every fresh build's places are within a few centimetres of each other.
-    const int frameBuild = FrameBuild(passes, builds, count);
+    const int frameBuild = ViewsBuild(passes, builds, count, v.rows, out.named);
     if (frameBuild >= 0)
         out.build = frameBuild;
     out.rowsSet = !viewturn::RowsAlike(v.rows, builds[out.build].rows);
     out.rowsAngle = RowsAngle(v.rows, builds[out.build].rows);
+    return true;
+}
+
+// A view of the arms' space told with that space's own origin (seatdrive.h Space): on its way from one whole metre to the next along an axis or two as he is carried
+// over them, the eye and the arms alike. True: told so, his by the space, the look, the hand and the other axes, its build the picture's own (never the best of a
+// few: an older one hides the blend behind the drive, and one a metre back reads as it). An origin on its way is never kept as the seat's (Passes::origin).
+// False: BodyPlace tells it; but with others, a view that isn't where his own last one can have come to: another man's, left as the game made it (his own left so for
+// once is in its place all the same, only without depth).
+inline bool DrivenPlace(const viewturn::BodyView& v, const Build* builds, int count, Passes& passes, Placed& out, bool& others) {
+    if (!passes.drive.on || count <= 0)
+        return false;
+    for (int b = count - 1; b >= 0; --b)
+        if (builds[b].have)
+            seatdrive::NoteBuild(passes.drive, builds[b].serial, builds[b].at, builds[b].game);
+    const int own = ViewsBuild(passes, builds, count, v.rows, out.named), b = own >= 0 ? own : 0;
+    double origin[3], off = 0.0;
+    int going = 0;
+    if (!builds[b].have || !seatdrive::Space(seatdrive::Speed(passes.drive), v.eye, builds[b].game, origin, off, going) || (going == 0 && own < 0) ||
+        !Facing(v.rows, builds[b]) || viewturn::Hand9(v.rows) != viewturn::Hand9(builds[b].rows))
+        return false;
+    const bool whole = going == 0 && off < seatdrive::kStill;
+    if (!seatdrive::Follows(passes.drive, origin, builds[b].at, whole, passes.zero ? builds[b].game : nullptr)) {
+        others = true;
+        out.verdict = Verdict::kNoPlace;
+        out.residual = out.nearest.off = off;
+        out.nearest.source = Source::kGame;
+        std::memcpy(out.nearest.origin, origin, sizeof(origin));
+        out.refused = true;
+        const seatdrive::Drive::Last& last = passes.drive.told[whole];
+        for (int i = 0; i < 3; ++i)
+            out.gone[i] = origin[i] - last.origin[i];
+        out.since = builds[b].at - last.at;
+        return false;
+    }
+    seatdrive::Told(passes.drive, origin, builds[b].at, whole, passes.zero ? builds[b].game : nullptr);
+    out.carried = going > 0;
+    out.build = b;
+    out.source = Source::kGame;
+    out.residual = out.placeOff = off;
+    out.nearest.source = Source::kGame, out.nearest.off = off;
+    std::memcpy(out.origin, origin, sizeof(out.origin));
+    std::memcpy(out.nearest.origin, origin, sizeof(origin));
+    out.rowsSet = !viewturn::RowsAlike(v.rows, builds[b].rows);
+    out.rowsAngle = RowsAngle(v.rows, builds[b].rows);
+    out.byPlace = out.carried || out.rowsSet || !(off < kExact);
+    if (!out.carried) {
+        std::memcpy(passes.origin, out.origin, sizeof(passes.origin));
+        passes.haveOrigin = true;
+    }
     return true;
 }
 
@@ -488,6 +633,39 @@ inline void PutViewProjectionRows(float* vp, viewturn::BodyView& v, const float 
     std::memcpy(v.rows, rows, sizeof(v.rows));
 }
 
+// A view of the gunner's own told in this pass of this frame already (the same eye and rows, bit for bit, as the game made it), or null.
+inline const Passes::Told* ToldBefore(const Passes& p, int pass, const viewturn::BodyView& v) {
+    if (!p.pair)
+        return nullptr;
+    for (const Passes::Told& t : p.told)
+        if (t.frame == p.frame && t.pass == pass && std::memcmp(t.eye, v.eye, sizeof(t.eye)) == 0 && std::memcmp(t.rows, v.rows, sizeof(t.rows)) == 0)
+            return &t;
+    return nullptr;
+}
+inline void Keep(Passes& p, int pass, const viewturn::BodyView& v, const Placed& out, const Build* builds, const float* move) {
+    if (!p.pair)
+        return;
+    Passes::Told& t = p.told[p.nextTold];
+    p.nextTold = (p.nextTold + 1) % 4;
+    t = Passes::Told{};
+    t.frame = p.frame, t.pass = pass;
+    std::memcpy(t.eye, v.eye, sizeof(t.eye));
+    std::memcpy(t.rows, v.rows, sizeof(t.rows));
+    t.verdict = static_cast<uint8_t>(out.verdict), t.source = static_cast<uint8_t>(out.source);
+    t.rowsSet = out.rowsSet, t.byPlace = out.byPlace, t.carried = out.carried, t.view = out.view;
+    t.placeOff = out.placeOff, t.rowsAngle = out.rowsAngle;
+    std::memcpy(t.origin, out.origin, sizeof(t.origin));
+    std::memcpy(t.by, out.moved, sizeof(t.by));
+    if (out.build >= 0) {
+        t.serial = builds[out.build].serial;
+        std::memcpy(t.put, builds[out.build].rows, sizeof(t.put));
+    }
+    if (move) {
+        t.moved = true;
+        std::memcpy(t.move, move, sizeof(t.move));
+    }
+}
+
 // A 352-byte upload (f, as uploaded) in a vehicle's seat the player controls, in an ordinary picture (never a scripted one: the body lock's): read as
 // per-view constants (viewturn::ReadPerView); a view in the world at an eye's place notes its pass and its build (passes); the body's own view (the arms'
 // space, at a place of a fresh build: BodyPlace) moved to the eye of the view its pass draws (viewturn::MovePerView: its eye, the eye at +320, its
@@ -546,7 +724,8 @@ inline Placed PlacePerView(float* f, const Build* builds, int count, int pass, P
     if (viewturn::ReadPerView(f, v) != viewturn::kPerViewOk)
         return out;
     std::memcpy(out.eye, v.eye, sizeof(out.eye));
-    if (!InArms(v.eye) || AtWorldEye(v, builds, count)) {
+    passes.reach = cockpitSeat ? kCockpitReach : kReach;
+    if (!InArms(v, builds, count, passes.zero, passes.reach) || (cockpitSeat && !passes.zero && AtWorldEye(v, builds, count))) {
         // In the world: the main views (a build's own camera, exactly), which teach the passes and name the frame's build; another view of the build's rows
         // from its middle or the game's camera counted, left (none seen in the seat); anything else not the build's. Never moved. A main view carries its
         // own build's rows bit for bit and stands at its eye, and a slow head leaves the next build's rows within kRowsAlike (0.01 degrees a frame is 0.6
@@ -583,12 +762,48 @@ inline Placed PlacePerView(float* f, const Build* builds, int count, int pass, P
         }
         return out;
     }
-    if (cockpitSeat ? !CockpitPlace(v, builds, count, passes, out) : !BodyPlace(v, builds, count, true, passes, out))
+    if (const Passes::Told* t = ToldBefore(passes, pass, v)) {
+        // Its colour after its depth: what was done to the first is done to this one, whatever has been built or named since.
+        out.again = true;
+        out.verdict = static_cast<Verdict>(t->verdict), out.source = static_cast<Source>(t->source);
+        out.rowsSet = t->rowsSet, out.byPlace = t->byPlace, out.carried = t->carried, out.view = t->view;
+        out.placeOff = out.residual = out.nearest.off = t->placeOff, out.rowsAngle = t->rowsAngle;
+        std::memcpy(out.origin, t->origin, sizeof(out.origin));
+        std::memcpy(out.moved, t->by, sizeof(out.moved));
+        for (int b = 0; b < count && t->serial; ++b)
+            if (builds[b].have && builds[b].serial == t->serial)
+                out.build = b;
+        out.guessed = t->serial && passes.mainFrame == passes.frame && passes.mainSerial && passes.mainSerial != t->serial;
+        if (t->moved) {
+            if (t->rowsSet)
+                PutRows(f, v, t->put);
+            viewturn::MovePerView(f, v, t->move);
+        }
         return out;
-    std::memcpy(passes.origin, out.origin, sizeof(passes.origin));
-    passes.haveOrigin = !cockpitSeat;
+    }
+    const viewturn::BodyView asMade = v;
+    bool others = false;
+    if (cockpitSeat) {  // (together mode's cockpit, #161: the arms' space told off the frame's own build)
+        if (!CockpitPlace(v, builds, count, passes, out)) {
+            Keep(passes, pass, asMade, out, builds, nullptr);
+            return out;
+        }
+        std::memcpy(passes.origin, out.origin, sizeof(passes.origin));
+        passes.haveOrigin = false;
+    } else if (!DrivenPlace(v, builds, count, passes, out, others)) {
+        if (others || !BodyPlace(v, builds, count, true, passes, out)) {
+            Keep(passes, pass, asMade, out, builds, nullptr);
+            return out;
+        }
+        std::memcpy(passes.origin, out.origin, sizeof(passes.origin));
+        passes.haveOrigin = true;
+        if (passes.drive.on && out.placeOff < seatdrive::kStill)
+            seatdrive::Told(passes.drive, out.origin, builds[out.build].at, true);
+    }
     float move[3];
-    if (!PassMove(v.eye, builds, pass, passes, place, out, move))
+    const bool moves = PassMove(v.eye, builds, pass, passes, place, out, move);
+    Keep(passes, pass, asMade, out, builds, moves ? move : nullptr);
+    if (!moves)
         return out;
     if (out.rowsSet)
         PutRows(f, v, builds[out.build].rows);
@@ -724,7 +939,7 @@ inline Placed PlaceViewProjection(float* vp, const Build* builds, int count, int
     std::memcpy(out.eye, v.eye, sizeof(out.eye));
     out.scaleAcross = ScaleOf(vp, 0);
     out.scaleUp = ScaleOf(vp, 1);
-    if (InArms(v.eye)) {
+    if (InArms(v.eye, passes.reach)) {
         out.inArms = true;  // (a view-projection in the arms' space: not one of these; counted)
         return out;
     }

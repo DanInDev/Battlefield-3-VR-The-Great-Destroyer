@@ -47,6 +47,17 @@ enum class Feature {
     kGrenadesByHand,     // grenades.cpp: the grenade's data written on the campaign's server; together's throw goes through the server mod (#54)
     kVanKnock,           // vanknockrun.cpp: a campaign level's own van (Operation Swordbreaker)
     kCampaignGuns,       // skin.cpp's opt-in gun rows (KindOn): measured in the campaign, none tried on a server yet (weapon.txt "campaignguns 1")
+    // The original's own since 0.2.0 (docs/UPSTREAM-SYNC.md): each hooks the game, writes to it, presses its keys or draws over what this fork draws there.
+    kCampaignFixes,      // levelfix.cpp, stabkillrun.cpp: a level's stuck door, the knife's stab, on the campaign's own server
+    kCampaignSeats,      // roofrun, tankrun, crewrun, takeoffrun, podrun, jetseat.h: the missions' tank and jet; together's seats are mountseat's and cockpit.h's
+    kCampaignHud,        // gripprompts, controlwords, hudgame, nametags: the prompts' words and the HUD's names; together's are the wrist's and worldmarks'
+    kCampaignMenus,      // vrmenu, menustate, menunav: the menu's laser and the VR SETTINGS panel; together's laser is flatlaser.h's
+    kCampaignKeys,       // sprintlatch.h, fireselect.h: the stick's sprint kept, B's fire mode; together's B is StepB's
+    kLadders,            // ladder.cpp: the campaign's ladders, by their places in its levels
+    kChargesByHand,      // charges.cpp: a claymore's and the C4's data written, placed on the campaign's server
+    kFloorGuns,          // floorgrab.h, twoholsters.h, holsternow.h: a dropped gun taken off the floor; together's go through the server mod
+    kGameLights,         // lightmoverun, ownglowrun, pickupshinerun, thermalview, laserdot: hooks in the game's own lights
+    kSolidWorld,         // solidrun.cpp, toygrabrun.cpp: the hands and the gun stopped by the world, its loose things pushed (rays never tried under VU)
     kCount
 };
 
@@ -58,11 +69,21 @@ constexpr Kind KindOf(Feature f) {
     case Feature::kAmmoByHand:
     case Feature::kPickupsByHand:
     case Feature::kGrenadesByHand:
+    case Feature::kChargesByHand:
+    case Feature::kFloorGuns:
     case Feature::kUsePointServer: return Kind::kAuthority;
     case Feature::kServerSoldiers:
     case Feature::kCampaignKnife:
     case Feature::kVanKnock:
     case Feature::kCampaignGuns:
+    case Feature::kCampaignFixes:
+    case Feature::kCampaignSeats:
+    case Feature::kCampaignHud:
+    case Feature::kCampaignMenus:
+    case Feature::kCampaignKeys:
+    case Feature::kLadders:
+    case Feature::kGameLights:
+    case Feature::kSolidWorld:
     case Feature::kQte: return Kind::kCampaign;
     case Feature::kWeaponCamera:
     case Feature::kHands:
@@ -104,7 +125,7 @@ inline bool On(Feature f) { return Allowed(f, Current()); }
 // its own row, its body, weight and mechanics row named): the mod's in together mode by default (weapon.txt "serverguns 0": back to the learner).
 // The 870 (1), the SCAR-H (2), the M98B (5), the AS Val (6), the F2000, G36C, SG 553, MP7 and P90 (7-11); not the Javelin (3) or the lone M320
 // (4), which the learner holds (their campaign draws aren't multiplayer's to host): those only with "campaignguns 1". And the M9, MP-443, Glock 18 and
-// .44 Magnum (12-15), and the ACR (16) and M27 IAR (17), measured on our server (m9rows.h, mp443rows.h, glock18rows.h, taurus44rows.h, acrrows.h, m27rows.h, l85a2rows.h, a91rows.h, svdrows.h, m39rows.h, m60rows.h, m40a5rows.h, sv98rows.h, type88rows.h, usas12rows.h, pdwrrows.h, pp2000rows.h), never the campaign's.
+// .44 Magnum (12-15), and the ACR (16) and M27 IAR (17), measured on our server (m9rows.h, mp443rows.h, glock18rows.h, taurus44rows.h, acrrows.h, m27rows.h, l85a2rows.h, a91rows.h, svdrows.h, m39rows.h, m60rows.h, m40a5mprows.h, sv98rows.h, type88rows.h, usas12rows.h, pdwrrows.h, pp2000rows.h), never the campaign's.
 constexpr bool ServerTriedRow(int optIn) {
     return optIn == 1 || optIn == 2 || (optIn >= 5 && optIn <= 50);
 }

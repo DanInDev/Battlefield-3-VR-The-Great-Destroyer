@@ -1,4 +1,4 @@
-// The M40A5, the SV-98 and the M98B (2026-12-23, src/m98brows.h, build\m98blive), offline: skin.cpp's rows for their magazines by hand (src/m40a5rows.h, src/sv98rows.h) against their live dumps and the
+// The M40A5, the SV-98 and the M98B (2026-12-23, src/m98brows.h, build\m98blive), offline: skin.cpp's rows for their magazines by hand (src/m40a5mprows.h, src/sv98rows.h) against their live dumps and the
 // game's own empty reloads (build\m40a5live, build\sv98live: mesh_<body>_0_* from "dumpown" with each in hand on our server, 2026-12-22; <gun>_empty.bin
 // from "allrec" on the plain bench). Their bolts stay turnbolt's (turnboltrows.h); a magazine seated by hand keeps the chamber as it was
 // (hands_turnbolt.inl). The dumps' and the recordings' checks SKIP without them (the game's mesh and bones: never committed); the rest run everywhere.
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include "../src/m40a5rows.h"
+#include "../src/m40a5mprows.h"
 #include "../src/m98brows.h"
 #include "../src/sv98rows.h"
 #include "../src/togetherpolicy.h"
@@ -186,8 +186,8 @@ void RecordingChecks(const Gun& g) {
 }  // namespace
 
 int main() {
-    const Gun m40{"M40A5", "build\\m40a5live", "build\\m40a5live\\m40a5_empty.bin", m40a5rows::kMag, m40a5rows::kBody, m40a5rows::kBodyStart,
-                  m40a5rows::kFrameBone, m40a5rows::kMagBone, m40a5rows::kSeat, m40a5rows::kBoxMin, m40a5rows::kBoxMax, m40a5rows::kLowestLip, 6100, 5550, 5850, true};
+    const Gun m40{"M40A5", "build\\m40a5live", "build\\m40a5live\\m40a5_empty.bin", m40a5mprows::kMag, m40a5mprows::kBody, m40a5mprows::kBodyStart,
+                  m40a5mprows::kFrameBone, m40a5mprows::kMagBone, m40a5mprows::kSeat, m40a5mprows::kBoxMin, m40a5mprows::kBoxMax, m40a5mprows::kLowestLip, 6100, 5550, 5850, true};
     const Gun sv{"SV-98", "build\\sv98live", "build\\sv98live\\sv98_empty.bin", sv98rows::kMag, sv98rows::kBody, sv98rows::kBodyStart, sv98rows::kFrameBone,
                  sv98rows::kMagBone, sv98rows::kSeat, sv98rows::kBoxMin, sv98rows::kBoxMax, sv98rows::kLowestLip, 6600, 6300, 6400, false};
 
@@ -201,17 +201,17 @@ int main() {
 
     std::printf("2 skin.cpp and the bolt\n");
     const std::string skin = ReadAll("src/skin.cpp"), bolt = ReadAll("src/hands_turnbolt.inl");
-    Check(Has(skin, "&kM40a5Bones, m40a5rows::kDepth, m40a5rows::kSpreadRow, m40a5rows::kShape, m40a5rows::kBodyStart, m40a5rows::kDepthFrame, m40a5rows::kDepthStart, 0.0f, false, false, kOptInM40a5}") &&
+    Check(Has(skin, "&kM40a5MpBones, m40a5mprows::kDepth, m40a5mprows::kSpreadRow, m40a5mprows::kShape, m40a5mprows::kBodyStart, m40a5mprows::kDepthFrame, m40a5mprows::kDepthStart, 0.0f, false, false, kOptInM40a5}") &&
               Has(skin, "&kSv98Bones, sv98rows::kDepth, sv98rows::kSpreadRow, sv98rows::kShape, sv98rows::kBodyStart, sv98rows::kDepthFrame, sv98rows::kDepthStart, 0.0f, false, false, kOptInSv98}") &&
               Has(skin, "kOptInM40a5 == 23") && Has(skin, "kOptInSv98 == 24") && togetherpolicy::ServerTriedRow(23) && togetherpolicy::ServerTriedRow(24),
           "their kHeldKinds rows, together mode only on our server (opt-ins 23 and 24)");
-    Check(Has(skin, ".roundsCount = m40a5rows::kRoundsCount") && Has(skin, ".roundsCount = sv98rows::kRoundsCount") && Has(skin, "kM40a5Bones{.gun = &m40a5rows::kMag") &&
-              Has(skin, "kSv98Bones{.gun = &sv98rows::kMag") && m40a5rows::kDepthMag == m40a5rows::kMagBone && sv98rows::kDepthMag == sv98rows::kMagBone &&
-              m40a5rows::kDepthRound == 4 && sv98rows::kDepthRound == 4,
+    Check(Has(skin, ".roundsCount = m40a5mprows::kRoundsCount") && Has(skin, ".roundsCount = sv98rows::kRoundsCount") && Has(skin, "kM40a5MpBones{.gun = &m40a5mprows::kMag") &&
+              Has(skin, "kSv98Bones{.gun = &sv98rows::kMag") && m40a5mprows::kDepthMag == m40a5mprows::kMagBone && sv98rows::kDepthMag == sv98rows::kMagBone &&
+              m40a5mprows::kDepthRound == 4 && sv98rows::kDepthRound == 4,
           "their magazines' bones (the depth pass's the body's, its rounds 4) and their rounds drawn apart go with the magazine");
-    Check(m40a5rows::kSpreadRow == 34 && sv98rows::kSpreadRow == 35 && Has(skin, "m60rows::kSpreadRow + 1 == m40a5rows::kSpreadRow") &&
-              Has(skin, "sv98rows::kSpreadRow + 1 == type88rows::kSpreadRow") && Has(skin, "v == m40a5rows::kSpeed || v == sv98rows::kSpeed") &&
-              m40a5rows::kSpeed == 490.0f && sv98rows::kSpeed == 520.0f,
+    Check(m40a5mprows::kSpreadRow == 36 && sv98rows::kSpreadRow == 37 && Has(skin, "m60rows::kSpreadRow + 1 == m40a5mprows::kSpreadRow") &&
+              Has(skin, "sv98rows::kSpreadRow + 1 == type88rows::kSpreadRow") && Has(skin, "v == m40a5mprows::kSpeed || v == sv98rows::kSpeed") &&
+              m40a5mprows::kSpeed == 490.0f && sv98rows::kSpeed == 520.0f,
           "their spread rows after the M60E4's, the Type 88's after them, at 490 and 520 m/s");
     Check(Has(bolt, "loaded > g_boltLoadedWas && g_seatedAt && now - g_seatedAt < kBoltSeatedByHandMs") && Has(bolt, "the chamber as it was (work the bolt)"),
           "a magazine seated by hand keeps the chamber as it was (no live round till the bolt is worked)");
@@ -219,14 +219,14 @@ int main() {
               bolt.find("loaded < g_boltLoadedWas && skin::MagazineOut()") < bolt.find("const bool fired = turnbolt::Fire();"),
           "the magazine out by hand is no shot: a live round chambered stays live through a reload with rounds left");
     const std::string hands = ReadAll("src/hands.cpp");
-    const char* noDry = "if (magGun && (skin::HeldTurnBolt() || magGun->leverTravel <= 0.0f))";
+    const char* noDry = "const bool neverDry = magGun && (skin::HeldTurnBolt() || magGun->leverTravel <= 0.0f);";
     const size_t noDryAt = hands.find(noDry);
-    Check(noDryAt != std::string::npos && hands.find("g_heldDry = false;", noDryAt) < noDryAt + std::strlen(noDry) + 20 && m40a5rows::kMag.leverTravel <= 0.0f &&
+    Check(noDryAt != std::string::npos && hands.find("g_heldDry = false;", noDryAt) < noDryAt + std::strlen(noDry) + 60 && m40a5mprows::kMag.leverTravel <= 0.0f &&
               sv98rows::kMag.leverTravel <= 0.0f,
           "a turn bolt gun, and a row with no handle (these two, the bolt by hand on or off), never held dry by the lever's rule: it fires again after a "
           "reload by hand");
     const std::string mag = ReadAll("src/handmag.cpp");
-    Check(Has(mag, "const bool onLever = gun.leverTravel > 0.0f && (crossedGrip") && Has(mag, "if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip"),
+    Check(Has(mag, "gun.leverTravel > 0.0f && !(gun.foreslide && (crossedGrip || g_slideOut))") && Has(mag, "if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip"),
           "no handle to take on a gun with none (leverTravel 0): a fist at the frame's origin chambered a round on the sim bench before");
 
     Check(Has(skin, "&kM98bBones, m98brows::kDepth, m98brows::kSpreadRow, m98brows::kShape") || (Has(skin, "&kM98bBones, m98brows::kDepth, m98brows::kSpreadRow,\r\n") ||

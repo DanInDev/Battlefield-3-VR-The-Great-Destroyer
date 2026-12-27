@@ -825,6 +825,7 @@ struct Frame {
     bool unknown = false;          // a fight attached till now didn't read as attached this frame, or the list wasn't read: nothing pressed at
                                    // all, and the guard left as it was (GuardFrame: it lapses by itself), a prompt may be up
     int fights = 0;                // fights read this frame
+    int armed = 0;                 // ... those running by their fail gate, its prompt up or not (fightgap.h)
     int live = 0;                  // buses with quick-time triggers live this frame (a fist fight's six from its Start, a single's): any at all, the grip's
                                    // tap of the use key waits (usepoint.h's TapBar::kQuickTime)
     Answer gates;                  // the gates as read (a fight's counted only while it runs its prompt: Track)
@@ -979,6 +980,7 @@ Frame Step(Watch& w, const Reader& read, const Types& types, const qtelist::List
             event(Ev::kStale, k).state = k.state;
         if (t.sayDisarmed)
             event(Ev::kDisarmed, k).state = k.state;
+        out.armed += k.state.fail == 1 && !t.stale;
         State counted = k.state;
         if (!t.counts)
             counted.right = counted.wrong = 0;  // (read, no prompt of its own)

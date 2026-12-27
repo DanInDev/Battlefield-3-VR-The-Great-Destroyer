@@ -1,7 +1,6 @@
 // The F2000's rows (Weapons/F2000/F2000: Comrades' garage and the street's drops, Kaffarov's; lane-streetguns-1209, docs/research/street-guns.md), in
-// one place: skin.cpp draws and works the gun by them (its kHeldKinds, HeldMagBones, handmag::Gun and kHeldParts rows; no kHeldEyes row till its
-// zoomed eye is measured), and tools/f2000test.cpp holds these very rows to the gun's own mesh, its recordings and its data, so an edit here is an
-// edit the test sees.
+// one place: skin.cpp draws and works the gun by them (its kHeldKinds, HeldMagBones, handmag::Gun, kHeldParts and kHeldEyes rows), and
+// tools/f2000test.cpp holds these very rows to the gun's own mesh, its recordings and its data, so an edit here is an edit the test sees.
 //
 // MEASURED IN THE GAME ON 2026-12-09 (Comrades' first checkpoint, nobody in the headset, the gun swapped in for the AS Val in Dima's hands: the main
 // session's recordings build\survey\F2000_partial.bin, a tactical reload after 8 rounds, and F2000_empty.bin, fired dry, reloaded, then a second,
@@ -9,11 +8,11 @@
 // drawn), its first round's kick and its held fire, its counts. Its draws and its mesh from the game's own files (tools\gamesounds.cpp --mesh
 // weapons/f2000/f2000_1p_mesh and weapons/f2000/f2000_sight_1p_mesh, written into build\gamemesh\; the "skeleton" lines name each palette entry),
 // its blueprint (gamesounds --dump weapons/f2000/: its firing data, sockets, gun sway, the skeleton at rest) and its reload waves (gamesounds --wav).
-// UNPROVEN until the in-game runbook's Z1: the game's zoomed eye on it (the swap carried the AS Val's Kobra unlock, so its own sight wasn't drawn and its
-// zoomed scan read nothing: F2000_zoom.txt is empty). Its sights' line is its own sight mesh's, level.
+// Its zoomed eye the same day (the runbook's Z1, 12:00, the swap carrying Weapons/Common/NoOptics, so its own sight was drawn: F2000_zoom2.txt; the
+// first scan, F2000_zoom.txt, read nothing), taken into its row on 2026-12-16 once its line was laid on its sight's mesh (f2000test M3).
 //
-// The game's own by default till its runbook passes (kOnByDefault below, false: with no "f2000" line in weapon.txt the game's own F2000, drawn flat at
-// the view, as before this work; "f2000 1" gives the mod's, "f2000 0" the game's own again). The review of 2026-12-09: nothing of it had run in the
+// The mod's by default since 2026-12-22 (kOnByDefault below: with no "f2000" line in weapon.txt it is held and worked by hand; "f2000 0" gives the game's own
+// back, drawn flat at the view, as before this work): the owner played it on 2026-12-16 and 17 and picked its magazine's hold (f2000base.h, the third). The review of 2026-12-09: nothing of it had run in the
 // game, and a default on would have put it in every player's hands in a build cut before its runbook (docs/research/street-guns.md 1.2).
 //
 // Places are on the gun's frame bone (palette entry 4, the skeleton's Wep_Root: receiver, stock, grip, barrel): x to its left, y up, z to the muzzle,
@@ -29,8 +28,10 @@
 #include <cstddef>
 #include <iterator>
 
+#include "f2000base.h"
 #include "handmag.h"
 #include "handpose.h"
+#include "sidelever.h"
 
 // Its fitted hands and its magazine's way (tools/magfit.cpp at the glove's own width with its fingers whole, the left-hand lane's rule; tools/boxway.cpp),
 // included here, not through magposes.h (lane-magbase-1209's file): once that lane lands they may move there, and must then leave here.
@@ -47,11 +48,10 @@ namespace f2000rows {
 // mod's). The ONE place it is set (as asvalrows::kOnByDefault, the AS Val's review of 2026-12-09): skin.cpp's g_f2000 starts from it, its reset with no
 // weapon.txt goes back to it, a read with no "f2000" line takes it, and its change line says "the default" by it (tools/f2000test.cpp S1 holds all four
 // to it and fails on any of them written as a bare true, false, 1 or 0). False till its runbook's steps pass in the game (docs/research/street-guns.md
-// 7): Z1's zoomed eye taken into its rows, the NoOptics step (its own sight's three draws and its reticle's marks, 90/2004, drawn unzoomed on the held
-// gun in both eyes) and the street pickups (L), the L steps' films in both eyes of its hold, its magazine down its way and its handle (over and from
-// below); then true, in this one line. A release made before then is built with it false (the owner's own build may carry it true meanwhile, or his
-// weapon.txt "f2000 1").
-inline constexpr bool kOnByDefault = false;
+// 7): the NoOptics step (its own sight's three draws and its reticle's marks, 90/2004, drawn unzoomed on the held gun in both eyes) and the street
+// pickups (L), the L steps' films in both eyes of its hold, its magazine down its way and its handle (over and from below). True since 2026-12-22: run by
+// scripts and filmed on 2026-12-12 and 16, two evenings in the owner's own hands, and his pick of the hold on its magazine ("the best of both").
+inline constexpr bool kOnByDefault = true;
 
 // Its draws (index count, start) and their bones.
 inline constexpr unsigned kBody = 18720, kBodyStart = 0, kDepth = 19032;
@@ -70,9 +70,9 @@ inline constexpr float kRoundsRest[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.994569
 
 // Its own sight (weapons/f2000/f2000_sight_1p_mesh: a buffer of its own, vertices 32 bytes, rigid on its palette's bone 0): the body 2004/0, its dot
 // 90/2004, the depth pass 2094/2094. The game draws it only when the kit carries no optic of another's (Weapons/Common/NoOptics: the critic's runbook
-// L step); with the AS Val's unlock carried in the swap it wasn't drawn, so these are the dump's draws, not seen in play yet. It is the F2000's own 1x
-// optic (its ZoomRenderFov 30 is the weapon pass's field of view; zoomed, the world's is 40: the RX01's pattern, src/rx01.h): no magnified sight row
-// (kHeldSights' cap of 10 stays as it is), drawn with the gun as its other parts are (kHeldParts).
+// L step): all three seen drawn zoomed in Z1's scan (F2000_zoom2.txt), not yet unzoomed on the held gun. It is the F2000's own 1x optic (its
+// ZoomRenderFov 30 is the weapon pass's field of view; zoomed, the world's is 40: the RX01's pattern, src/rx01.h): no magnified sight row (kHeldSights'
+// cap of 10 stays as it is), drawn with the gun as its other parts are (kHeldParts).
 inline constexpr unsigned kSightCount = 2004, kSightStart = 0, kSightDotCount = 90, kSightDotStart = 2004, kSightDepth = 2094;
 
 // Its row in ClearRifleSpread's table (its own GunSwayData, the blueprint's #4: standing base 2 to 7, moving 2.5, jumping 7, sprinting 4, both vaults
@@ -83,16 +83,19 @@ inline constexpr size_t kSpreadRow = 21;  // after the AS Val's (20): skin.cpp's
 inline constexpr const char* kShape = "f2000";
 inline constexpr float kSpeed = 600.0f;
 
-// Its sights: its own sight's line (f2000_sight_1p_mesh at its socket, the frame's own place: its rear ring's middle at z 0.2871 and its front dot's at
-// z 0.592 both at y 0.1107, so level: up 0, right 0), at the muzzle's distance: where its bullets start. UNPROVEN as the game's zoomed eye till Z1
-// (kEyeMeasured false: no kHeldEyes row, and recoil gets no eye, its once-a-gun line). kRearZ: its rear ring, what stands first on the line ahead of
-// the eye (for the kHeldEyes row once the eye is measured).
+// Its sights: its own sight's line (f2000_sight_1p_mesh at its socket, the frame's own place: a rear notch with a dot on each ear, their middle at z
+// 0.2871, x -0.0064 and 0.0064, and the front post's dot at z 0.592, all at y 0.1107, so level: up 0, right 0), at the muzzle's distance: where its
+// bullets start. MEASURED as the game's zoomed eye (F2000_zoom2.txt, its frame's bone: the eye (0 0.110 0.120), forward (0.0016 0.0021 1), FOV 40):
+// 0.7 mm under the dots' line at its own z, its own line past the rear dots' middle 0.4 mm and the front dot 0.8 mm (1.5 wanted: f2000test M3), so
+// kEyeMeasured and its kHeldEyes row. Its forward is one moment of the zoomed sway (0.1 degrees either way on the guns recorded longer). kRearZ: where
+// the surface of the gun and its sight first comes within 1 cm of the line going forward from the eye: the rear notch's floor and its dots, together.
 inline constexpr float kUp = 0.0f;
 inline constexpr float kRight = 0.0f;
 inline constexpr float kSights[3] = {0.0f, 0.1107f, 0.744f};
-inline constexpr float kRearRingZ = 0.2871f, kFrontDotZ = 0.592f;
-inline constexpr bool kEyeMeasured = false;
-inline constexpr float kEyeZ = 0.0f, kRearZ = kRearRingZ;  // (kEyeZ: none till measured)
+inline constexpr float kRearDotZ = 0.2871f, kFrontDotZ = 0.592f, kRearDotX = 0.0064f;
+inline constexpr bool kEyeMeasured = true;
+inline constexpr float kEyeZ = 0.120f, kRearZ = kRearDotZ;
+inline constexpr float kScanEye[3] = {0.0f, 0.110f, 0.120f}, kScanForward[3] = {0.0016f, 0.0021f, 1.0f};  // (F2000_zoom2.txt's bone 4 line, as read)
 // Its muzzle: the flash hider's front ring (the mesh: the frame's furthest vertices, z 0.744, round y 0.039). Its data's 1p flash
 // (fx_muzz_generic_rifle_1p at (0 0.03 0.70), 4.4 cm inside it: the SCAR-H's way, the mesh's front and the data's flash behind it).
 inline constexpr float kMuzzle[3] = {0.0f, 0.039f, 0.744f};
@@ -157,14 +160,17 @@ inline constexpr double kPullFrom = 6.375, kPullTo = 6.454, kLetGo = 6.547, kHom
 // FITTED from its own recordings (tools/magfit.cpp at width 1 with the fingers whole, given the Marines' gloves' records by tools/dimagloves.cpp): on the
 // magazine its tactical reload's hand on the seated one before its pull (grip, F2000_partial_gloves.bin 4.700 to 4.891 s: the hand pushing the fresh one
 // home from below, 5.969 to 6.219, is under a moving magazine, no hold on a seated one), on the handle its empty reload's (vanilla, F2000_empty_gloves.bin
-// 6.313 to 6.454, steadiest at 6.344), a fist from below (under, at the knob). mouth: its way's free, the top's drop out of the well (unused by a way).
+// 6.313 to 6.454, steadiest at 6.344), a fist from below (under, at the knob); the right's on the handle, a lefty's, its own over the top and from below
+// (sidelever.h's kF2000, fitted with the right glove itself). mouth: its way's free, the top's drop out of the well (unused by a way).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = -magposes::kF2000WayFree, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kF2000Hold, .fingers = magposes::kF2000Fingers, .button = false, .noKnock = true,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kF2000LeverHold, .leverFingers = magposes::kF2000LeverFingers, .boltCatch = false,
-                                   .leverUnderHold = magposes::kF2000LeverUnderHold, .leverUnderFingers = magposes::kF2000LeverUnderFingers, .way = &kWay};
+                                   .leverUnderHold = magposes::kF2000LeverUnderHold, .leverUnderFingers = magposes::kF2000LeverUnderFingers, .way = &kWay,
+                                   .rightLever = {sidelever::kF2000[0], sidelever::kF2000[1]}, .picks = f2000base::kPicks,
+                                   .pickCount = f2000base::kCount};
 // Its reload's hands are its own, fitted from its own recorded reloads: the magazine, the handle and the fresh one by hand are in play for every player
 // (HeldKind::reloadUnfitted false). Never true without the fitted holds: skin.cpp's UnfittedRowsRefused refuses any magazine without one whatever this
 // says.

@@ -27,7 +27,7 @@ inline constexpr float kIrnvEyepiece[3] = {-0.0004f, 0.0390f, -0.0828f};
 inline constexpr float kIrnvRadius = 0.0124f;
 
 // The dot every Reflex and IRNV has: the RX01's as measured on the G3A3 (rx01::kOnGuns' first row), baked on its line.
-static_assert(rx01::kOnGuns[0].eyeMeasured && rx01::kColourMeasured);
+static_assert(rx01::kOnGuns[0].known == rx01::Known::kMeasured && rx01::kColourMeasured);
 inline constexpr const scopemarks::Marks* kDot = &rx01::kMarks[0];
 
 // Its marks in together mode, on any gun; nullptr: its row's own, as in the campaign.

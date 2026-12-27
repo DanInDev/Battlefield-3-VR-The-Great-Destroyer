@@ -14,7 +14,8 @@
 //       the keys' lane, 2026-11-25)
 //   r6  the mod's clips counted over both folders it plays from (src\soundsdir.h: build\sounds and %LOCALAPPDATA%\BF3 VR\sounds), whole ones only, each
 //       name once, and the report's "Sounds made" line built from them
-//   r7  ... and the launcher's own count (tools\launch_vr.ps1) the same way, the sound maker's endings said
+//   r7  what the mod says of its sounds in build\launch.log, as the launcher's window and the report show it: this start's, the last of two, a problem's,
+//       none yet, another start's; and no script of the player's names gamesounds.exe as needed or starts it (a copy left over does nothing)
 //   r8  the VR section's pieces: a program file's kind from its header, a runtime's or an API layer's library as the OpenXR loader finds it (there,
 //       MISSING, 64-bit and no use to the 32-bit game, a broken manifest), the 32-bit Visual C++ runtime's files; the loader's and Virtual Desktop's
 //       logs and the OpenXR key lines wired; and the VR section run on this PC (its registry and files read only)
@@ -152,20 +153,51 @@ try {
         ($inMod -join ','), ($inUser -join ','), $both.Count, $wired, (RepSoundsWhere 1 2), (RepSoundsWhere 3 0), (RepSoundsWhere 0 3))
     }
 
-    # r7: the launcher's own count (tools\launch_vr.ps1's WholeWav, SoundsIn, SoundsThere, SoundsWhere) on the same folders, by the same rule.
+    # r7: the sentence of the mod's about its sounds (src\soundmake.cpp), as tools\launch_vr.ps1's SoundsSaid and tools\report.ps1's RepSoundsSaid find it.
     $id = 'r7'
     $lTokens = $null; $lErrors = $null
     $lAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\launch_vr.ps1'), [ref]$lTokens, [ref]$lErrors)
-    $launchFns = @($lAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'WholeWav', 'SoundsIn', 'SoundsThere', 'SoundsWhere' }, $true))
+    $launchFns = @($lAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'FileThere', 'SoundsSaid', 'SaySounds', 'SaySoundsFor' }, $true)) +
+                 @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'RepSoundsSaid' }, $true))
     foreach ($fn in $launchFns) { . ([scriptblock]::Create($fn.Extent.Text)) }
-    if ($lErrors.Count -eq 0 -and $launchFns.Count -ne 4) { Write-Output ('SKIP r7 tools\launch_vr.ps1 here is older than this test (has {0} of WholeWav, SoundsIn, SoundsThere, SoundsWhere)' -f $launchFns.Count) } else {
-    $sounds = $modDir; $userSounds = $userDir
-    $there = @(SoundsThere | Sort-Object); $where = SoundsWhere
+    $mod = Join-Path $tmp 'launch.log'
+    $good = 'the mod''s sounds: 243 of 243 ready (made on this PC in 3.1 s), they play on Headphones (Oculus Virtual Audio Device)'
+    $bad = 'the mod''s sounds: 241 of 243 ready (made on this PC in 3.1 s); 2 can''t be made (bolt, lever): the game''s file is damaged. What to do: have the game''s files checked'
+    $before = (Get-Date).AddMinutes(-1); $later = (Get-Date).AddMinutes(5)
+    [IO.File]::WriteAllText($mod, "[10:00:00.000] OK the mod is in`r`n[10:00:01.000] the mod's sounds: the first clips ready 0.4 s after the start (12)`r`n")
+    $none = (SoundsSaid $mod $before) + (RepSoundsSaid $mod)
+    [IO.File]::WriteAllText($mod, "[10:00:01.000] $bad`r`n[10:00:02.000] $good`r`n[10:00:03.000] the mod's sounds play on Headphones, where the game plays`r`n")
+    $last = SoundsSaid $mod $before; $old = SoundsSaid $mod $later; $repLast = RepSoundsSaid $mod
+    [IO.File]::WriteAllText($mod, "[10:00:01.000] PROBLEM: $bad`r`n")
+    $problem = SoundsSaid $mod $before
+    Remove-Item -LiteralPath $mod -ErrorAction SilentlyContinue
+    $gone = (SoundsSaid $mod $before) + (RepSoundsSaid $mod)
     $launchText = [IO.File]::ReadAllText((Join-Path $root 'tools\launch_vr.ps1'))
-    $codes = $launchText.Contains('elseif ($code -eq 3)') -and $launchText.Contains('elseif ($code -eq 4)') -and $launchText.Contains('stopped before it finished (exit code 0x{0:X8})')
-    Say 'r7' ($lErrors.Count -eq 0 -and $launchFns.Count -eq 4 -and ($there -join ',') -eq 'a,c' -and $where -eq ('1 in ' + $modDir + ', 2 in ' + $userDir) -and $codes) (
-        'tools\launch_vr.ps1 parses ({0} errors); its count over both folders: {1}; where: "{2}"; the maker''s endings said (3, 4, stopped from outside) {3}' -f $lErrors.Count, ($there -join ','), $where, $codes)
+    # Every way out after "The mod is in" looks for it to its last second (four), and the wait for the first level as well.
+    $after = $launchText.Substring($launchText.IndexOf("Say 'The mod is in."))
+    $wired = ([regex]::Matches($after, '(?m)^ *SaySoundsFor \d+( \d+)?\r?$')).Count
+    $ways = ([regex]::Matches($after, '(?m)^ *exit \d\r?$')).Count + 1
+    $looping = ([regex]::Matches($after, '(?m)^    SaySounds\r?$')).Count
+    # Its last seconds played out: the sentence a second late, still shown, once; none at all: it ends all the same.
+    $build = $tmp; $started = $before; $script:shown = @(); $script:soundsShown = ''
+    & {
+        function Say([string]$text) { $script:shown += $text }
+        function Start-Sleep($s) { $script:slept++; if ($script:slept -eq 2) { [IO.File]::WriteAllText($mod, "[10:00:01.000] $good`r`n") } }
+        $script:slept = 0; SaySoundsFor 1 5; $script:late = $script:slept
+        Remove-Item -LiteralPath $mod -ErrorAction SilentlyContinue
+        $script:soundsShown = ''; $script:slept = 10; SaySoundsFor 1 3; $script:never = $script:slept - 10
     }
+    $timed = $script:shown.Count -eq 1 -and $script:shown[0] -ceq ('T' + $good.Substring(1)) -and $script:late -eq 3 -and $script:never -eq 3
+    $code = @('launch_vr.ps1', 'report.ps1', 'package.ps1' | ForEach-Object {
+        $e = $null; $k = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root "tools\$_"), [ref]$k, [ref]$e)
+        @($k | Where-Object { $_.Kind -ne 'Comment' -and $_.Text -match 'gamesounds' } | ForEach-Object { $_.Text }) })
+    $names = @($code | Where-Object { $_ -match 'gamesounds\.exe' })
+    $needed = @($names | Where-Object { $_ -notmatch 'gamesounds\\\.exe' })   # (the Windows Security filter's pattern alone may name it)
+    Say 'r7' ($lErrors.Count -eq 0 -and $launchFns.Count -eq 5 -and $timed -and $last -ceq ('T' + $good.Substring(1)) -and $repLast -ceq $good -and $problem -ceq ('T' + $bad.Substring(1)) -and -not $none -and
+              -not $old -and -not $gone -and $wired -eq 4 -and $ways -eq 4 -and $looping -eq 1 -and $needed.Count -eq 0) (
+        'tools\launch_vr.ps1 parses ({0} errors); the mod''s sentence shown: "{1}"; none yet, another start''s and no log: nothing; looked for to the end at {2} ways out of {4}, one that comes late shown once ({5}); gamesounds.exe needed or started by a script: {3}' -f
+        $lErrors.Count, $last, $wired, $(if ($needed.Count) { $needed -join ' | ' } else { 'nowhere' }), $ways, $timed)
     Remove-Item -LiteralPath $modDir, (Join-Path $tmp 'user') -Recurse -Force -ErrorAction SilentlyContinue
 )PS" R"PS(
     # r8: the VR section's own pieces (a player's VDXR start, 2026-12-03: the report couldn't say why nothing started): a program file's kind from its

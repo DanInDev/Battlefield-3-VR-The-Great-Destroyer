@@ -46,7 +46,7 @@ void CockpitStep(XrSession session, Walk& walk) {
     walk.y = walk.mo.y = out.leftY;
     headmove::NoteStick(false);
     if (out.look)
-        pad::SetLook(out.rightX, out.rightY);
+        pad::SetSeatLook(out.rightX, out.rightY);
     for (int h = 0; h < 2; ++h) {
         g_cockpitHolds[h] = s_state.holds[h];
         if (out.took[h] || out.left[h])

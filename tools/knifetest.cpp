@@ -141,10 +141,12 @@
 #include "../src/gunprofile.h"
 #include "../src/knifehip.h"
 #include "../src/knifeprompt.h"
+#include "../src/stabprompt.h"
 #include "../src/kniferows.h"
 #include "../src/knifeswing.h"
 #include "../src/recoilguns.h"
 #include "../src/slotkeys.h"
+#include "owntime.h"
 
 namespace {
 
@@ -1780,6 +1782,34 @@ void RowSwingPress() {
                knifeprompt::BarWord(r.lastSwingBar), TapLength(r), r.wentOut.wentTaps);
     }
     {
+        // K17n: no word asking for swings (the default), stabprompt.h: at Night Shift's guard (3 s, the knife given 0.5 s in) a stab taps Fire once on its own
+        // frame; in play none; at the train's prompt with the pistol up none; the prompt with the game not in front none.
+        const auto stab = [](Run& r, const knifeprompt::Prompt& p, Melee up, bool front) {
+            r.in.prompt = p, r.in.melee = up, r.in.front = front;
+            r.For(500);
+            r.in.swingMode = 0;
+            stabprompt::At(r.in);
+            const knifeprompt::Out o = r.in.swingMode != 0 ? r.Swing(1) : r.Step();
+            r.For(400);
+            return o.began && o.bySwing;
+        };
+        Run guard, play, train, behind;
+        const bool taps = stab(guard, StealthKill(), Melee::kKnife, true) && guard.taps == 1;
+        const bool none = !stab(play, knifeprompt::Prompt{}, Melee::kKnife, true) && !stab(train, TrainFire(), Melee::kNone, true) &&
+                          !stab(behind, StealthKill(), Melee::kKnife, false) && play.taps + train.taps + behind.taps == 0;
+        knifeprompt::In asked;
+        asked.front = true, asked.prompt = StealthKill(), asked.swingMode = knifeprompt::kSwingAll;
+        stabprompt::At(asked);
+        // (A "knifeswing 0" written in weapon.txt: nothing at the guard either.)
+        Run off;
+        stabprompt::g_off.store(true);
+        const bool silent = !stab(off, StealthKill(), Melee::kKnife, true) && off.taps == 0;
+        stabprompt::g_off.store(false);
+        Report("K17n", "with no word asking for swings: a stab answers Night Shift's guard's prompt on its own frame, once; in play, with a gun up and out of "
+                       "front nothing; \"knifeswing 2\" kept; \"knifeswing 0\" written: nothing",
+               taps && none && silent && asked.swingMode == knifeprompt::kSwingAll, "guard %d taps, play %d, train %d, out of front %d", guard.taps, play.taps, train.taps, behind.taps);
+    }
+    {
         // K18: with no prompt: "knifeswing 1" nothing (said); "knifeswing 2" the knife's own attack, its tap, seen; then each moment barring it, said.
         Run a;
         a.in.swingMode = knifeprompt::kSwingPrompts;
@@ -3116,8 +3146,8 @@ void RowWiring() {
         ++triggerReads;
     const bool oldRead = input.find("leftPull > (m.down ? 0.4f : 0.6f)") != std::string::npos || input.find("right > (m.down ? 0.4f : 0.6f)") != std::string::npos;
     const bool tapAlone = input.find("g_fireTapAlone = knifeDown && !qteDown;") != std::string::npos;
-    const size_t focused = input.find("    g_focused = true;\r\n    HandAloneButtons();") != std::string::npos ? 1
-                           : input.find("    g_focused = true;\n    HandAloneButtons();") != std::string::npos ? 1 : 0;
+    const size_t back = input.find("    g_focused = true;"), handed = input.find("    HandAloneButtons();", back), charge = input.find("    ChargeAlone(false);", back);
+    const size_t focused = back != std::string::npos && handed != std::string::npos && charge != std::string::npos && handed - back < 400 && charge - back < 400 ? 1 : 0;  // (either order: each hands its own on)
     const bool unsaid = input.find("moves of the knife's hand not said") != std::string::npos && input.find("g_knifeMovesUnsaidPeak = std::max(") != std::string::npos;
     Report("C6", "input.cpp: the trigger's press point by TriggerDown at the fire mapping, FireButton and a film's (a tap alone never lowers it); a test's "
                  "button handed to its mapping as the session comes back; the moves not said told with their fastest",
@@ -3238,7 +3268,7 @@ void RowPickWiring() {
         return;
     }
     const auto has = [&input](const char* text) { return input.find(text) != std::string::npos; };
-    const bool rule = has("const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5);") &&
+    const bool rule = has("const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5, gun5);") &&
                       has("const bool carried1 = ammo::SecondaryCarried(), known1 = ammo::RowInSlot(1) != nullptr, launcher1 = ammo::LauncherInSlot(1),") &&
                       has("launcher5 = ammo::LauncherInSlot(5);");
     const bool asked = has("const int launcherSlot = LauncherSlot(launcherWhy, sizeof(launcherWhy));") && has("const bool carried1 = ammo::SecondaryCarried();") &&
@@ -3261,51 +3291,38 @@ void RowPickWiring() {
 void RowTime() {
     Run r;
     r.in.prompt = Stab();
-    LARGE_INTEGER f, a, b;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&a);
-    constexpr int kSteps = 200000;
+    // (Of each the quickest of 40 sets, by the thread's own time, a set as long as its rounds of the four are whole in it: a busy PC's other programs aren't in it.)
+    constexpr int kSets = 40;
     knifeprompt::State s;
     knifeprompt::In in = r.in;
     unsigned taps = 0;
-    for (int i = 0; i < kSteps; ++i) {
+    const double knifeUs = owntime::Quickest(kSets, 4800, [&](int i) {
         in.nowMs = 1000000 + static_cast<unsigned long long>(i) * kStepMs;
         in.squeeze[1] = (i / 30) % 2 ? 1.0f : 0.0f;
         taps += knifeprompt::Step(s, in).began;
-    }
-    QueryPerformanceCounter(&b);
-    const double knifeUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
+    });
     const Kit kit = KitOf({{0, "Weapons/AKS74u/AKS74u"}, {7, "Weapons/Knife/Knife"}});
     Bee bee(kit, 0);
-    QueryPerformanceCounter(&a);
     unsigned acts = 0;
-    for (int i = 0; i < kSteps; ++i) {
+    const double slotUs = owntime::Quickest(kSets, 4800, [&](int i) {
         const slotkeys::Out o = bee.Frame((i / 20) % 2 != 0);
         acts += o.tap || o.hold;
-    }
-    QueryPerformanceCounter(&b);
-    const double slotUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
+    });
     // The swing (a stab every 0.6 s) and the rib cage (a hand going in and out of it, squeezing).
     Swinger w;
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kSteps; ++i) {
+    const double swingUs = owntime::Quickest(kSets, 86 * 56, [&](int i) {
         const int phase = i % 43;
         const float sp = phase < 18 ? 3.0f * std::sin(3.14159265f * static_cast<float>(phase) / 18.0f) : 0.0f;
         const float v[3] = {0.0f, 0.0f, (i / 43) % 2 ? sp : -sp};
         w.Frame(v);
-    }
-    QueryPerformanceCounter(&b);
-    const double swingUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
+    });
     Hip h(UprisingSilenced(), 0);
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kSteps; ++i) {
+    const double hipUs = owntime::Quickest(kSets, 4160, [&](int i) {
         h.Place(0, (i / 40) % 2 ? kLeftReach : kOutFront);
         h.Grip(0, (i / 13) % 2 ? 1.0f : 0.0f);
         h.in.gameSlot = (i / 160) % 2 ? 7 : 0;
         h.Frame();
-    }
-    QueryPerformanceCounter(&b);
-    const double hipUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
+    });
     Report("T", "each step well under a microsecond (the knife's prompt, B's keys), the swing's under 2 us and the rib cage's under 5 (a frame is 8-14 ms)",
            knifeUs < 1.0 && slotUs < 1.0 && swingUs < 2.0 && hipUs < 5.0 && taps > 0 && acts > 0 && w.pressed > 0 && h.keys > 0,
            "%.3f us, %.3f us, %.3f us, %.3f us a step (%u taps, %u actions, %d swings, %d keys)", knifeUs, slotUs, swingUs, hipUs, taps, acts, w.pressed,

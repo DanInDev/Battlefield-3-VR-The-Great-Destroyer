@@ -115,6 +115,9 @@
 //        Uprising's rat as the owner played it on 2026-12-02 and wholly in play; every real fight's waits wholly in play never set aside, and the edges;
 //        singles never; what wakes it (a scene, a key, another fight, a frame not read, a load, the clock) and what doesn't (the headset off with the
 //        menu open); input.cpp's lines word for word (SKIP without the source)
+// The guard between a fight's prompts (weapon.txt "fightguard 1", off by default; Kaffarov's one-press fights):
+//   25f to 25j  fightgap.h beside the guard: a wrong key down in the frames round a prompt's opening loses a one-press fight without it, never with it; the
+//        prompt's own key pulled early given as it opens; a whole fight, one left live after it, play; the rule's edges; input.cpp's hooks (SKIP without it)
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -135,6 +138,7 @@
 #include <vector>
 
 #include "../src/ejectkey.h"
+#include "../src/fightgap.h"
 #include "../src/grasp.h"
 #include "../src/pausemenu.h"
 #include "../src/qte.h"
@@ -142,6 +146,9 @@
 #include "../src/qtelist.h"
 #include "../src/qtewatch.h"
 #include "../src/usepoint.h"
+#include "owntime.h"
+
+std::string SourceText(const char* name);  // (a source file of ours as it stands: below)
 
 namespace {
 
@@ -428,15 +435,11 @@ void ClockAndTime() {
     r.now -= 100000;  // (the clock gone back)
     const qte::Out e = r.Frame(true, 0.0f, 0.0f);
     Report("9a", "a clock going back: let go rather than held on", e.ended && !e.held && e.heldMs == 0, "ended %d, %llu ms", e.ended, e.heldMs);
-    LARGE_INTEGER f, a, b;
-    QueryPerformanceFrequency(&f);
+    // (Here and below the quickest of many sets, each with the same frames in it, by the thread's own time: a busy PC's other programs aren't in it.)
     Run t;
-    constexpr int kCalls = 2000000;
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kCalls; ++i)
+    const double ns = 1000.0 * owntime::Quickest(10, 210000, [&](int i) {
         t.Frame(i % 3000 < 1500, i % 40 < 20 ? 0.0f : 1.0f, i % 56 < 28 ? 0.0f : 1.0f, i % 5000 < 100, i % 10000 < 100);
-    QueryPerformanceCounter(&b);
-    const double ns = 1e9 * static_cast<double>(b.QuadPart - a.QuadPart) / static_cast<double>(f.QuadPart) / kCalls;
+    });
     Report("9b", "the time: well under a microsecond a frame", ns < 1000.0 && t.began > 0, "%.0f ns a call (%d presses)", ns, t.began);
     Run k;
     k.Frames(5, true, 0.0f, 0.0f);
@@ -1882,29 +1885,18 @@ void TrainTestGrip() {
 }
 
 void Time2() {
-    LARGE_INTEGER f, a, b;
-    QueryPerformanceFrequency(&f);
     Run2 t;
-    constexpr int kCalls = 2000000;
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kCalls; ++i) {
+    const double ns = 1000.0 * owntime::Quickest(40, 42000, [&](int i) {
         t.await = i % 3000 < 1500 ? kSpace | kE : 0;
         t.hold = kE;
         t.Frame(i % 40 < 20 ? 0.0f : 1.0f, i % 560 < 280 ? 0.0f : 1.0f);
-    }
-    QueryPerformanceCounter(&b);
-    const double ns = 1e9 * static_cast<double>(b.QuadPart - a.QuadPart) / static_cast<double>(f.QuadPart) / kCalls;
+    });
     Game game;
     game.enabled.push_back(Entity(game.m, 0x40));
     game.enabled.push_back(Entity(game.m, 0x0C));
     Manager(game.m, game.enabled, {{Entity(game.m, 0x3D), 0}});
-    constexpr int kReads = 200000;
     unsigned sum = 0;
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kReads; ++i)
-        sum += qtelist::Awaited(ReadList(game.m), i & 1).await;
-    QueryPerformanceCounter(&b);
-    const double us = 1e6 * static_cast<double>(b.QuadPart - a.QuadPart) / static_cast<double>(f.QuadPart) / kReads;
+    const double us = owntime::Quickest(100, 2000, [&](int i) { sum += qtelist::Awaited(ReadList(game.m), i & 1).await; });
     Report("19a", "the time: a frame's step well under a microsecond; the list of five triggers read (through the test's image, slower than memory) in a few",
            ns < 1000.0 && us < 50.0 && t.began > 0 && sum > 0, "%.0f ns a step (%d presses), %.2f us a read", ns, t.began, us);
 }
@@ -3129,6 +3121,32 @@ struct FightMod {
     unsigned proper = 0;  // the frame's keys a quick-time action proper awaits (qtewatch.cpp's Frame::proper: the key each goes down as, input.cpp)
     std::vector<unsigned> trace;  // the keys the game was sent, each frame (37: the same with weapon.txt qtegrips 1 as without)
     qtefight::Frame last;         // (38) the fights' frame, as qtewatch.cpp's Update gives it to input.cpp; its time run.lastIn's
+    // (25f) The other input as input.cpp's mappings press it (a key goes once as its button goes down, a held-back one not tried again each frame), and
+    // weapon.txt "fightguard 1" (fightgap.h).
+    bool asMappings = false, gapWord = false;
+    fightgap::State gap;
+    fightgap::Out gapSaid;  // (its lines so far: began and ended or'd, held and given the last end's)
+    int gapBegan = 0;
+    unsigned mapDown = 0;
+    void Mapped(unsigned other) {
+        for (int k = 0; k < 6; ++k) {
+            const unsigned bit = 1u << k;
+            const bool down = (other & bit) != 0, was = (mapDown & bit) != 0;
+            const auto press = [&] {
+                if (qtefight::GuardKey(guard, bit, true, run.now - kFrame).drop)
+                    ++heldUp;
+                else if (!fightgap::Key(gap, bit, true, run.now - kFrame).drop)
+                    otherDown |= bit;
+            };
+            if (fightgap::Give(gap, bit, down && was))
+                press();
+            if (down && !was)
+                press();
+            else if (!down)
+                otherDown &= ~bit;
+        }
+        mapDown = other;
+    }
     unsigned Frame(FightGame& game, float left, float right, unsigned other = 0) {
         const qtelist::List now = ReadList(game.g.m);
         const qtelist::List& list = qtelist::Settle(steady, now, run.now);
@@ -3157,6 +3175,12 @@ struct FightMod {
             run.scripted = scripted;
         }
         qtefight::GuardFrame(guard, f.unknown, f.prompt, f.answer, run.now);  // (as input.cpp's QteStep)
+        if (asMappings) {
+            const fightgap::Out o = fightgap::Frame(gap, {gapWord, f.unknown, f.prompt, scripted, f.armed, f.prompt ? f.answer : f.await | f.hold, run.now});
+            gapBegan += o.began;
+            if (o.ended)
+                gapSaid = o;
+        }
         promptFrames += f.prompt;
         run.game = 3;
         run.external = game.tickKeys;
@@ -3177,7 +3201,9 @@ struct FightMod {
         if (!f.prompt && grips && !f.await)
             ++keysOutsidePrompts;
         // The other input: each of its keys down as it changes, through the guard (a release always goes).
-        for (int k = 0; k < 6; ++k) {
+        if (asMappings)
+            Mapped(other);
+        for (int k = 0; k < 6 && !asMappings; ++k) {
             const unsigned bit = 1u << k;
             if ((other & bit) && !(otherDown & bit)) {
                 const qtefight::Pass p = qtefight::GuardKey(guard, bit, true, run.now - kFrame);
@@ -3485,6 +3511,162 @@ void Fights() {
     }
 }
 
+}  // namespace
+std::string SourceText(const char* name);  // (further down, no namespace of its own)
+namespace {
+// weapon.txt "fightguard 1" (fightgap.h): the wrong keys held back between a fight's prompts too, so one that goes down in the frame or two before a
+// prompt is read open never meets it.
+void FightGap() {
+    // One press prompt (Kaffarov's first and third fights): the grip answers it 0.4 s after it opens. key: another input's, down from `from` ms against the
+    // prompt's opening (negative: before) for `held` ms. phase: the opening against the game's ticks. How it went.
+    struct Went {
+        bool won = false;
+        int held = 0, given = 0, right = 0;
+        unsigned long long answeredAt = 0;
+    };
+    const auto run = [](bool word, int action, unsigned key, long long from, long long held, unsigned long long phase, bool grip) {
+        FightGame game({{action, false, 2000}});
+        game.gapMs = 800 + phase;
+        FightMod mod;
+        mod.asMappings = true;
+        mod.gapWord = word;
+        // (When it will open: the same fight run before with nothing else pressed.)
+        unsigned long long opens = 0;
+        {
+            FightGame dry({{action, false, 2000}});
+            dry.gapMs = 800 + phase;
+            FightMod quiet;
+            for (int i = 0; i < 2000 && dry.phase != FightGame::Phase::kOpen; ++i) {
+                opens = quiet.run.now;
+                quiet.Frame(dry, 0.0f, 0.0f);
+            }
+        }
+        Went w;
+        for (int i = 0; i < 2000 && !(game.Over() && mod.gapSaid.ended) && i < 1000; ++i) {
+            const long long at = static_cast<long long>(mod.run.now) - static_cast<long long>(opens);
+            const bool squeeze = grip && at >= 400 && at < 700;
+            mod.Frame(game, squeeze ? 1.0f : 0.0f, 0.0f, at >= from && at < from + held ? key : 0u);
+            if (game.rightPresses && !w.answeredAt)
+                w.answeredAt = mod.run.now - opens;
+        }
+        w.won = game.phase == FightGame::Phase::kWon;
+        w.held = mod.gapSaid.held, w.given = mod.gapSaid.given, w.right = game.rightPresses;
+        return w;
+    };
+    {
+        // The left trigger's aim tapped 100 ms, down from 70 ms before Fire's prompt opens to 28 after, at each phase of the game's ticks.
+        int lost = 0, lostWith = 0, runs = 0, heldBack = 0;
+        for (unsigned long long phase = 0; phase < 33; phase += 7)
+            for (long long from = -70; from <= 28; from += 14) {
+                lost += !run(false, 1, kRmb, from, 100, phase, true).won;
+                const Went w = run(true, 1, kRmb, from, 100, phase, true);
+                lostWith += !w.won;
+                heldBack += w.held;
+                ++runs;
+            }
+        Report("25f", "a one-press fight, the left trigger's aim tapped round its opening: without the word some are lost to it (a key down before the prompt was "
+                      "read, taken by the game with it open); with \"fightguard 1\" none",
+               lost > 0 && lostWith == 0 && heldBack > 0, "%d runs: lost %d without, %d with; %d presses held back", runs, lost, lostWith, heldBack);
+    }
+    {
+        // The answer's own trigger pulled a little early: held back, and given as the prompt opens while it's still held; let go before it opens, nothing.
+        int won = 0, runs = 0;
+        unsigned long long slowest = 0;
+        for (unsigned long long phase = 0; phase < 33; phase += 7)
+            for (long long from = -560; from <= 0; from += 56) {
+                const Went w = run(true, 1, kLmb, from, 1500, phase, false);
+                won += w.won && w.right == 1;
+                slowest = std::max(slowest, w.answeredAt);
+                ++runs;
+            }
+        const Went let = run(true, 1, kLmb, -300, 200, 0, false), before = run(false, 1, kLmb, -300, 1500, 0, false);
+        Report("25g", "the right trigger pulled early at Fire's prompt and kept: its press goes as the prompt opens, once; let go before it opens it answers nothing",
+               won == runs && slowest <= 80 && !let.won && let.held == 1 && let.given == 0,
+               "%d of %d won, the press taken %llu ms after the opening at most; let go early: %s (held back %d, given %d); without the word, pulled 0.3 s early "
+               "and kept: %s", won, runs, slowest, let.won ? "WON?" : "not answered", let.held, let.given, before.won ? "won" : "not answered");
+    }
+    {
+        // A whole fight of six with the trigger pulled now and then: won as with qtefight's guard alone; one line as it begins, one as it ends. And a
+        // never-stopped fight won: nothing held back after it. Outside a scripted moment nothing.
+        FightGame game(SixPresses());
+        game.neverStopped = true;
+        FightMod mod;
+        mod.asMappings = mod.gapWord = true;
+        unsigned long long openedAt = 0;
+        int lastBeat = -1;
+        for (int i = 0; i < 2000 && !game.Over(); ++i) {
+            if (game.phase == FightGame::Phase::kOpen && game.beat != lastBeat) {
+                lastBeat = game.beat;
+                openedAt = mod.run.now;
+            }
+            const bool squeeze = game.phase == FightGame::Phase::kOpen && mod.run.now >= openedAt + 400 && mod.run.now < openedAt + 700;
+            mod.Frame(game, squeeze ? 1.0f : 0.0f, 0.0f, (mod.run.now % 700) < 200 ? kLmb : 0);
+        }
+        const bool won = game.phase == FightGame::Phase::kWon;
+        const int began = mod.gapBegan;
+        for (int i = 0; i < 4; ++i)
+            mod.Frame(game, 0.0f, 0.0f);
+        const unsigned after = mod.Frame(game, 0.0f, 0.0f, kLmb);
+        FightGame play(SixPresses());
+        FightMod free;
+        free.asMappings = free.gapWord = true;
+        free.scripted = false;
+        while (play.phase != FightGame::Phase::kGap)
+            free.Frame(play, 0.0f, 0.0f);
+        for (int i = 0; i < 4; ++i)
+            free.Frame(play, 0.0f, 0.0f);
+        const unsigned inPlay = free.Frame(play, 0.0f, 0.0f, kLmb);
+        Report("25h", "a fight of six with the trigger pulled now and then: won; its lines once; a never-stopped fight won: the trigger goes again at once; a fight's "
+                      "triggers live outside a scripted moment: nothing held back",
+               won && began == 1 && mod.gapSaid.ended && mod.gapSaid.held > 0 && after == kLmb && inPlay == kLmb && free.gapBegan == 0,
+               "%s; began %d, ended %d with %d held back, %d given; after it %u; in play %u", won ? "won" : "NOT WON", began, mod.gapSaid.ended, mod.gapSaid.held,
+               mod.gapSaid.given, after, inPlay);
+    }
+    {
+        // The rule itself: another trigger's awaited key goes, releases go, a frame not read leaves it, not set again it lapses, a minute with no prompt lets be.
+        fightgap::State s;
+        const unsigned long long t = 1000;
+        const auto frame = [&](unsigned long long at, bool unknown = false, bool prompt = false, bool word = true, unsigned allowed = kE) {
+            return fightgap::Frame(s, {word, unknown, prompt, true, 1, allowed, at});
+        };
+        const bool began = frame(t).began, awaited = !fightgap::Key(s, kE, true, t).drop, other = !fightgap::Key(s, 64, true, t).drop;
+        const qtefight::Pass first = fightgap::Key(s, kLmb, true, t), again = fightgap::Key(s, kLmb, true, t + 1);
+        const bool up = !fightgap::Key(s, kLmb, false, t + 2).drop;
+        frame(t + 14, true);
+        const bool unread = fightgap::Key(s, kRmb, true, t + 15).drop, lapsed = !fightgap::Key(s, kF, true, t + qtefight::kGuardMs + 1).drop;
+        bool longSaid = false;
+        for (unsigned long long at = t + 28; at < t + fightgap::kMostMs + 100; at += 14)
+            longSaid = frame(at).tooLong || longSaid;
+        const bool letBe = longSaid && !fightgap::Key(s, kLmb, true, t + fightgap::kMostMs + 90).drop;
+        frame(t + 70000, false, true), frame(t + 70014);
+        const bool back = fightgap::Key(s, kLmb, true, t + 70015).drop;
+        const fightgap::Out off = frame(t + 70028, false, false, false);
+        const bool none = off.ended && !fightgap::Key(s, kLmb, true, t + 70029).drop && !fightgap::Give(s, kLmb, true);
+        bool word = false, wordOff = true, not1 = false;
+        const bool words = fightgap::ReadWord("fightguard 1", word) && word && fightgap::ReadWord("fightguard 0", wordOff) && !wordOff &&
+                           !fightgap::ReadWord("fightguards 1", not1) && !not1 && fightgap::kOnByDefault;
+        Report("25i", "between prompts: another trigger's awaited key, releases and other keys go; said once a key; left as it was over a frame not read, lapsed not set "
+                      "again; a minute with no prompt lets be, the next prompt's close holds again; the word off: nothing, at once",
+               began && awaited && other && first.drop && first.say && again.drop && !again.say && up && unread && lapsed && letBe && back && none && words,
+               "began %d, awaited %d, other %d, first %d/%d, again %d/%d, up %d, unread %d, lapsed %d, a minute %d, back %d, off %d, the word %d", began, awaited, other,
+               first.drop, first.say, again.drop, again.say, up, unread, lapsed, letBe, back, none, words);
+    }
+    {
+        const std::string input = SourceText("input.cpp");
+        const auto has = [&](const char* text) { return input.find(text) != std::string::npos; };
+        if (input.empty()) {
+            std::printf("SKIP 25j input.cpp isn't here (run it from the project's folder)\n");
+            return;
+        }
+        const bool step = has("        qtefight::GuardFrame(g_fightGuard, awaited.unknown, awaited.prompt, awaited.answer, in.nowMs);\n        FightGapStep(awaited, in);\n"),
+                   senders = has("    return p.drop || GapHeldUp(key, down);\n}"),
+                   give = has("        if (fightgap::Give(g_fightGap, QteKeyOf(m), down && m.down))\n            Press(m, true);") &&
+                          input.find("fightgap::Give(") < input.find("        if (down != m.down) {\n            const bool film =");
+        Report("25j", "input.cpp's hooks: the frame's step beside the guard's, both senders ask it, the mappings give a kept key before their own presses", step && senders && give,
+               "the step %d, the senders %d, the mappings %d", step, senders, give);
+    }
+}
+
 void Guards() {
     {
         qtefight::Guard g;
@@ -3615,24 +3797,19 @@ void FightTime() {
     FightImage g;
     g.Prompt(2, true);
     qtefight::Watch w;
-    LARGE_INTEGER f, a, b;
-    QueryPerformanceFrequency(&f);
     const qtelist::List list = ReadList(g.m);
     qtefight::Step(w, g.m, kFightTypes, list, false, 0, true);  // (attached)
-    constexpr int kSteps = 50000;
+    constexpr int kSets = 25, kEach = 2000, kSteps = kSets * kEach;
     int answered = 0;
     g.m.reads = 0;
-    QueryPerformanceCounter(&a);
-    for (int i = 0; i < kSteps; ++i) {
+    const double us = owntime::Quickest(kSets, kEach, [&](int i) {
         if (i % 2000 == 1000) {  // (the prompt changed now and then, Block and Fire by turns: none stands a minute)
             const bool block = (i / 2000) % 2 == 1;
             g.Prompt(2, block);
             g.Prompt(1, !block);
         }
         answered += qtefight::Step(w, g.m, kFightTypes, list, false, static_cast<unsigned long long>(i) * 14, true).answer != 0;
-    }
-    QueryPerformanceCounter(&b);
-    const double us = 1e6 * static_cast<double>(b.QuadPart - a.QuadPart) / static_cast<double>(f.QuadPart) / kSteps;
+    });
     const int reads = g.m.reads / kSteps;
     Report("26a", "the time: a frame of an attached fight (one read of its bus and 15 of its objects: the 12 gates, the select, the count, the fail gate) in "
                   "microseconds, through the test's image",
@@ -7000,6 +7177,7 @@ int main() {
     Watches();
     Fights();
     Guards();
+    FightGap();
     FightTime();
     {
         qtefight::Watch via;

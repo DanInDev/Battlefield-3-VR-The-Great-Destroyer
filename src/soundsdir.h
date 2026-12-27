@@ -285,21 +285,22 @@ inline Choice Choose(const std::wstring& modDir, const std::wstring& game, unsig
 
 // A clip written whole or not at all: into <file>.part, then moved over <file> (an antivirus' brief hold of a new file waited out, up to 2 s);
 // the .part removed on any failure, so a clip is never there half written. 0, or Windows' error.
-inline DWORD WriteWhole(const std::wstring& file, const void* data, size_t size) {
-    const std::wstring part = file + L".part";
+// (flush false: Windows writes it out when it likes, for files whose reader checks them whole, like soundkeep.h's.)
+inline DWORD WriteWhole(const std::wstring& file, const void* data, size_t size, const std::wstring& suffix = L".part", bool flush = true) {
+    const std::wstring part = file + suffix;
     const HANDLE h = CreateFileW(part.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE)
         return GetLastError();
     DWORD wrote = 0;
     bool ok = WriteFile(h, data, static_cast<DWORD>(size), &wrote, nullptr) && wrote == size;
     DWORD e = ok ? 0 : GetLastError();
-    if (ok && !FlushFileBuffers(h)) {
+    if (ok && flush && !FlushFileBuffers(h)) {
         ok = false;
         e = GetLastError();
     }
     CloseHandle(h);
     for (int i = 0; ok && i < 40; ++i) {
-        if (MoveFileExW(part.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        if (MoveFileExW(part.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | (flush ? MOVEFILE_WRITE_THROUGH : 0u)))
             return 0;
         e = GetLastError();
         if (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION)

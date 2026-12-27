@@ -1,6 +1,7 @@
 #pragma once
 #include <openxr/openxr.h>
 
+#include "buzzplan.h"
 #include "tracking.h"
 
 namespace input {
@@ -12,6 +13,9 @@ constexpr const char* kFrameControllerExtension = "XR_VALVE_frame_controller_int
 // (SteamVR maps them onto any controller, Steam Frame included). Call once after the session is
 // created. Returns false if controllers can't be used; the mod still works without them.
 bool Init(XrInstance instance, XrSession session);
+// Everything made from the VR session forgotten, before it is taken down for a new one (relink.h); Init then makes it again. False: a buzz is still with
+// the runtime (ask again).
+bool DropSession();
 // The other controllers' profiles' extensions the instance enabled (xrprofiles.h's kExtensions, as bits by their index), before Init: a profile
 // whose extension isn't among them is left out (the HP Reverb G2's, the Vive Cosmos', the Vive Focus 3's, the Pico 4's).
 void SetProfileExtensions(unsigned enabled);
@@ -40,6 +44,7 @@ void SetScripted(bool cutscene, bool turn, bool turnArmed);
 // weapon.txt "qte 0/1/2": the grips' answer to quick-time events: 0 none; 1 version 1, the above; 2 (the default) version 2: a fresh squeeze of
 // either grip presses exactly the keys the game's live input triggers await (qtewatch.cpp), tapped or held as each trigger reads its input.
 void SetQte(int version);
+int QteVersion();  // (... as set; any thread)
 // weapon.txt "qtemash 0/1": version 2's tapped keys again every 130 ms while the grip stays squeezed (1, the default) or once a squeeze (0).
 void SetQteMash(bool on);
 // One owner per squeeze (qte.h, the audit of 2026-11-19), from Sync for hands.cpp, which runs after it the same frame (render thread):
@@ -55,6 +60,12 @@ bool QteKeyInPlay();
 // A fist fight runs (its prompt up, or one within 6 s with a fight still read: qte::FightStep): the hands are held still as in a scripted moment
 // (xr_runtime.cpp's hands::SetScripted), both grips the fight's.
 bool QteFightLive();
+// ... and still holding his hands: not once its camera is gone, no key is awaited and the game draws his gun again (weapon.txt "sceneends", sceneends.h FightOver),
+// for the hands' gates alone (xr_runtime.cpp's, hands.cpp's EmptyHandsRead).
+bool QteFightHolds();
+// ... and no more: the hands his own while its run still goes on. The mash goes on past the last prompt, so no let-go drops the gun meanwhile (hands.cpp's
+// keyAwaited), 6 s at most.
+bool QteFightOver();
 // Any quick-time trigger live (a fist fight's six from its Start, between its prompts too; a single's), a key awaited however long, a fight's prompt or
 // run, or a frame the fights couldn't be read (version 2's step): hands.cpp's grip taps no use key meanwhile (usepoint.h's TapBar::kQuickTime). Any thread.
 bool QteAnyLive();
@@ -105,6 +116,9 @@ bool KnifePromptLive();
 bool PickBusy();
 // A quick-time key awaited this frame (version 2: a live trigger's key or a fight's prompt up; version 1: its scripted moment), as Sync last read it.
 bool QteKeyAwaited();
+// ... one of a quick-time event's own: a fight's prompt, or a key of the quick-time actions proper (qtewatch.h's proper), never play's own Fire, Jump or Interact that a level only
+// watches for (the van's parking lot, for his shot).
+bool QteOwnKeyAwaited();
 // weapon.txt "slotkeys 0/1": B on the right hand (slotkeys.h): 1 tapped, the knife (slot 7, key 6); held 0.7 s, the claymore (slot 4, key 3); again
 // with that one up, the gun before. 0 (the default): B does nothing, as before.
 void SetSlotKeys(bool on);
@@ -113,6 +127,9 @@ void SetSlotKeys(bool on);
 // scene, nor with a Ctrl, Alt or Windows key down (the real crouch's Left Ctrl: Ctrl+Esc is Windows' Start menu). 1 (the default): on; 0: B held does
 // nothing.
 void SetPauseButton(bool on);
+// weapon.txt "menubuttons 0/1" (menunav.h): the game's menus by the sticks, A, the right stick's click and B tapped, and nothing of a menu's in play. "pauseguard
+// 0/1" (pauseguard.h): B held in the middle of a fight opens no pause menu the first time. Both on without their lines.
+void SetMenuButtons(bool on, bool guard);
 
 // The right controller's aim pose from the last Sync, if it's being tracked.
 bool AimPose(XrPosef& out);
@@ -156,6 +173,15 @@ void SetGameRumble(bool on);
 // more damage. Any thread (the pulse waits for the next frame's Sync). weapon.txt "hitpulse 0" turns it off.
 void HitPulse(float damage);
 void SetHitPulse(bool on);
+void BuzzAs(buzzplan::Kind kind, int side, float amplitude, float seconds, float hertz);  // the same, its kind said: a shot's never waits for the last one's end
+// The same for a tick with a player's own word for its strength (holsters.txt's, grenades.txt's "buzz") in its amplitude already: that word as well, so that
+// what he turned down stays down (buzzplan.h's Strength).
+void BuzzBy(float scale, int side, float amplitude, float seconds);
+// A mounted gun's or a vehicle's shot (gunrumblerun.cpp): as long as asked, at once; scale: the player's own word, in the amplitude already. Whether it went
+// out. BuzzStop: what plays in that hand ends now. FireButtonHeld: the game's fire button as the mod has it down.
+bool BuzzBeat(int side, float amplitude, float seconds, float hertz, float scale);
+void BuzzStop(int side);
+bool FireButtonHeld();
 // Holsters' draw (hands.cpp): the game's own switch to that slot by its key, held as a pick's (0 key 1, 1 key 2, 5 key 4; ammo::Picked told); false: no key (another
 // slot, bf3 not in front, the grenade launcher's shot under way). Not a pick (LastPickAt stays); Y held's toggle then gives the other gun. Render thread.
 bool SelectSlot(int slot);
@@ -182,6 +208,8 @@ bool ThrowGrenade(const float velocity[3], const float offset[3], const char* wh
 bool ThrowGadget(int kind, const float velocity[3], const float offset[3], const char* who);
 // A throw (ThrowGrenade, ThrowGadget) still under way: its key, its answer or its fire not yet done.
 bool ThrowUnderWay();
+// The same for any slot of the game's own keys (slotkeys::KeyOfSlot: slot 4's key 3 too, the claymore's), for charges.cpp's placing alone.
+bool ChargeKey(int slot);
 // Grenades by hand (grenades.cpp): the game's own grenade throw (the player's own key for "throw a grenade", G by default) down or up. Down only with
 // bf3 in front and a key for it in the game's controls (false otherwise: nothing sent); a press of it held at most 2 s, let go with bf3 out of front
 // too (ReleaseAll), and at bf3's end with every key of the mod's (heldkeys.h). by: what presses it, for the fights' guard's line. Render thread.
@@ -199,6 +227,9 @@ bool TapPromptKey(int action, const char* why = nullptr);
 // Sync. False, with whyNot (inputrules::UseTapWord), when bf3 isn't in front, in a gun's seat, with no key for use, the key down already (Y) or the last
 // tap still held or just let go. key: the key's name for the line ("E"). Render thread.
 bool TapInteract(const char* why, const char** whyNot = nullptr, char* key = nullptr, size_t keySize = 0);
+// The game's key for the held gun's light and laser (the player's own, T unless moved), down now and let go 120 ms on (lightbutton.h, weapon.txt
+// "lightbutton 1"). False with whyNot when it can't be. Render thread.
+bool TapWeaponLight(const char** whyNot, char* key, size_t keySize);
 // The player's soldier on foot as the last pose read had it (WatchPose, poseread.h): 1 its object a ClientSoldierEntity, 0 another object (a vehicle's or a
 // gun's seat), -1 not known (its pose's code not as read this run, or no soldier). Any thread.
 int OnFoot();
@@ -235,6 +266,13 @@ void SetForceHand(bool on);
 // Sprint is held (the left stick's click), or was let go of less than a second ago: the game's
 // hands hold its gun differently then (skin.cpp doesn't copy them). Prone too, and just after the stance changes (the game's, read; else the stick's).
 bool Sprinting();
+// The player sprints now, by what the game is given: the sprint's key down and the stick forward past half (stance::kSprintForward). Nothing else counts,
+// unlike Sprinting: not lying prone, nor the second after. Render thread.
+bool SprintHeld();
+// The left stick (or its keys) moves the player now, more than a fifth of its way (gearsounds.cpp: the game's own steps and vest are heard then).
+bool StickWalks();
+// The jump's key is down now (0.15 s a jump).
+bool JumpDown();
 // Each frame, headset on or off: the grenade launcher under the rifle's shot (its pick, fire and the rifle back), with the game in front.
 void UpdateM320();
 // Each frame, headset on or off (xr_runtime.cpp's frame, before the headset's): the player's soldier's pose read from the game (poseread.h: its
@@ -288,6 +326,9 @@ void StandIn(const XrPosef& head);
 // tracked this frame and no grip read, so the stand-in holds the gun afresh each frame (StandIn after it). Never while a session runs.
 void SyncAlone();
 bool StandingIn();
+// Whether the knife's stab stands aside now (stabkillrun.cpp): a prompt on the game's Fire up (Uprising's stab, Night Shift's guard: the game's own scenes),
+// a quick-time key awaited, a fight. The frame's thread.
+bool KnifeStandsAside();
 // The stand-in's left hand this frame (the left controller asleep too): a pose like HandPose(0)'s,
 // under the handguard, only to be drawn; HandPose(0) doesn't give it.
 bool StandInLeftPose(XrPosef& out);
@@ -316,6 +357,8 @@ bool ThumbOnStick(int hand);
 bool AimFromGrip(int hand, const XrPosef& grip, XrPosef& aim);
 // The game's own reload (R, held for X held): 0 while R is held, else the ms since it was let go; ~0ULL never.
 unsigned long long GameReloadSince();
+// The same for the reload alone: R held for the game's own pickup or for a scripted prompt on that key doesn't count (unseenstep.inl: no reload plays then).
+unsigned long long GameReloadOnlySince();
 // X held's R for the game's own pickup (nothing in the hands, a dropped gun near): 0 while it's held, else the ms since it was let go; ~0ULL never.
 // Holsters: a take the game makes with it is X held's (hands.cpp's key once R is let go), never one of another of the game's takes.
 unsigned long long PickupRSince();
@@ -351,6 +394,8 @@ bool TakeViewToggle();
 // Together mode: the game's own reload tapped (R, 150 ms) on the next Sync: a magazine pushed home by hand (ammo.cpp), the server
 // refilling the gun as for R (issue #4).
 void TapGameReload();
+// A recenter: what the hands' steadying remembers is of the old room, forgotten. Called just before this frame's Sync.
+void RoomMoved();
 // weapon.txt "turnby 30": the view turned that many degrees at once, right positive (to find the
 // sun for the lens flare with nobody in the headset).
 void TurnBy(float degrees);

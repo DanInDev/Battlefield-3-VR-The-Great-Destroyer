@@ -24,7 +24,7 @@ inline constexpr int kFrameBone = 4, kTriggerBone = 1, kHandleBone = 3, kMagBone
 // Its rounds, drawn apart, on their own bone 0.
 inline constexpr unsigned kRoundsCount = 312, kRoundsStart = 22500;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 550 m/s. Its two vaults aren't in it: 3.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 52;
+inline constexpr size_t kSpreadRow = 54;
 inline constexpr float kSpeed = 550.0f;
 inline constexpr const char* kShape = "mg36";
 

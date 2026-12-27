@@ -14,17 +14,13 @@
 #include <vector>
 
 #include "aimrules.h"
+#include "guardread.h"
 
 namespace aimmemory {
 
-// A read that a page freed meanwhile turns into false (camera::SafeRead's way).
+// A read that a page freed meanwhile turns into false (camera::SafeRead's way; a stack begun there meanwhile keeps its guard: guardread.h).
 inline bool GuardedRead(uintptr_t address, void* out, size_t size) {
-    __try {
-        std::memcpy(out, reinterpret_cast<const void*>(address), size);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
+    return guardread::Read(address, out, size);
 }
 
 // Every thread's stack in this process, as its allocation's base, added to out: the reach never reads one (a thread's live locals: a nudge there could

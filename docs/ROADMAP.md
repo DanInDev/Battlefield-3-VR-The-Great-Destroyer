@@ -68,7 +68,7 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | Guns in the hands | #136 | in `vu/main`, waits for the headset |
 | Vehicles, moving and fighting | #140, #141, #142, #145, #146, #148, #151, #155, #157 to #160 | in `vu/main`, waits for the headset (rows 206 to 220) |
 | Vehicles, the look and comfort | #147, #149, #150, #152, #153, #161 to #163 | in `vu/main`, waits for the headset |
-| Vehicles, still open | #154, #164, #165 | #154's cause not known; #164 to verify; #165 never tried |
+| Vehicles, still open | #154, #164, #165 | #154's cause not known; #164 to verify on the bench; #165 works on the bench (`climbin`, 2026-12-27), waits for the headset (row 233) |
 
 What a step needs decides when it can run:
 

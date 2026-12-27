@@ -34,6 +34,7 @@ constexpr float kNoneAngle = 65.0f * kDegree;
 constexpr float kTogetherBlend = 0.05f;  // metres beyond the hands-together distance to steer fully
 constexpr float kEase = 0.04f;           // seconds: the weight's time constant, in and out
 constexpr float kMostTurn = 500.0f * kDegree;  // radians a second the steer may change by
+constexpr float kLetGo = 0.12f;          // seconds: the gun back to the right hand's aim once let go of, eased at both ends (Input::eased; kEase is 95 % there by then)
 
 struct Quat {
     float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
@@ -55,11 +56,17 @@ struct Input {
     // the hands' line went 78 to 101 degrees off, 30-35 degrees of gun). The gun stays at the limit instead, past fullAngle too (and KeepAhead has the hands' line out ahead of the right hand).
     bool limited = false;
     bool freeze = false;      // limited: this frame's line isn't to be followed (the hand round behind the right): the gun stays as it is
+    // Let go of (holding gone), the weight goes out eased at both ends over kLetGo, not kEase's way: that took 29 % of it in the first picture at 72 Hz, the gun
+    // round by 25 to 32 degrees in it from a line 60 to 85 degrees off, the left glove on it 9 to 12 cm (the logs of 2026-12-02 to 12-17: 231 of the 793 leaps of
+    // that glove). The gun shoots along it: a shot fired in the first picture after goes nearer the hands' old line than it did (4 % of the way back, not 29).
+    // weapon.txt "letgoease 0": as before (handleap.h).
+    bool eased = false;
 };
 
 struct State {
     float weight = 0.0f;  // how much of the steer is applied, eased
     Quat steer;           // the steer at full weight: towards the hands' line, rate-limited
+    float letGo = -1.0f, from = 0.0f;  // let go of (eased): seconds since, and the weight then; below 0: not
 };
 
 struct Output {
@@ -226,7 +233,15 @@ inline Output Update(const Input& in, State& state) {
     // Without a line to steer by (let go, out of the cone, the left hand lost) the last steer stays and
     // only its weight eases out: the gun turns back to the right hand's aim from where it was.
     const float ease = dt > 0.0f ? 1.0f - std::exp(-dt / kEase) : 1.0f;
-    state.weight += (out.wanted - state.weight) * ease;
+    if (in.eased && !in.holding && dt > 0.0f && state.weight > 0.0f) {
+        if (state.letGo < 0.0f)
+            state.letGo = 0.0f, state.from = state.weight;
+        state.letGo += dt < 1.0f / 30.0f ? dt : 1.0f / 30.0f;
+        state.weight = state.from * (1.0f - Smooth(state.letGo / kLetGo));
+    } else {
+        state.letGo = -1.0f;
+        state.weight += (out.wanted - state.weight) * ease;
+    }
     if (std::fabs(out.wanted - state.weight) < 0.002f)
         state.weight = out.wanted;
     if (!std::isfinite(state.weight))

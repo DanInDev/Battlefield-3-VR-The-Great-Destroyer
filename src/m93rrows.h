@@ -21,7 +21,7 @@ namespace m93rrows {
 inline constexpr unsigned kBody = 12837, kBodyStart = 0, kDepth = 12837, kDepthStart = 12837;
 inline constexpr int kFrameBone = 5, kMagBone = 0, kTriggerBone = 2, kSlideBone = 3, kHandleBone = kSlideBone, kDepthMag = 0, kDepthRound = -1, kDepthFrame = 5;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 380 m/s. Its two vaults aren't in it: 2.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 56;
+inline constexpr size_t kSpreadRow = 58;
 inline constexpr float kSpeed = 380.0f;
 inline constexpr const char* kShape = "m93r";
 

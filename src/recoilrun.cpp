@@ -24,6 +24,9 @@
 #include "config.h"
 #include "hands.h"
 #include "input.h"
+#include "leverfeel.h"
+#include "launchers.h"
+#include "launchkick.h"
 #include "log.h"
 #include "pickrules.h"
 #include "recoilguns.h"
@@ -31,6 +34,7 @@
 #include "shotcount.h"
 #include "skin.h"
 #include "togetherpolicy.h"
+#include "twoholsters.h"
 
 namespace recoilrun {
 namespace {
@@ -118,6 +122,9 @@ struct Values {
     float sideSign = 1.0f, lift = 0.04f;
     bool oneHandSpread = true, release = false;
     float driftDamping = 0.0f;
+    float launchWait = -1.0f;              // "launchwait s": a tube launcher's kick this long after its round is seen leaving (-1 no line: launchers.h)
+    int launchAim = -1;                    // "launchaim 0|1": the look held on the hands' line through it (-1 no line: likewise)
+    float m320Rise = -1.0f, m320Back = -1.0f;  // "m320one R B": the grenade launcher's own one-hand rise and back (-1: "onehand"'s)
     GunScale guns[16] = {};
     int gunCount = 0;
     float logSeconds = 0.0f;               // "log N"
@@ -206,7 +213,17 @@ void Parse(FILE* f, Values& v) {
             v.release = n != 0;
         else if ((rest = After(line, "driftdamping")) && sscanf_s(rest, "%f", &a) == 1)
             v.driftDamping = Clamp(a, 0.0f, 2.0f, 0.0f);
-        else if ((rest = After(line, "log")) && sscanf_s(rest, "%f", &a) == 1)
+        else if ((rest = After(line, "launchwait")) && sscanf_s(rest, "%f", &a) == 1)
+            v.launchWait = Clamp(a, 0.0f, launchkick::kWaitMost, launchkick::kWait);
+        else if ((rest = After(line, "launchaim")) && sscanf_s(rest, "%d", &n) == 1)
+            v.launchAim = n != 0 ? 1 : 0;
+        else if ((rest = After(line, "m320one"))) {
+            const int got = sscanf_s(rest, "%f %f", &a, &b);
+            if (got >= 1)
+                v.m320Rise = Clamp(a, 1.0f, 20.0f, -1.0f);
+            if (got >= 2)
+                v.m320Back = Clamp(b, 1.0f, 10.0f, -1.0f);
+        } else if ((rest = After(line, "log")) && sscanf_s(rest, "%f", &a) == 1)
             v.logSeconds = Clamp(a, 0.0f, 600.0f, 0.0f);
         else if ((rest = After(line, "gun"))) {
             // Its name as table 4.2 has it (spaces and all), then its scale.
@@ -266,6 +283,12 @@ void Describe(const Values& v, char* out, size_t size) {
         more("; the flip after held fire (release 1)");
     if (v.driftDamping > 0.0f)
         more("; the drift's spring damped %.2f", v.driftDamping);
+    if (v.launchWait >= 0.0f)
+        more("; the launchers' kick %.0f ms after the round is seen leaving", v.launchWait * 1000.0f);
+    if (v.launchAim >= 0)
+        more(v.launchAim ? "; the look held on the hands' line through a launcher's kick" : "; the look follows a launcher's kick");
+    if (v.m320Rise > 0.0f || v.m320Back > 0.0f)
+        more("; the grenade launcher in one hand %g x %g", v.m320Rise > 0.0f ? v.m320Rise : v.oneRise, v.m320Back > 0.0f ? v.m320Back : v.oneBack);
     for (int i = 0; i < v.gunCount; ++i) {
         const recoilguns::Row* row = recoilguns::ByName(v.guns[i].name);
         more("; the %s x%g", row ? row->name : v.guns[i].name, v.guns[i].scale);
@@ -546,7 +569,7 @@ recoil::Kind Guess(const Key& key, const Live& l, bool m320) {
         return recoil::Kind::kPistol;
     if (m320)
         return recoil::Kind::kM320;
-    if (key.slot == 5)
+    if (key.slot == 5 && !(twoholsters::On() && l.haveFire && l.magazine > 1))  // (a gun taken up into it with "twoholsters": its magazine tells)
         return recoil::Kind::kRocket;
     if (key.slot == 1 && (!l.haveFire || l.magazine <= 1))  // (the Stinger's slot; a gun taken up from the ground may be there too, with a magazine)
         return recoil::Kind::kMissile;
@@ -778,10 +801,10 @@ float EyeFactor(const recoilguns::Row* row, const skin::SightNow& s) {
     case 7: column = 6; break;  // the ACOG on a held gun (the bridge M249's): the ACOG's column, as the M416's
     case 8: column = 1; break;  // the RX01 (the G3A3's): the red dots' column, the Kobra's (the G3A3's data: both 1.0)
     case 9: column = 7; break;  // the ballistic scope (the M98B's, 10.28x): the 6x+ scopes' column (its data's 0.5)
-    case 10: column = 3; break;  // the M145 (2.95x): the PK-A's column, its counterpart on the other side at the menu's same 3.4x (DERIVED: the M145
+    case 13: column = 3; break;  // together mode's M145 (2.95x): the PK-A's column, its counterpart on the other side at the menu's same 3.4x (DERIVED: the M145
                                  // has no column of its own in table 4.4)
-    case 11: column = 1; break;  // the IRNV: a red dot at 1x, the red dots' column
-    case skin::kM416AcogSight: column = 6; break;  // the M416's own ACOG on the M416
+    case 14: column = 1; break;  // ... and its IRNV: a red dot at 1x, the red dots' column
+    case skin::kSightM416Acog: column = 6; break;  // the M416's own ACOG on the M416
     default: column = !(s.power > 1.5f) ? 0 : s.power <= 2.5f ? 2 : s.power <= 5.0f ? 6 : 7; break;
     }
     const float factor = row->eye[column];
@@ -839,9 +862,15 @@ Key g_change;                  // a change of gun waiting out kChangeFrames
 int g_changeFrames = 0;
 int g_notHeld = 0;             // frames the gun hasn't been held by its grip
 bool g_atEye = false;
+bool g_atEyeHeld = false;  // ... with the gun held by its grip (AtEye), and when
+double g_atEyeAt = -1e9;
 int g_lastLoaded = -1;         // the slot's count last frame (-1 not known)
 unsigned g_lastWrites = 0, g_lastM320 = 0;
 double g_triggerAt = -1e9, g_m320At = -1e9, g_maintainAt = 0.0;
+launchkick::Launch g_launch;   // a tube launcher's rounds waiting for their rocket to have left (launchkick.h)
+launchkick::Aim g_launchAim;   // ... and the look held on the hands' line since
+double g_pressAt = -1e9;       // the fire button's last press (Clock), for the round's log line
+bool g_buttonWas = false;
 double g_lateAt = -1.0;        // a launcher's lift pulse due then (Clock), its amplitude, length and hands
 float g_late = 0.0f, g_lateFor = 0.0f;
 int g_lateSides[2] = {-1, -1};
@@ -1023,7 +1052,8 @@ void Buzz(int side, float amplitude, float seconds) {
     // The call's cost, said once (up to 30 a second in automatic fire).
     static int s_timed = 0;
     const double before = s_timed < 3 ? Clock() : 0.0;
-    input::Buzz(side, std::fmin(amplitude, 1.0f), seconds, g_values.buzzHz);
+    input::BuzzAs(buzzplan::kShot, side, std::fmin(amplitude, 1.0f), seconds, g_values.buzzHz);
+    leverfeel::NoteRecoil(side, seconds, GetTickCount64());  // (no lever's pulse over it)
     if (s_timed < 3 && ++s_timed == 3)
         Log("Recoil: a buzz takes %.3f ms", (Clock() - before) * 1000.0);
 }
@@ -1077,6 +1107,10 @@ void Read() {
                 TakeOut(*s);
 }
 
+bool AtEye() {
+    return g_atEyeHeld && Clock() - g_atEyeAt < 0.25;
+}
+
 bool On() {
     return g_values.on;
 }
@@ -1127,6 +1161,8 @@ void Clear() {
         LogCleared("a new life, or free hands switched");
     g_clear = true;
     g_notHeld = kChangeFrames;
+    g_launch = launchkick::Launch{};
+    g_launchAim = launchkick::Aim{};
 }
 
 void Watch() {
@@ -1160,6 +1196,9 @@ const recoil::Output& Step(const In& in) {
     const bool button = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;  // (the headset's trigger comes as the left mouse button: input.cpp)
     if (button)
         g_triggerAt = now;
+    if (button && !g_buttonWas)
+        g_pressAt = now;
+    g_buttonWas = button;
 
     // ---- Recoil off: nothing kicks or buzzes; a kick still drawn eases out ----
     if (!g_values.on) {
@@ -1174,6 +1213,8 @@ const recoil::Output& Step(const In& in) {
         g_lastLoaded = -1;  // (rounds fired meanwhile are never taken as shots once it's on again)
         g_lastM320 = input::M320Fired();
         g_test = TestRun{};
+        g_launch = launchkick::Launch{};
+        g_launchAim = launchkick::Aim{};
         scopeview::SetKickSlack(0.0f);
         skin::HoldSpread(false);
         return g_out;
@@ -1270,13 +1311,14 @@ const recoil::Output& Step(const In& in) {
         }
     }
     g_atEye = atEye;
+    g_atEyeHeld = atEye && heldNow, g_atEyeAt = now;
     if (hold.held && heldNow)
         hold.eye = atEye;
     if (Finite(in.pivot, 3))
         std::memcpy(f.pivot, in.pivot, sizeof(f.pivot));
 
     // ---- 4. The rounds ----
-    // The gun's own, its slot's count going down: the M416's and a held gun's slot (0, or 1 for a gun the game put there), not the launchers' (the mod
+    // The gun's own, its slot's count going down: the M416's and a held gun's slot (0, or 1 or 5 for a gun taken up into it), not the launchers' (the mod
     // writes their counts: the SMAW's 5, the Stinger's 1 is a missile's). Not while the grenade launcher under it is in the game's hand; once it's put
     // away (instant), the rifle's rounds kick at once: slot 0's count is the rifle's alone, and every count the mod writes (the launcher's own among
     // them) moves CountWrites.
@@ -1284,7 +1326,7 @@ const recoil::Output& Step(const In& in) {
     {
         int loaded = -1;
         // (Not while its slot holds another gun by its name: a change of gun under way, that gun's count isn't this one's.)
-        const bool counted = drawn && (g_gun.key.slot == 0 || g_gun.key.slot == 1) && !recoil::Launcher(g_gun.gun.kind) && !g_gun.otherInSlot &&
+        const bool counted = drawn && (g_gun.key.slot == 0 || g_gun.key.slot == 1 || g_gun.key.slot == 5) && !recoil::Launcher(g_gun.gun.kind) && !g_gun.otherInSlot &&
                              ammo::RoundsInSlot(g_gun.key.slot, loaded);
         const unsigned writes = ammo::CountWrites();
         if (counted && g_lastLoaded >= 0 && writes == g_lastWrites && heldNow && !ammo::M320Up() && now - g_triggerAt <= kTriggerLately) {
@@ -1305,7 +1347,18 @@ const recoil::Output& Step(const In& in) {
             g_m320At = now;
         }
     }
-    const int extra = heldNow ? std::min(std::max(in.extraShots, 0), 3) : 0;
+    int extra = heldNow ? std::min(std::max(in.extraShots, 0), 3) : 0;
+    // A tube launcher's rounds with launchkick.h's part on (weapon.txt launchers 1, or recoil.txt's own lines): seen leaving now, struck once the rocket
+    // has surely left the tube, the look held on the hands' line till the kick has settled. Off: as every other gun's, at once.
+    const float launchWait = g_values.launchWait >= 0.0f ? g_values.launchWait : launchers::On() ? launchkick::kWait : 0.0f;
+    const bool launchAim = launchers::Pick(g_values.launchAim);
+    const bool tube = drawn && launchkick::Tube(g_gun.gun.kind) && (launchWait > 0.0f || launchAim);
+    if (tube && extra > 0 && now - g_triggerAt > launchkick::kTriggerLately) {
+        static double s_at = -1e9;
+        if (now - s_at > 60.0)
+            s_at = now, Log("Recoil: the %s's count went down with the fire button up: not a round", g_gun.name);
+        extra = 0;
+    }
     // Test rounds: no bullet leaves, only the kick, the buzz and the log (with the gun held).
     int testRounds = 0;
     bool testTrigger = false;
@@ -1331,9 +1384,25 @@ const recoil::Output& Step(const In& in) {
             testTrigger = g_test.kind == 1 ? testRounds > 0 : true;
         }
     }
-    const int shots = rounds + m320Rounds + extra + testRounds;
     if (rounds + extra > 0)
         g_lastRoundAt = now;  // (real rounds only: a test's leave the game's camera alone)
+    const int leaving = tube ? extra + testRounds : 0;
+    if (tube) {
+        if (leaving > 0) {
+            char pull[48] = "a test round";
+            if (extra > 0)
+                sprintf_s(pull, "%.0f ms after the pull", (now - g_pressAt) * 1000.0);
+            Log("Recoil: the %s's round seen leaving, %s: its kick %.0f ms on, the look %s", g_gun.name, pull, launchWait * 1000.0f,
+                launchAim ? "held on the hands' line" : "follows the kick");
+        }
+        const int waiting = g_launch.waiting;
+        extra = launchkick::Launched(g_launch, leaving, hold.held, newGun, launchWait, f.dt), testRounds = 0;  // (a test's rounds among them)
+        if (waiting && !g_launch.waiting && !extra)
+            Log("Recoil: the %s's kick dropped before it struck (the gun not held, or another gun)", g_gun.name);
+    } else {
+        g_launch = launchkick::Launch{};
+    }
+    const int shots = rounds + m320Rounds + extra + testRounds;
     f.shots = shots;
     f.trigger = button || testTrigger;
     f.newGun = newGun;
@@ -1345,10 +1414,15 @@ const recoil::Output& Step(const In& in) {
     recoil::Gun gun = h.gun;
     gun.eyeFactor = m320Now || !haveSight ? 1.0f : EyeFactor(h.row, sight);  // (the grenade launcher takes its own 1, not the ACOG's)
     recoil::Tune tune;
-    tune.drift = DriftOn(h) ? g_values.driftScale : 0.0f;
+    tune.drift = DriftOn(h) ? g_values.driftScale * in.climb : 0.0f;
     tune.kick = g_values.kick ? g_values.kickScale : 0.0f;
     tune.buzz = g_values.buzz ? g_values.buzzScale : 0.0f;
+    buzzplan::g_shotScale.store(tune.buzz, std::memory_order_relaxed);
     tune.oneRise = g_values.oneRise, tune.oneBack = g_values.oneBack, tune.pistolOne = g_values.pistolOne;
+    if (m320Now && g_values.m320Rise > 0.0f)
+        tune.oneRise = g_values.m320Rise;
+    if (m320Now && g_values.m320Back > 0.0f)
+        tune.oneBack = g_values.m320Back;
     tune.eyePivot = g_values.eye, tune.mirror = g_values.mirror, tune.sideSign = g_values.sideSign, tune.liftMost = g_values.lift;
     tune.gun = GunScaleOf(h.row) * recoil::Safe(in.rest, 0.0f, 1.0f, 1.0f) * g_serverScale.load(std::memory_order_relaxed);  // (the server's multiplier on top of recoil.txt's gun line)
     if (const ULONGLONG at = g_modsAt.load(std::memory_order_relaxed); !m320Now && at && GetTickCount64() - at < kModsKept) {
@@ -1377,6 +1451,15 @@ const recoil::Output& Step(const In& in) {
     }
     if (hold.held && heldNow)
         g_lastHold = hold;
+    // The look held on the hands' line while a tube launcher's kick waits and plays (Output::aimHeld: hands.cpp aims along the gun as held).
+    {
+        const double since = g_launchAim.since;
+        const launchkick::Ended end = launchkick::StepAim(g_launchAim, tube && launchAim ? leaving : 0, tube && launchAim && hold.held, g_launch.waiting > 0, g_out, now);
+        if (end != launchkick::Ended::kNo)
+            Log("Recoil: the %s's look back on the kicked gun after %.2f s (%s)", g_gun.name, now - since,
+                end == launchkick::Ended::kSettled ? "the kick settled" : end == launchkick::Ended::kLate ? "3 s" : "not held, or another gun");
+        g_out.aimHeld = g_launchAim.Held();
+    }
     g_lastActive = g_out.active;
     // Another gun drawn while its change waits out its frames: the kick's state goes on (should the change flip back, it's where it would be), but none
     // of it is drawn on a gun it isn't of (a switch leaves nothing kicked: the critic's 10); the scatter's hold as it was.

@@ -365,6 +365,86 @@ inline constexpr Gun kGuns[] = {
 };
 constexpr int kGunCount = static_cast<int>(sizeof(kGuns) / sizeof(kGuns[0]));
 
+// The Abrams' roof .50s of the two tank missions (docs/research/roof-gun.md: every number from the game's own files, none measured in the game yet). In a
+// table of their own: "mountgun 1" (above) wants a gun parked in the world, whose climb-in it waits out. These are src/roofgun.h's (weapon.txt "roofgun",
+// on by default), which takes its geometry from these rows; what it doesn't ask is left unmeasured. The ring's axis point is the cupola's own component here
+// (the Humvee's rows take it at its camera's height); the handles are the M2's two spade grips in the vehicle's mesh.
+inline constexpr Gun kRoofGuns[] = {
+    {"the Abrams' roof .50 (Fear No Evil)",
+     "SP_Tank_b",
+     {{1.0f, kNone}, {kNone}, {0.0265f, 0.1039f, 0.7812f, kNone}, {-0.0116f, 0.3609f, -0.8938f, kNone}, {kNone}, {-20.0f, 25.0f, kNone},
+      {0.0635f, 0.086f, -0.452f, kNone}, {-0.0635f, 0.086f, -0.452f, kNone}, {0.0149f, 0.4648f, -0.1126f, kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {kNone}, {kNone}, {kNone}, {0.15f, 0.0f, kNone}, {0.15f, 0.0f, kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {0.075f, 0.5f, 1.2f, 550.0f, kNone}},
+     {
+         Measured(1.0f),                                 // the entry: EntryOrderNumber 1, AntEntryIdEnum_M1A2_Gunner (0 the driver's, 2 the box with the screen)
+         Measured(kNaN, kNaN, kNaN, kNaN, kNaN, "vehicles/m1a2/m1abrams_sp007_Mesh"),
+                                                         // the vehicle's name: as the reader named it in the running game (2026-12-21, the driver's seat)
+         Measured(0.0265f, 0.1039f, 0.7812f),            // the pivot from the ring's axis: the gun's ChildComponentData in the cupola's
+         Measured(-0.0116f, 0.3609f, -0.8938f),          // the camera from the pivot: the entry's CameraComponentData
+         Measured(1.0f),                                 // rigid on the gun: its component is the pitch body's child, as the Humvee's (its lean aside)
+         Measured(-20.0f, 25.0f),                        // the pitch limits: AngularConstraint -25..20 about the left axis, whose minus is up (the main gun's
+                                                         // -20..0 stops at about 24 up and a few degrees down: driven in the game, 2026-12-21)
+         Measured(0.0635f, 0.086f, -0.452f),             // the left grip's middle: its cylinder in the mesh (part 26: x 0.0635, y 0.038 to 0.134, z -0.474 to -0.43)
+         Measured(-0.0635f, 0.086f, -0.452f),            // the right grip's
+         Measured(0.0149f, 0.4648f, -0.1126f),           // the gunner's eye: the camera at zero pitch
+     }},
+    {"the Abrams' roof .50 (Thunder Run)",
+     "SP_Tank",
+     {{2.0f, kNone}, {kNone}, {0.0274f, 0.1040f, 0.7812f, kNone}, {-0.0016f, 0.3609f, -0.8938f, kNone}, {kNone}, {-20.0f, 20.0f, kNone},
+      {0.0635f, 0.086f, -0.452f, kNone}, {-0.0635f, 0.086f, -0.452f, kNone}, {0.0258f, 0.4649f, -0.1126f, kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {kNone}, {kNone}, {kNone}, {0.15f, 0.0f, kNone}, {0.15f, 0.0f, kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {0.075f, 0.5f, 1.2f, 550.0f, kNone}},
+     {
+         Measured(2.0f),                                 // the entry: EntryOrderNumber 2 (0 the driver's, 1 the main turret's)
+         Measured(kNaN, kNaN, kNaN, kNaN, kNaN, "vehicles/m1a2/m1abrams_sp_rail_Mesh"),
+         Measured(0.0274f, 0.1040f, 0.7812f),            // (as above, this vehicle's own components)
+         Measured(-0.0016f, 0.3609f, -0.8938f),
+         Measured(1.0f),
+         Measured(-20.0f, 20.0f),
+         Measured(0.0635f, 0.086f, -0.452f),             // the same M2 mesh (its part 15)
+         Measured(-0.0635f, 0.086f, -0.452f),
+         Measured(0.0258f, 0.4649f, -0.1126f),
+     }},
+    // The two parked guns of kGuns once more, as roofgun.h asks its rows ("turretall"): the components' own numbers, taken from the ring's own point as the
+    // tank's are, and the handles from the vehicles' meshes. (In kGuns the Humvee's stand from a point at its camera's height, measured 2026-12-02.)
+    {"the Humvee's M2 (Uprising's staging area)",
+     "SP_Earthquake2",
+     {{1.0f, kNone}, {kNone}, {-0.0099f, 0.4949f, 0.7958f, kNone}, {0.0f, 0.2684f, -0.9775f, kNone}, {kNone}, {-35.0f, 35.0f, kNone},
+      {0.0760f, 0.0080f, -0.5607f, kNone}, {-0.0510f, 0.0080f, -0.5607f, kNone}, {-0.0099f, 0.7633f, -0.1817f, kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {kNone}, {kNone}, {kNone}, {0.15f, 0.0f, kNone}, {0.15f, 0.0f, kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {0.075f, 0.5f, 1.2f, 550.0f, kNone}},
+     {
+         Measured(1.0f),
+         Measured(kNaN, kNaN, kNaN, kNaN, kNaN, "vehicles/humveearmored/spec/humveearmored_hmg_Mesh"),
+         Measured(-0.0099f, 0.4949f, 0.7958f),           // the pivot from the ring: its three components in a chain
+         Measured(0.0f, 0.2684f, -0.9775f),              // the camera from the pivot
+         Measured(1.0f),                                 // rigid on the gun, its lean aside (measured 2026-12-02)
+         Measured(-35.0f, 35.0f),                        // the pitch limits: the stops read in the seat were -35.1 and 34.9
+         Measured(0.0760f, 0.0080f, -0.5607f),           // the left grip's middle: its cylinder in the mesh (part 31: x -0.1755, y 0.086, z -0.452 in the part's own frame)
+         Measured(-0.0510f, 0.0080f, -0.5607f),          // the right grip's (the gun hangs 1.3 cm left of its own camera)
+         Measured(-0.0099f, 0.7633f, -0.1817f),          // the gunner's eye: the camera at zero pitch
+     }},
+    {"the truck's .50 (Operation Swordbreaker's end)",
+     "SP_Earthquake",
+     {{1.0f, kNone}, {kNone}, {0.0f, 0.1727f, -0.0238f, kNone}, {0.0f, 0.2015f, -0.6078f, kNone}, {kNone}, {-20.0f, 20.0f, kNone},
+      {0.0950f, 0.0200f, -0.2650f, kNone}, {-0.0950f, 0.0200f, -0.2650f, kNone}, {0.0f, 0.3742f, -0.6316f, kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {kNone}, {kNone}, {kNone}, {0.15f, 0.0f, kNone}, {0.15f, 0.0f, kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone}, {kNone},
+      {0.075f, 0.5f, 1.2f, 550.0f, kNone}},
+     {
+         Measured(1.0f),
+         Measured(kNaN, kNaN, kNaN, kNaN, kNaN, "vehicles/technicaltruck/technicaltruck_restricted_Mesh"),
+         Measured(0.0f, 0.1727f, -0.0238f),
+         Measured(0.0f, 0.2015f, -0.6078f),
+         Measured(1.0f),
+         Measured(-20.0f, 20.0f),
+         Measured(0.0950f, 0.0200f, -0.2650f),           // the left grip's middle: the upright bar in the mesh (part 9: x 0.080 to 0.111, y -0.067 to 0.11, z -0.318 to -0.222)
+         Measured(-0.0950f, 0.0200f, -0.2650f),
+         Measured(0.0f, 0.3742f, -0.6316f),
+     }},
+};
+constexpr int kRoofGunCount = static_cast<int>(sizeof(kRoofGuns) / sizeof(kRoofGuns[0]));
+
 // Why a row keeps a need refused.
 enum class RowFault : uint8_t {
     kNone,
@@ -1806,6 +1886,14 @@ struct AngleRules {
     float windowKeepLow = 0.8f, windowKeepHigh = 1.25f;  // a window's ratio within these teaches nothing (the asked turn's alignment errs that much)
     float gainStep = 0.5f;
     float gainLow = 0.2f, gainHigh = 5.0f;
+    // Once a rest has borne the answer out, its way is known: a mouse isn't inverted in the middle of a swing. From then on (sureTurn above 0) only a turn asked of at least that
+    // many degrees, gone against by sureShare of it, says otherwise; less is something else that moved the turret, and teaches nothing.
+    float sureTurn = 0.0f, sureShare = 0.6f;
+    // And out and back again the turn that's left between two rests is the small rest of two long ways, with the errors of both in it (a hundred degrees each way and two of them left:
+    // what a missed beat of the game's or the main turret's start did to the gun is as much again; 2026-12-23 in the game: a count taken for 1.41 of itself, the gun twice as far behind
+    // the hands for 48 seconds). From then on (oneWay above 0) only a turn that went one way by so much of all that was asked says anything at a rest, and never what a count is worth:
+    // that's told by whole sweeps (turrethold::TellBySweeps).
+    float oneWay = 0.0f;
     bool guards = true;         // (false: the tests' law without them)
 };
 
@@ -1821,6 +1909,7 @@ struct AngleAxis {
     double lastSentAt = -1e30;  // the last frame anything was sent
     bool rested = true;    // at rest since then (judged and set where it stands)
     float restAngle = 0.0f, restAsked = 0.0f;  // the angle and the asked sum at the last rest
+    float path = 0.0f, restPath = 0.0f;        // all that was ever asked, both ways summed (degrees); as it was at the last rest
     // The asked sum as it was, a frame each (the newest at historyNext - 1): the windows' asked turn its delay and latency ago.
     double historyAt[kAngleHistoryMost] = {};
     float historyAsked[kAngleHistoryMost] = {};
@@ -1896,7 +1985,7 @@ inline AngleOut AngleStep(AngleAxis& s, const AngleRows& r, float target, float 
         s.command = s.angle;
         s.haveCommand = true;
         s.rested = true;
-        s.restAngle = s.angle, s.restAsked = s.asked;
+        s.restAngle = s.angle, s.restAsked = s.asked, s.restPath = s.path;
         s.historyCount = 0;
         s.window = false;
     }
@@ -1923,7 +2012,8 @@ inline AngleOut AngleStep(AngleAxis& s, const AngleRows& r, float target, float 
         const float ratio = turned / askedTurn;
         ++s.judged;
         if (ratio < -rules.wrongShare) {
-            s.stop = SteerStop::kWrongWay;
+            if (!(s.confirmed && rules.sureTurn > 0.0f) || (std::fabs(askedTurn) >= rules.sureTurn && ratio < -rules.sureShare))
+                s.stop = SteerStop::kWrongWay;
             return false;
         }
         if (ratio < rules.lowShare) {
@@ -1936,6 +2026,8 @@ inline AngleOut AngleStep(AngleAxis& s, const AngleRows& r, float target, float 
         s.lows = 0;
         if (step < 1.0f && ratio >= rules.windowKeepLow && ratio <= rules.windowKeepHigh)
             return true;  // (a window on the move: its alignment's own error, nothing to learn)
+        if (s.confirmed && rules.oneWay > 0.0f)
+            return true;  // (told by whole sweeps)
         s.gain = Clamp(s.gain * std::pow(Clamp(ratio, lowest, highest), step), rules.gainLow, rules.gainHigh);
         ++s.learned;
         return true;
@@ -1949,15 +2041,16 @@ inline AngleOut AngleStep(AngleAxis& s, const AngleRows& r, float target, float 
     // At rest: judged (the first time the probe's measure: its sign and its degrees a count), then where it will stand is where it stands.
     if (!s.rested && now - s.lastSentAt >= horizon && s.stop == SteerStop::kNone) {
         const float askedTurn = s.asked - s.restAsked, turned = s.angle - s.restAngle;
-        if (rules.guards && std::fabs(askedTurn) >= rules.judgeTurn) {
-            if (s.confirmed)
-                judge(turned, askedTurn, 1, 0.5f, 2.0f, 1.0f);
+        const bool oneWay = !(s.confirmed && rules.oneWay > 0.0f) || std::fabs(askedTurn) >= rules.oneWay * (s.path - s.restPath);
+        if (rules.guards && oneWay && std::fabs(askedTurn) >= rules.judgeTurn) {
+            if (s.confirmed)  // (a whole new measure only from a turn that carries it: a hundredth of a degree of the ground's shaking is 3 % of one of a degree)
+                judge(turned, askedTurn, 1, 0.5f, 2.0f, std::fabs(askedTurn) >= 10.0f ? 1.0f : rules.gainStep);
             else if (judge(turned, askedTurn, 1, rules.firstLow, rules.firstHigh, 1.0f))
                 s.confirmed = true;
         }
         s.command = s.angle;
         s.rested = true;
-        s.restAngle = s.angle, s.restAsked = s.asked;
+        s.restAngle = s.angle, s.restAsked = s.asked, s.restPath = s.path;
         s.window = false;
     }
     // On the move, window by window (the asked turn as the turret shows most of it: its delay and latency ago).
@@ -2010,6 +2103,7 @@ inline AngleOut AngleStep(AngleAxis& s, const AngleRows& r, float target, float 
             const float turn = static_cast<float>(n) * r.sign * perCount;
             s.command += turn;
             s.asked += turn;
+            s.path += std::fabs(turn);
             s.lastSentAt = now;
             s.rested = false;
         }

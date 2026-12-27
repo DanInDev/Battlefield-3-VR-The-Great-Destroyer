@@ -33,10 +33,11 @@
 // yet, ...); "knifehand test" (and "test left") runs it for the measuring sessions whatever the row says. Pure, header only: tools/knifehandtest.cpp
 // runs it as skin.cpp and hands.cpp do.
 // Dima's machete (Comrades: his kit's slot 7, his knife there; docs/research/knife.md section 9) the same way, by its own rows: its draws measured in
-// Comrades on 2026-12-09 (kDraws: the machete's frame on bone 0, as the knife's), its rest on the game's palm, its slash, its idle hand and its grip
-// fitted on Dima's own hand (kniferows.h kMacheteHold, kMacheteSlashPath, kMacheteHoldHand, kMacheteGrip): placed by the same Place, the left hand's
-// the same mirror (its mesh symmetric in its thickness too: z -0.0197..0.0197). It has its own switch (MacheteOn): not in the hand for players till
-// the owner approves its pictures (kniferows.h kMacheteApproval, the one constant); weapon.txt "machetehand 1" draws it in the hand for the films.
+// Comrades on 2026-12-09 (kDraws: the machete's frame on bone 0, as the knife's), the game's own rest, slash and idle hand on it (kniferows.h kMacheteHold,
+// kMacheteSlashPath, kMacheteHoldHand), and what's drawn in the hand: a fist fitted round its handle from them on Dima's own hands and the Marines' (kMacheteFist,
+// kMacheteFistHand: the game's hold has the thick handle 15 mm inside the palm), the machete's place on the palm and the fingers together (RestOf, GloveHand).
+// Placed by the same Place, the left hand's the same mirror (its mesh symmetric in its thickness too: z -0.0197..0.0197). It has its own switch (MacheteOn):
+// in the hand for every player since the owner's approval (kniferows.h kMacheteApproval, the one constant); weapon.txt "machetehand 0": the game's own.
 
 #include <cmath>
 #include <cstdint>
@@ -44,6 +45,7 @@
 
 #include "handpose.h"
 #include "kniferows.h"
+#include "knifeup.h"
 
 namespace knifehand {
 
@@ -199,13 +201,13 @@ inline bool HandTable(const float* palette, float table[kBones][12]) {
 // finger of the hand's table turned at its three joints about the right glove's own joints and axes (handpose::BendRightJoints), from the game's table
 // into firm, never into the game's own (hands.cpp makes it afresh each frame from the game's: turned twice it would close twice). The palm (32), the
 // wrist (37) and the cuff (44) as they were; every bone stays rigid. The left hand's is this mirrored (handpose::RightToLeft), as the game's is.
-// The machete's (machete true) by its own grip, kniferows.h kMacheteGrip, fitted on Dima's hand and its thicker handle.
-inline void FirmHand(const float game[kBones][12], float firm[kBones][12], bool machete = false) {
+// (The knife's alone: the machete's fist is a table of its own, GloveHand.)
+inline void FirmHand(const float game[kBones][12], float firm[kBones][12]) {
     float palette[handpose::kRightFirst + handpose::kRightBones][12] = {};
     for (int b = 0; b < kBones; ++b)
         std::memcpy(palette[handpose::kRightFirst + b], game[b], sizeof(palette[0]));
     for (int f = 0; f < 5; ++f)
-        handpose::BendRightJoints(palette, f, kniferows::GripOf(machete).bend[f]);
+        handpose::BendRightJoints(palette, f, kniferows::kGrip.bend[f]);
     for (int b = 0; b < kBones; ++b)
         std::memcpy(firm[b], palette[handpose::kRightFirst + b], sizeof(palette[0]));
 }
@@ -304,12 +306,21 @@ inline int UnpairedFrames(const Unpaired& u, const Pair& p, uint32_t frame) {
 // for a comparison film. The live pairs still say when the knife may be in a hand (the gate, Hide) and what "knifehold" measures.
 enum class Hold : uint8_t { kSteady, kPath };
 constexpr Hold kHoldDefault = Hold::kSteady;
-// The place every draw of the knife is put by this frame (rel, on the palm), from the pair's own (DrawRel's, as the game has it this frame): steady,
-// kHold's rest (the machete's draws, machete true: kMacheteHold's); the path, the pair's own.
-inline void HeldRel(Hold hold, const float* pairRel, float* rel, bool machete = false) {
-    std::memmove(rel, hold == Hold::kSteady ? kniferows::HoldOf(machete).rel : pairRel, 12 * sizeof(float));  // (rel may be pairRel)
+// The rest a blade held still is drawn at on the palm: the knife's the game's own (kHold), firm or not. The machete's goes with the hand drawn on it: the fist's
+// (kMacheteFist: its handle on the palm's skin), or with the fingers loose ("knifehand loose") the game's own (kMacheteHold), so the hand and the machete are
+// always one hold's. (hands.cpp's strike reads the blade in the hand by it too.)
+// The knife's blade up out of the fist ("knifefree": knifeup.h's own rest and hand), firm alone: knifeup::Held.
+inline const float* RestOf(bool machete, bool firm = true) {
+    if (!machete && firm && knifeup::Held())
+        return knifeup::kUp.rel;
+    return machete && firm ? kniferows::kMacheteFist.rel : kniferows::HoldOf(machete).rel;
 }
-// The hand the knife's glove is drawn with (before FirmHand): steady, the game's idle hand (kHoldHand; the machete's kMacheteHoldHand); the path, the
+// The place every draw of the knife is put by this frame (rel, on the palm), from the pair's own (DrawRel's, as the game has it this frame): steady, its rest
+// (the machete's draws, machete true, by the fingers drawn on it, firm); the path, the pair's own.
+inline void HeldRel(Hold hold, const float* pairRel, float* rel, bool machete = false, bool firm = true) {
+    std::memmove(rel, hold == Hold::kSteady ? RestOf(machete, firm) : pairRel, 12 * sizeof(float));  // (rel may be pairRel)
+}
+// The hand the knife's glove is drawn with as the game has it: steady, the game's idle hand (kHoldHand; the machete's kMacheteHoldHand); the path, the
 // latest pair's own.
 inline const float (*HeldHand(Hold hold, const float (*pairHand)[12], bool machete = false))[12] {
     return hold == Hold::kSteady ? kniferows::HandOf(machete) : pairHand;
@@ -318,11 +329,15 @@ inline const float (*HeldHand(Hold hold, const float (*pairHand)[12], bool mache
 // hold alone), or with "knifehand loose" that hand as the game has it (the comparison picture, and a way back if a finger looks wrong in the headset);
 // "knifehand path" the latest pair's own hand as the game has it, never bent (its slash's frames move the knife 12-14 cm in the fingers: kGrip was never
 // measured there).
-// The machete in the hand (machete true): its own idle hand and grip.
+// The machete in the hand (machete true): held still and firm, its fist (kMacheteFistHand, on kMacheteFist's rest); loose, its own idle hand as the game has it.
 inline void GloveHand(Hold hold, bool firm, const float (*pairHand)[12], float out[kBones][12], bool machete = false) {
     const float (*hand)[12] = HeldHand(hold, pairHand, machete);
-    if (hold == Hold::kSteady && firm)
-        FirmHand(hand, out, machete);
+    if (hold == Hold::kSteady && firm && machete)
+        std::memcpy(out, kniferows::kMacheteFistHand, sizeof(float) * kBones * 12);
+    else if (hold == Hold::kSteady && firm && knifeup::Held())
+        std::memcpy(out, knifeup::kUpHand, sizeof(float) * kBones * 12);
+    else if (hold == Hold::kSteady && firm)
+        FirmHand(hand, out);
     else
         std::memmove(out, hand, sizeof(float) * kBones * 12);
 }
@@ -359,7 +374,7 @@ inline const char* WhyWords(Why w) {
     switch (w) {
     case Why::kOff: return "weapon.txt \"knifehand 0\" (the old way: your own empty hands, the knife not drawn)";
     case Why::kNotUp: return "the knife isn't the game's weapon";
-    case Why::kMacheteOff: return "the machete in the hand is off (not approved yet: kniferows.h kMacheteApproval; weapon.txt machetehand 1 films it)";
+    case Why::kMacheteOff: return "the machete in the hand is off (weapon.txt machetehand 0, or no approval in kniferows.h kMacheteApproval)";
     case Why::kUnmeasuredDraws: return "its draws aren't measured in play yet (a drawscan with it up)";
     case Why::kUnmeasured: return "the game's own hold on it isn't measured yet (kniferows.h's hold row, its rest and its slash's path: weapon.txt knifehold, docs/research/knife.md)";
     case Why::kUnapproved: return "its hold isn't approved (kniferows.h's hold row)";

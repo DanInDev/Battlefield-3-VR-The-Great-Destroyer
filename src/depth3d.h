@@ -63,6 +63,7 @@ void SaveNext();
 // moment (a shell at the 870's loading port 1.4 s after weapon.txt "xhold 1") starts in step with what's written beside it, not a write later.
 void BurstArm(int frames, int every = 1, int after = 0);
 void BurstStart();
+bool BurstTaking();  // one started, its pictures not all written yet: arming another now would change it
 // The same request for the window's own final picture (the stream view: streamview.cpp), counted on its own so
 // both pictures are written for one "save N".
 bool SaveFinalIfAsked(ID3D11Device* device, ID3D11Texture2D* picture, const wchar_t* name);

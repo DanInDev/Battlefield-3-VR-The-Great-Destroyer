@@ -467,7 +467,7 @@ void Aim(const XrQuaternionf* image, float dt, const float extent[2], const floa
 
 // The back buffer drawn over with the left eye's picture (Draw's and DrawIdle's work): true when it was. across and shape: the view's width (a
 // tangent) and shape as drawn, fit whether fitted, for the caller's line.
-bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, float& across, float& shape, bool& fit) {
+bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, int from, float& across, float& shape, bool& fit) {
     D3D11_TEXTURE2D_DESC desc;
     back->GetDesc(&desc);
     if (desc.SampleDesc.Count != 1 || desc.Width != 2 * desc.Height || !CreateFixed(device))
@@ -502,9 +502,12 @@ bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* ima
         return false;  // no field of view known (nothing to map the window onto)
     }
     const float inside[4] = {picture[0] * 0.99f, picture[1] * 0.99f, picture[2] * 0.99f, picture[3] * 0.99f};
-    const float asked = std::tan(0.5f * std::clamp(g_fovDeg.load(), 20.0f, 170.0f) * kPi / 180.0f);
+    float asked = std::tan(0.5f * std::clamp(g_fovDeg.load(), 20.0f, 170.0f) * kPi / 180.0f);
     shape = g_aspect.load() > 0.0f ? std::clamp(g_aspect.load(), 0.5f, 4.0f) : static_cast<float>(desc.Width) / static_cast<float>(desc.Height);
     fit = g_fit.load();
+    // (A loading screen, whatever the view is set to: its own picture whole, 1280 x 720 of the part's 2400 x 2400 on 2026-12-16, with a little round it.)
+    if (from > 0)
+        asked = std::max({asked, 0.56f * picture[1], 0.32f * shape * picture[2]});
     // Fitted: as tall as the picture, the shape's width; what's off the picture to the sides is black. Steadied, the
     // window turns on the picture to keep the horizon level as the head rolls, so the circle its corners turn on
     // must fit in the picture (with an eye picture no wider than the window, it could be level at no roll at all).
@@ -516,8 +519,8 @@ bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* ima
                  : std::min({asked, -inside[0], inside[1], shape * inside[2], -shape * inside[3], smallest / room});
     const float extent[2] = {across, across / shape};
     float toImage[3][3];
-    if (fit) {
-        // The picture as the headset shows it, not turned (turned, its edges would swing into view).
+    if (fit || from > 0) {
+        // The picture as the headset shows it, not turned (turned, its edges would swing into view); a loading screen's neither, nor lowered by "streamtilt".
         const float straight[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
         std::memcpy(toImage, straight, sizeof(straight));
         g_cam.started = false;
@@ -534,8 +537,9 @@ bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* ima
 
     ID3D11DeviceContext* context = nullptr;
     device->GetImmediateContext(&context);
-    const D3D11_BOX left{0, 0, 0, desc.Width / 2, desc.Height, 1};
-    context->CopySubresourceRegion(g_res.eye, 0, 0, 0, 0, back, 0, &left);
+    const UINT at = std::min(static_cast<UINT>(std::max(from, 0)), desc.Width / 2);
+    const D3D11_BOX eye{at, 0, 0, at + desc.Width / 2, desc.Height, 1};
+    context->CopySubresourceRegion(g_res.eye, 0, 0, 0, 0, back, 0, &eye);
     SavedState saved;
     saved.Save(context);
     const D3D11_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(desc.Width), static_cast<float>(desc.Height),
@@ -572,7 +576,7 @@ bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* ima
 
 namespace streamview {
 
-void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov) {
+void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, int from) {
     Load();
     static bool s_drawing = false;
     if (!g_on.load()) {
@@ -585,7 +589,7 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
     }
     float across = 0.0f, shape = 0.0f;
     bool fit = false;
-    if (!Paint(device, back, image, fov, across, shape, fit))
+    if (!Paint(device, back, image, fov, from, across, shape, fit))
         return;
     static bool s_fitShown = false;
     if (!s_drawing || s_fitShown != fit) {
@@ -606,12 +610,12 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
     }
 }
 
-void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov) {
+void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov, int from) {
     Load();
     float across = 0.0f, shape = 0.0f;
     bool fit = false;
     static bool s_said = false;
-    if (Paint(device, back, nullptr, fov, across, shape, fit) && !s_said) {
+    if (Paint(device, back, nullptr, fov, from, across, shape, fit) && !s_said) {
         s_said = true;
         Log("Stream view: no VR session running: the window shows the left eye alone (the middle of its picture, %.0f degrees across, drawn "
             "%.2f:1), never both eyes side by side, until the headset takes the game",
@@ -687,9 +691,9 @@ void Reset() {
     g_restart = true;
 }
 
-void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height) {
+void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height, bool always) {
     Load();
-    if (!g_on.load())
+    if (!always && !g_on.load())
         return;
     D3D11_TEXTURE2D_DESC desc;
     back->GetDesc(&desc);

@@ -5,6 +5,80 @@ The original repository (criminalvictory, `main` here) is a campaign mod; this f
 it.** The switch is `src/togetherpolicy.h` (`On(Feature)`), so one place says what runs where. This file holds the decisions of each
 sync, newest first, and what the next one should know.
 
+## 2026-12-27: 0.1.24 to 0.2.2 (`main` a4343cb -> cb1a21f, 3 commits, 1326 files)
+
+### Who does what, per mode
+
+Everything below is on in the campaign as the original has it and off in together mode, by one `Feature` each in `togetherpolicy.h`.
+None of it has been tried under VU, and each hooks the game, writes to it, presses its keys or draws over something this fork draws.
+
+| What the original brought | `Feature` | In together mode instead |
+|---|---|---|
+| Swordbreaker's stuck door, the knife's stab that kills | `kCampaignFixes` | nothing (a server's damage is its own) |
+| The tank, its roof gun and crew seats, the jet's back seat, the targeting pod, the takeoff's thumbs up | `kCampaignSeats` | `mountseat`, `cockpit.h` |
+| Prompts that name the VR control, the HUD's names, markers and rounds placed | `kCampaignHud` | the wrists, `worldmarks` |
+| The menu's laser and the VR SETTINGS panel, the knowledge that a menu is up | `kCampaignMenus` | `flatlaser.h`, this fork's settings panel |
+| The sprint latch, the fire mode on B | `kCampaignKeys` | `StepB` |
+| Ladders hand over hand | `kLadders` | the game's |
+| Claymores and C4 placed by hand | `kChargesByHand` | this fork's gadgets |
+| Guns taken off the floor, two rifle holsters | `kFloorGuns` | the server mod's sling and pickups |
+| The held gun's lights, lamp glow and pickup shine per eye, the thermal picture, the laser's dot | `kGameLights` | the game's |
+| Hands and gun stopped by walls, loose things pushed and grabbed | `kSolidWorld` | nothing |
+| Tutorials and picture cards | the mode itself (`xr_runtime.cpp`) | nothing |
+| A controller put in late: the hook on the game's input frame | the mode itself (`pad.cpp`) | `AddLate` |
+| M9 (`trainpistol`) and M40A5 (`m40a5rows`) as the campaign has them | `KindOn` | this fork's M9 and M40A5 |
+
+Both modes use the original's hand reload of the MP7 and the 870, and its lever work.
+
+### Numbers that moved
+
+- **This fork's opt-in numbers stay (12-50)**, so `ServerTriedRow` and every note that names one still hold. The original's
+  `m40a5rows::kOptIn` moved instead, 24 -> **91** (`trainpistol` is 90).
+- This fork's spread rows all moved up by two (M1911 28 ... MK3A1 62): the original has 26 and 27 now.
+- The original's seat eye is `g_seatViewEye`; `g_seatEye` stays this fork's.
+- Tests: this fork's `picktest` T26 is T27, `reloadtest` R12 is R13.
+
+### Changed in the campaign by the original
+
+- Dead soldiers no longer stay ten minutes: `corpse_seconds` is 0 by default (Operation Guillotine could stall as long).
+- `README-CAMPAIGN.md` is the original's new README.
+
+### Left out
+
+- `build/port/map_1210.json` again (on `main` only).
+- `src/magposes/mp7_base.h`, `mp7rows::kExtMag`: nothing used them once the MP7 is the original's.
+
+### Faults of the merge that no conflict showed
+
+The tests found these; each would have been seen in play only.
+
+- **Both sides added fields to `BeltGun` and the rows fill it by place**: the PKP's belt had no pieces, the M60E4's lid a wrong travel.
+- **Both sides took the same spare shader constant** (`sharpen.y`): this fork's IRNV picture and the original's thermal one. The IRNV has `night.x` now.
+- The Type 88's second belt draw and the LSAT's belt bones were missing from the depth pass.
+- The 16 m reach of a vehicle's seat (#161) reached the campaign's gun seats too: `cockpitSeat` only.
+- An item of a server's kit read from its file was never drawn: the original's hosting asks which device a draw was made on, and the file's had none.
+- Together's M9 would have had the train pistol's sounds: both guns' shape is "m9" (`trainpistol::Clip`).
+- The SCAR-H had lost its fitted hand on the charging handle (#72); the M145's and IRNV's sight rows are 13 and 14 now, not 10 and 11.
+
+Found on the bench, by running the same scenarios on the build before the merge:
+
+- **A headset the original draws off-centre (a Pimax, and the bench's simulated one) had no wrist map, magazine readout or world marks**: `wristdraw.cpp`
+  refused such a picture. `wristview::Clip` takes the eye's window now (`views::OffCentre`).
+- **The MP7's long magazine stayed in the gun** when its base was swung forward as it was drawn: the original follows the recorded fall of a dropped one.
+  Together mode's comes straight on out (`mp7xrows::kTogether`, `mp7xtest` X6); the campaign's is the original's.
+
+### Checked on the bench (our server, the simulated headset, 2026-12-27)
+
+Pass: `pkpbelt` `type88belt` `lsatbelt` `m60belt` `870shells` `pistolmag` `m416mag` `longmags` `holsters` `magbutton` `grenade-pin` `wristmap` `worldmarks`
+`saveditems`, and on Caspian Border `climbin` `jeepdrive` `seatswitch` `roofgun`. **Not settled**: `tankgrip` stopped at "the right hand takes the controls" as the run
+was broken off, so it is to be run again, with `towgrip` `roofscreen` `heligun` `doorgun`. `longmags` right after `worldmarks` fails: that one leaves the gun on the sling.
+
+### The original's checks that fail here
+
+- `proneaimtest` C2 wants 95 % and gets 91 here, from the original's own sources too: asked for 90.
+- `cabinmaketest` M1: this PC's copy of the game doesn't have the tank's inside as the mod knows it, so the campaign's tank can't have it made here. Skipped, saying so.
+- 005CA480 (a physics body's setTransform) is another function in VU's client. Its hash check keeps the original's swap of a gun on the ground off there (`gamebuildtest` 9c).
+
 ## 2026-12-16: 0.1.17 to 0.1.24 (`main` f7c8188 -> a4343cb, 11 commits)
 
 ### EA's update of bf3.exe (2026-12-10) and VU's client
@@ -81,7 +155,8 @@ place on the map), so it is not this merge's, and it is open.
 ## For the next sync
 
 1. `git fetch upstream`, `main` by `--ff-only`, a branch `sync/upstream-<date>` from `vu/main`, merge `main`.
-2. **A merge without a conflict is not a merge without a fault**: look at every table both sides append to (`kNames`, `kGuns`,
+2. **Compare every struct both sides added fields to**, above all those filled by place, and every spare shader constant.
+   **A merge without a conflict is not a merge without a fault**: look at every table both sides append to (`kNames`, `kGuns`,
    `kRows` and `recoilguns::Default()`, `kRound`, the `kOptIn` and gun-kind numbers) and at every new feature that writes to the game
    or sends a key: it needs a line in `togetherpolicy.h`, or it runs on a server too.
 3. `build/port/*` conflicts as "deleted by us": `git rm --cached` again.

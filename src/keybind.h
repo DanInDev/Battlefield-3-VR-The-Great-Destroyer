@@ -43,6 +43,9 @@ enum Key : uint8_t {
     kScoreboard,                     // Tab: the scoreboard (together mode: the pick input held, mpactions.h, #41)
     kSpot,                           // Q: spot, ConceptCommMenu1 (together mode: the free left hand pointed, its trigger)
     kMelee,                          // F: the quick knife, ConceptMeleeAttack (together mode: a thrust of the gun hand)
+    kFireMode,                       // V: the gun's fire mode, B tapped (fireselect.h)
+    kWeaponLight,                    // T: the gun's light and laser (lightbutton.h)
+    kChangeVehicle,                  // E: in and out of a vehicle, on foot an action of its own beside use (seatuse.h WithVehicle)
     kQteInteractDrag,                // E   \  the quick-time actions proper (the grips' presses: qte.h): the game's own defaults, never in the
     kQteFastMelee,                   // F    | player's settings (a line for one is followed all the same)
     kQteJumpClimb,                   // Space|
@@ -78,6 +81,9 @@ constexpr KeyInfo kKeys[kKeyCount] = {
     {"ConceptScoreboard", -1, 0x0F, "the scoreboard"},
     {"ConceptCommMenu1", -1, 0x10, "spot"},
     {"ConceptMeleeAttack", -1, 0x21, "the quick knife"},
+    {"ConceptCycleFireMode", -1, 0x2F, "change the fire mode"},
+    {"ConceptToggleWeaponLight", -1, 0x14, "the gun's light and laser"},
+    {"ConceptChangeVehicle", -1, 0x12, "get into a vehicle"},
     {"ConceptQuicktimeInteractDrag", -1, 0x12, "a quick-time E"},
     {"ConceptQuicktimeFastMelee", -1, 0x21, "a quick-time F"},
     {"ConceptQuicktimeJumpClimb", -1, 0x39, "a quick-time Space"},
@@ -89,8 +95,8 @@ constexpr const char* kConcepts[] = {
     "ConceptMoveFB", "ConceptMoveLR", "ConceptJump", "ConceptCrouchOnHold", "ConceptCrouch", "ConceptProne", "ConceptInteract",
     "ConceptReload", "ConceptSprint", "ConceptThrowGrenade", "ConceptSelectInventoryItem1", "ConceptSelectInventoryItem2",
     "ConceptSelectInventoryItem5", "ConceptSelectInventoryItem4", "ConceptSelectInventoryItem7", "ConceptScoreboard", "ConceptCommMenu1",
-    "ConceptMeleeAttack", "ConceptQuicktimeInteractDrag", "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
-    "ConceptQuicktimeCrouchDuck", "ConceptFire", "ConceptZoom",
+    "ConceptMeleeAttack", "ConceptCycleFireMode", "ConceptQuicktimeInteractDrag", "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
+    "ConceptQuicktimeCrouchDuck", "ConceptToggleWeaponLight", "ConceptChangeVehicle", "ConceptFire", "ConceptZoom",
 };
 constexpr int kConceptCount = static_cast<int>(sizeof(kConcepts) / sizeof(kConcepts[0]));
 constexpr int kFire = kConceptCount - 2, kZoom = kConceptCount - 1;
@@ -492,8 +498,10 @@ inline Look LookAt(bool read, bool there, int lines, bool have, bool players, Ke
 }
 
 // What the log says of a table: the keys that differ from today's, those with none, two of the mod's on one key, Fire and Zoom off the mouse
-// buttons. Into text; the number of things said.
-inline int Describe(const Table& t, char* text, size_t size) {
+// buttons. Into text; the number of things said. quiet: keys (a bit each, 1 << Key) the mod doesn't press now, their feature off: nothing said of them.
+// light: the light button presses its key (weapon.txt "lightbutton"); else the mod sends that one never, and nothing's said of it.
+inline int Describe(const Table& t, char* text, size_t size, uint32_t quiet = 0, bool light = false) {
+    static_assert(kKeyCount <= 32, "quiet has a bit for each key");
     size_t used = 0;
     int said = 0;
     const auto add = [&](const char* fmt, auto... args) {
@@ -505,8 +513,13 @@ inline int Describe(const Table& t, char* text, size_t size) {
     };
     text[0] = 0;
     char a[40], b2[40];
+    const auto sent = [light](int k) { return light || k != kWeaponLight; };
     for (int k = 0; k < kKeyCount; ++k) {
+        if (!sent(k))
+            continue;
         const Out& o = t.key[k];
+        if (quiet >> k & 1)
+            continue;
         if (o.source == Source::kPlayer && o.dik != kKeys[k].dik) {
             add("%s%s %s (was %s)", said ? "; " : "", kKeys[k].action, KeyName(o.dik, a, sizeof(a)), KeyName(kKeys[k].dik, b2, sizeof(b2)));
             ++said;
@@ -522,7 +535,7 @@ inline int Describe(const Table& t, char* text, size_t size) {
     // Two of the mod's keys (not the quick-time ones, which share play's by default) on one key.
     for (int k = 0; k < kQteInteractDrag; ++k)
         for (int j = k + 1; j < kQteInteractDrag; ++j)
-            if (t.key[k].dik && t.key[k].dik == t.key[j].dik) {
+            if (!(k == kInteract && j == kChangeVehicle) && t.key[k].dik && t.key[k].dik == t.key[j].dik && sent(k) && sent(j) && !(quiet >> k & 1) && !(quiet >> j & 1)) {
                 add("%s%s and %s are both on %s", said ? "; " : "", kKeys[k].action, kKeys[j].action, KeyName(t.key[k].dik, a, sizeof(a)));
                 ++said;
             }
@@ -540,5 +553,13 @@ inline int Describe(const Table& t, char* text, size_t size) {
 // A number from the game's settings file (PROF_SAVE_profile: "key value" a line), e.g. GstRender.ScreenSafeAreaWidth (2026-12-15, wristdraw.cpp:
 // where the game's minimap and counter sit). False when the file or the key isn't there. Reads the file: not every frame.
 bool ProfileNumber(const char* key, float& out);
+// Whether the key for vehicles is one of the mod's other keys on foot too (never use, which shares E with it by default).
+inline bool VehicleKeyShared(const Table& t) {
+    const uint8_t dik = t.key[kChangeVehicle].dik;
+    for (int k = 0; k < kQteInteractDrag; ++k)
+        if (dik && k != kInteract && k != kChangeVehicle && t.key[k].dik == dik)
+            return true;
+    return false;
+}
 
 }  // namespace keybind

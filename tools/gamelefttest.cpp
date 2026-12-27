@@ -331,7 +331,7 @@ void RowWiring() {
     const Want wants[] = {
         {&hands, "#include \"gameleft.h\"", true},
         {&hands, "lf.trackedLeft = trackedLeft;", true},
-        {&hands, "lf.testLeft = rocketTesting || heldTesting || shellTesting || cylinderTesting;", true},
+        {&hands, "lf.testLeft = rocketTesting || heldTesting || guardOwn || shellTesting || cylinderTesting;", true},
         {&hands, "lf.gameMoves = g_launcherGameReload;", true},
         {&hands, "lf.rightOnPistol = g_graspNow.holder == grasp::Holder::kHeld && g_graspNow.trigger == 1;", true},
         {&hands, "t.launcherLeftFree = gameleft::LeftFree(lf);", true},
@@ -347,7 +347,7 @@ void RowWiring() {
         {&skin, "weaponwords::WordAt(line, \"gameleft\")", true},
         {&skin, "if (!sawGameLeft)\n        hands::SetGameLeft(false);", true},
         {&skin, "const bool leftFree = (t.launcherLeftFree || t.stowed) && t.left;", true},
-        {&skin, "const bool gameLeft = !leftFree && t.gun && t.rightOnPistol && !t.stowed;", true},
+        {&skin, "const bool gameLeft = !leftFree && t.gun && t.rightOnPistol && !t.stowed && !t.leftHidden && !RigLeftAway(rig);", true},
     };
     int wrong = 0;
     std::string list;

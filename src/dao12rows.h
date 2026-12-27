@@ -65,6 +65,8 @@ inline constexpr shellload::Gun kShells = {
     0.26f,
     0.02f,
     0.8f,
+    {},
+    {},
     magposes::kDao12ShellInGlove,
     magposes::kDao12ShellFingers,
     {30.0f, 24.0f, 16.0f, 10.4f, 5.0f, 0.5f, 0.0f, 0.0f},

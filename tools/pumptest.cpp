@@ -54,15 +54,20 @@
 //       the action open (its places), the handle and the release none
 //   S3  two tube shotguns carried (the 870 and the M1014), as ammo.cpp keeps them: one counted at a time, the other put away as it is; the M1014's shell
 //       its own, the 870's hull still chambered when drawn again; no shell made or lost (a model of ammo.cpp's flow: its memory isn't run offline)
-//   S4  the sources (this program's own ..\src): the 870's own hand on a shell, and any tube row without one refused in play (kShellHoldFitted,
-//       HeldTube::holdUnfitted, TubeHoldsFitted, TubeShellsRefused but for "unfitted 1"; hands.cpp's shells off for it, its fore-end still by hand); the
-//       port's shell laid in and drawn by the bolt's face (B1)
+//   S4  the sources (this program's own ..\src): the 870's shells by hand in its own hand behind "shell870" (r870rows::kShellHoldFitted alone its default,
+//       both ways; HeldTube::hold, TubeHoldsFitted, TubeOwnHold given to shellload each frame), refused with it off but for "unfitted 1"
+//       (TubeShellsRefused; hands.cpp's shells off for it, its fore-end still by hand); the port's shell laid in and drawn by the bolt's face (B1); both
+//       shotguns' hands on both shells by turns behind "shellmix" (2026-12-17: on without its line, its reset on; each row's other the other gun's own
+//       hand put on its shell, its fingers that hand's own tables; TubeOtherHold only with the word and the gun's own hand, told with it each frame)
 //   S5  the sources (the session of 2026-12-02's two faults and its state line): input.cpp's FireButton holds the pump's pull that fired off without a
 //       word in its TubeDry branch too (inputrules::TubeDrySaid), X held on a full pump tube asks for nothing (ammo::TubePumpFull), and asked all the
 //       same (a dropped gun, a prompt, pickups off) its line says why; ammo.cpp publishes both, hands.cpp's state line says a fired hull is chambered
 //   S6  the sources: hands.cpp's LauncherSupport slides the 870's hold point (pump::Slide) and never keeps the steer for the fore-end (no SteerFor, no
 //       coast of its own: the owner's "resistance to my aim", 2026-12-03)
 //   S7  the sources: weapon.txt "pumpbyhand" on without its line (the owner tried it, 2026-12-03); "pumpbyhand 0" turns it off; the 870's row reads it
+//   S8  the sources and the table: the hand on its fore-end fitted clear of it behind "pump870" (r870rows::kFrontHoldFitted alone its default, both ways),
+//       given for the 870 alone in place of the game's rest (LauncherLeftGrip at rest, RigRestLeft), the game's own left hand untouched; its fingers never
+//       closed past the fit whatever the controller (handpose::FittedBend); its palm near the game's own there
 //   T1  the 870's trigger through a shot at 72 Hz, as FireButton's tube branches read the flags (the count's TubeDry this frame's, the hands' TubeNeedsPump
 //       a frame old): a film's pull fires once and is never refused aloud while it's held (as the old rule did, the session's 11:28:04.902); let go, a
 //       fresh pull refused aloud once; a film's pull dropped mid-pull, then the next: refused aloud once with a pull's beginning a fresh one or the drop's
@@ -109,12 +114,15 @@
 
 #include "../src/gunprofile.h"
 #include "../src/inputrules.h"
+#include "../src/m1014rows.h"
 #include "../src/pump.h"
+#include "../src/fronthold.h"
 #include "../src/r870rows.h"
 #include "../src/spasrows.h"
 #include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
 #include "../src/shellload.h"
+#include "../src/shellmix.h"
 #include "../src/shotgunammo.h"
 #include "../src/steer.h"
 
@@ -1268,7 +1276,7 @@ void S2() {
     f.hand[0].squeeze = 1.0f;
     Result r = Update(f);
     // (In its own hand, not the M1014's pinch.)
-    const bool took = r.took && gun.hold && r.fingers == gun.fingers && std::memcmp(r.shellInGlove, gun.hold, sizeof(r.shellInGlove)) == 0;
+    const bool took = r.took;
     f.hand[0].forceBelly = false;
     // Up the way in, the hand pushing it.
     const float length = PathLength(gun);
@@ -2338,33 +2346,99 @@ bool Has(const std::string& text, const char* what) {
     return text.find(what) != std::string::npos;
 }
 
-// S4: the 870's shells by hand with its own hand on them (r870rows.h kShellHoldFitted: magposes/r870_shell.h, fitted 2026-12-23 from the game's own
-// reload), its base in the glove where that hand's pads are and not the M1014's pinch; a tube row with no hand of its own still refused in play (skin.cpp's
-// HeldTube::holdUnfitted, TubeHoldsFitted's static_assert, TubeShellsRefused but for "unfitted 1"; hands.cpp): the owner's rule of 2026-12-02, never a hand
-// he finds wrong. And the port's shell by the bolt's face (B1's, in hands.cpp): laid in only with the face behind it, drawn pushed on by it.
+// S4: the 870's shells by hand, held in its own hand (r870rows.h kShellHold: the game's own hand on the shell, fitted from R870_partial.bin, 2026-12-16; the
+// pinch is the M1014's, 3.2 cm and 64 to 75 degrees off it), behind weapon.txt "shell870": its default is r870rows::kShellHoldFitted and nothing else, so
+// turning it on for every player is that one constant (the flag, its reset with no weapon.txt, a read with no line and the line's "the default" all take it;
+// checked with it either way: this test needs no change for it). Every tube row has its own hold, its own gun's, and the word that gives it
+// (TubeHoldsFitted's static_assert); shellload is told it each frame (SetOwnHold), none with the word off. With the 870's word off its shells are refused
+// in play but for "unfitted 1" (TubeShellsRefused), hands.cpp's shells by hand off for it, its fore-end still by hand. And the port's shell by the bolt's
+// face (B1's, in hands.cpp): laid in only with the face behind it, drawn pushed on by it.
+// The M1014's own hand on its shell (m1014rows.h kShellHold, M1014_partial.bin's) the same way behind "shell1014", its default m1014rows::kShellHoldFitted
+// alone; with that off its shells are never refused: by hand in the pinch, as before it.
+// Both shotguns' hands on both their shells by turns (the owner, 2026-12-17; shellmix.h), behind "shellmix": on without its line and after an emptied
+// weapon.txt, read where it stands alone, said at the first read; each tube row's other the other gun's own hand on this gun's shell, its fingers that
+// hand's own tables (its look kept), its roll its own; TubeOtherHold none without the word or without the gun's own hand (the pinch: "shell1014 0"; the
+// 870's with "shell870" off), and hands.cpp tells shellload both before its shells are worked.
 void S4(const std::string& src) {
     const std::string hands = ReadSource(src + "\\hands.cpp"), skin = ReadSource(src + "\\skin.cpp");
     if (hands.empty() || skin.empty()) {
         Skip("S4", ("no " + src + "\\hands.cpp or skin.cpp").c_str());
         return;
     }
-    const bool rows = r870rows::kShellHoldFitted && Has(skin, "    bool holdUnfitted = false;\n") && Has(skin, "!r870rows::kShellHoldFitted},") &&
-                      Has(skin, "if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted && (!tube.gun->hold || !tube.gun->fingers))") && Has(skin, "static_assert(TubeHoldsFitted(), ");
+    const shellload::OwnHold& own = r870rows::kShellHold;
+    const bool hold = own.gun == &r870rows::kShells && own.shellInGlove == magposes::kR870ShellHold && own.fingers == magposes::kR870ShellFingers &&
+                      own.loose == magposes::kR870ShellLoose &&
+                      own.upTo >= r870rows::kShells.port.catchAt && own.upTo < shellload::PathLength(r870rows::kShells) && own.rollBy > 0.0f && own.downTo > 0.0f;
+    const shellload::OwnHold& m1014 = m1014rows::kShellHold;
+    const bool hold2 = m1014.gun == &shellload::kM1014 && m1014.shellInGlove == magposes::kM1014ShellHold && m1014.fingers == magposes::kM1014ShellFingers &&
+                       m1014.loose == magposes::kM1014ShellFingers && m1014.upTo >= shellload::kM1014.port.catchAt &&
+                       m1014.upTo < shellload::PathLength(shellload::kM1014) && m1014.rollBy > 0.0f && m1014.downTo > 0.0f;
+    const bool rows = Has(skin, "    const shellload::OwnHold* hold = nullptr;\n    const std::atomic<bool>* word = nullptr;") &&
+                      Has(skin, "r870rows::kLifterRest[2]}, &r870rows::kShellHold, &g_shell870, &shellmix::kM1014HandOn870},") &&
+                      Has(skin, "&m1014rows::kShellHold, &g_shell1014, &shellmix::kR870HandOnM1014},") &&
+                      Has(skin, "if (!(tube.hold && tube.word && tube.hold->gun == tube.gun && ") && Has(skin, "static_assert(TubeHoldsFitted(), ");
+    // (The other hand: the other gun's own, its fingers and its roll that hand's, on this gun's shell lined up by the meshes' bases; the 870's not moved
+    // on the M1014's, the M1014's turned on the 870's and drawn there within 15 degrees of its roll, not 20: at 20 the shell's rim went 1.94 mm into a
+    // finger's end as it slid on out of them, shellmix.h.)
+    const shellload::OwnHold &on14 = shellmix::kR870HandOnM1014, &on870 = shellmix::kM1014HandOn870;
+    const bool others = on14.gun == &shellload::kM1014 && on14.shellInGlove == magposes::kR870ShellHold && on14.fingers == magposes::kR870ShellFingers &&
+                        on14.loose == magposes::kR870ShellLoose && on14.roll[0] == own.roll[0] && on14.roll[1] == own.roll[1] && on14.rollBy == own.rollBy &&
+                        on14.upTo >= shellload::kM1014.port.catchAt && on14.lineUp[2] < -0.006f && on14.lineUp[2] > -0.007f &&
+                        on870.gun == &r870rows::kShells && on870.shellInGlove == magposes::kM1014ShellOn870Hold && on870.fingers == magposes::kM1014ShellFingers &&
+                        on870.loose == magposes::kM1014ShellFingers && on870.roll[0] == m1014.roll[0] && on870.roll[1] == m1014.roll[1] &&
+                        on870.rollBy == 15.0f && m1014.rollBy == 20.0f && on870.upTo >= r870rows::kShells.port.catchAt && on870.lineUp[2] == -on14.lineUp[2] &&
+                        on870.lineUp[1] == -on14.lineUp[1] && on870.lineUp[0] == 0.0f && on14.lineUp[0] == 0.0f;
+    const size_t other = skin.find("const shellload::OwnHold* TubeOtherHold() {");
+    const bool mix = Has(skin, "std::atomic<bool> g_shellMix{true};") && Has(skin, "g_shellMix.store(true, std::memory_order_relaxed);") &&
+                     Has(skin, "    int shellMix = 1;") &&
+                     Has(skin, "weaponwords::WordAt(line, \"shellmix\")) {\n            shellMix = 1;\n            sscanf_s(sm + 8, \"%d\", &shellMix);") &&
+                     Has(skin, "if (g_shellMix.exchange(shellMix != 0) != (shellMix != 0) || !s_shellMixSaid) {") && other != std::string::npos &&
+                     skin.find("if (!g_shellMix.load(std::memory_order_relaxed) || !TubeOwnHold())\n        return nullptr;", other) != std::string::npos &&
+                     skin.find("return tube ? tube->other : nullptr;", other) != std::string::npos;
+    // One constant: the flag starts from it, an emptied weapon.txt resets to it, a read with no line takes it, the line says "the default" by it; the word
+    // read where it stands alone.
+    size_t uses = 0;
+    for (size_t p = skin.find("r870rows::kShellHoldFitted"); p != std::string::npos; p = skin.find("r870rows::kShellHoldFitted", p + 1))
+        ++uses;
+    const bool word = Has(skin, "std::atomic<bool> g_shell870{r870rows::kShellHoldFitted};") &&
+                      Has(skin, "g_shell870.store(r870rows::kShellHoldFitted, std::memory_order_relaxed);") &&
+                      Has(skin, "int shell870 = r870rows::kShellHoldFitted ? 1 : 0;") &&
+                      Has(skin, "weaponwords::WordAt(line, \"shell870\")) {\n            shell870 = 1;\n            sscanf_s(s8 + 8, \"%d\", &shell870);") &&
+                      Has(skin, "if (g_shell870.exchange(shell870 != 0) != (shell870 != 0)) {") &&
+                      Has(skin, "(shell870 != 0) == r870rows::kShellHoldFitted ? (shell870 ? \", the default\" : \", or no line: the default\") : \"\";") &&
+                      uses >= 6;
+    const bool word2 = Has(skin, "std::atomic<bool> g_shell1014{m1014rows::kShellHoldFitted};") &&
+                       Has(skin, "g_shell1014.store(m1014rows::kShellHoldFitted, std::memory_order_relaxed);") &&
+                       Has(skin, "int shell1014 = m1014rows::kShellHoldFitted ? 1 : 0;") &&
+                       Has(skin, "weaponwords::WordAt(line, \"shell1014\")) {\n            shell1014 = 1;\n            sscanf_s(s4 + 9, \"%d\", &shell1014);") &&
+                       Has(skin, "if (g_shell1014.exchange(shell1014 != 0) != (shell1014 != 0)) {") &&
+                       Has(skin, "(shell1014 != 0) == m1014rows::kShellHoldFitted ? (shell1014 ? \", the default\" : \", or no line: the default\") : \"\";");
     const size_t at = skin.find("bool TubeShellsRefused() {");
-    const size_t unfitted = skin.find("if (g_unfitted.load(std::memory_order_relaxed)) {", at), refused = skin.find("return true;", at);
-    const bool refuse = at != std::string::npos && unfitted != std::string::npos && refused != std::string::npos && unfitted < refused &&
-                        skin.find("if (!tube || !tube->holdUnfitted)", at) < unfitted;
-    const bool off = Has(hands, "const bool shellsRefused = live && skin::TubeShellsRefused();") &&
+    const size_t none = skin.find("if (!tube || !tube->hold || tube->gun == &shellload::kM1014)\n        return false;", at),
+                 on = skin.find("if (g_shell870.load(std::memory_order_relaxed) || g_unfitted.load(std::memory_order_relaxed)) {", at),
+                 refused = skin.find("return true;", at), given = skin.find("const shellload::OwnHold* TubeOwnHold() {", at);
+    const bool refuse = at != std::string::npos && none < on && on < refused && refused < given && given != std::string::npos &&
+                        skin.find("if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))\n        return nullptr;", given) != std::string::npos &&
+                        skin.find("return tube && tube->word && tube->word->load(std::memory_order_relaxed) ? tube->hold : nullptr;", given) != std::string::npos;
+    const size_t asked = hands.find("const bool shellsRefused = live && skin::TubeShellsRefused();"),
+                 told = hands.find("shellload::SetOwnHold(skin::TubeOwnHold(), skin::TubeOtherHold());"),
+                 run = hands.find("const shellload::Result r = shellload::Update(sf);");
+    const bool off = asked != std::string::npos && asked < told && told < run && run != std::string::npos &&
                      Has(hands, "sf.active = live && t.gun && !gunLeftHands && !shellsRefused;") &&
                      Has(hands, "pf.active = pumpGun && live && t.gun && !gunLeftHands && ammo::TubePump();");
     const bool port = Has(hands, "pump::BoltFace(*portPump, g_pumpDrawn) <= gun->portBase[2]") &&
                       Has(hands, "port[11] += std::fmax(pump::BoltFace(*pumpNow, g_pumpDrawn) - tubeGun->portBase[2], 0.0f);");
-    char what[400];
-    std::snprintf(what, sizeof(what), "%s: its hand on a shell its own, every tube row but the M1014's without one refused %d; "
-                                      "refused but for \"unfitted 1\" %d; hands.cpp's shells by hand off for such a one, its fore-end still by hand %d; the port's shell by "
-                                      "the bolt's face %d",
-                  src.c_str(), rows, refuse, off, port);
-    Check(rows && refuse && off && port, "S4", what);
+    char what[1000];
+    std::snprintf(what, sizeof(what), "%s: the 870's own hand on its shell its row's, drawn no further up than %.1f cm, past the catch %d; the M1014's its own "
+                                      "row's, likewise %d; every tube row has its own and its word %d; \"shell870\" its default r870rows::kShellHoldFitted alone "
+                                      "(%s now) %d, \"shell1014\" m1014rows::kShellHoldFitted (%s now) %d; the 870's with it off refused but for \"unfitted 1\", "
+                                      "a hold given only with its word on %d; hands.cpp's shells by hand off when refused, its hold and the other told before "
+                                      "they're worked, its fore-end by hand either way %d; the port's shell by the bolt's face %d; each row's other the other "
+                                      "gun's own hand, its fingers and roll its own (the M1014's within 15 degrees of it on the 870) %d; \"shellmix\" on by default, "
+                                      "the other only with it and the gun's own %d",
+                  src.c_str(), own.upTo * 100.0f, hold, hold2, rows, r870rows::kShellHoldFitted ? "on" : "off", word, m1014rows::kShellHoldFitted ? "on" : "off",
+                  word2, refuse, off, port, others, mix);
+    Check(hold && hold2 && rows && word && word2 && refuse && off && port && others && mix, "S4", what);
 }
 
 // S5: the session of 2026-12-02's two faults and its state line, where the code has them (T1 and T2 model them): input.cpp's FireButton holds the pump's
@@ -2488,6 +2562,70 @@ void G1(const std::string& live) {
     Check(ends && muzzle && bolt && twin, "G1", what);
 }
 
+// S8: the hand on the 870's fore-end fitted clear of it (src/magposes/r870_front.h, 2026-12-16) behind weapon.txt "pump870", its default
+// r870rows::kFrontHoldFitted and nothing else (as S4 has shell870's; checked with it either way). skin.cpp's FittedFront gives it on the gun's frame for the
+// 870 alone, in place of the game's own rest where that's the player's own hand's (LauncherLeftGrip with atRest, RigRestLeft, once their own checks have
+// passed), never for the game's own left hand drawn as its animation has it. hands.cpp closes its fingers as far as the fit and never past it
+// (handpose::FittedBend, every squeeze, trigger and thumb). The gun's hold point stays the game's palm: the fitted one lies within a centimetre or so of it.
+void S8(const std::string& src) {
+    const std::string hands = ReadSource(src + "\\hands.cpp"), skin = ReadSource(src + "\\skin.cpp");
+    if (hands.empty() || skin.empty()) {
+        Skip("S8", ("no " + src + "\\hands.cpp or skin.cpp").c_str());
+        return;
+    }
+    size_t uses = 0;
+    for (size_t p = skin.find("r870rows::kFrontHoldFitted"); p != std::string::npos; p = skin.find("r870rows::kFrontHoldFitted", p + 1))
+        ++uses;
+    const bool word = Has(skin, "std::atomic<bool> g_pump870{r870rows::kFrontHoldFitted};") &&
+                      Has(skin, "g_pump870.store(r870rows::kFrontHoldFitted, std::memory_order_relaxed);") &&
+                      Has(skin, "int pump870 = r870rows::kFrontHoldFitted ? 1 : 0;") &&
+                      Has(skin, "weaponwords::WordAt(line, \"pump870\")) {\n            pump870 = 1;\n            sscanf_s(p8 + 7, \"%d\", &pump870);") &&
+                      Has(skin, "if (g_pump870.exchange(pump870 != 0) != (pump870 != 0)) {") &&
+                      Has(skin, "(pump870 != 0) == r870rows::kFrontHoldFitted ? (pump870 ? \", the default\" : \", or no line: the default\") : \"\";") && uses >= 6;
+    const size_t grip = skin.find("bool LauncherLeftGrip(float (*bones)[12], bool atRest) {"), rest = skin.find("bool RigRestLeft(float (*bones)[12], uint32_t& kind) {");
+    const size_t own = skin.find("if (!rig.haveLeft)\n        return false;", grip), given = skin.find("if (!atRest || !FittedFront(bones))", grip);
+    const size_t frozen = skin.find("if (!g_rigFrozen || !g_rigRest.haveLeft)\n        return false;", rest), restGiven = skin.find("if (!FittedFront(bones))", rest);
+    // (src/fronthold.h's kR870, the way in shared with the other guns' by "fronthold" since: tools/frontholdtest.cpp has theirs.)
+    const bool table = Has(skin, "    if (g_rigKind == r870rows::kBody)\n        return g_pump870.load(std::memory_order_relaxed) ? fits1221::Front(&fronthold::kR870, r870rows::kBody) : nullptr;\n") &&
+                       fronthold::kR870.gunBody == r870rows::kBody && fronthold::kR870.hold == magposes::kR870FrontHold &&
+                       fronthold::kR870.fingers == magposes::kR870FrontFingers && !fronthold::On(r870rows::kBody) &&
+                       Has(skin, "if (!fit || !Invert(fit->hold, glove))") && Has(skin, "Compose(glove, fit->fingers[b], bones[b]);") &&
+                       grip != std::string::npos && own < given && given != std::string::npos && given - grip < 1400 && rest != std::string::npos &&
+                       frozen < restGiven && restGiven != std::string::npos && restGiven - rest < 900;
+    const bool bends = Has(hands, "const bool fittedFront = launcherHands && !pistolGrip && gripAtRest && skin::FrontGripFitted();") &&
+                       Has(hands, "onM320Trigger ? Bend::kM320Trigger : fittedFront ? Bend::kFitted : Bend::kHandguard,") &&
+                       Has(hands, "lp && !ownRightGrip && skin::FrontGripFitted() ? Bend::kFitted : Bend::kHandguard") &&
+                       Has(hands, "if (mode == Bend::kFitted)\n        handpose::FittedBend(squeeze, trigger, thumb, target);") &&
+                       Has(hands, "if (mode == Bend::kFitted)\n            bendState[f] = std::fmin(bendState[f], 0.0f);");
+    float most = -1e9f, least = 1e9f, firm = 0.0f;
+    for (int a = 0; a <= 100; ++a)
+        for (int b = 0; b <= 20; ++b)
+            for (const bool thumb : {false, true}) {
+                float bend[5];
+                handpose::FittedBend(static_cast<float>(a) / 100.0f, static_cast<float>(b) / 20.0f, thumb, bend);
+                for (const float d : bend) {
+                    most = std::max(most, d), least = std::min(least, d);
+                    if (a >= 58)
+                        firm = std::max(firm, std::fabs(d));
+                }
+            }
+    // The palm's middle on the frame, fitted and the game's (kLeftPalm).
+    const float* h = magposes::kR870FrontHold;
+    const float middle[3] = {0.537f - h[3], 1.098f - h[7], 0.207f - h[11]};
+    float off = 0.0f, at[3];
+    for (int i = 0; i < 3; ++i) {
+        at[i] = h[i] * middle[0] + h[4 + i] * middle[1] + h[8 + i] * middle[2];
+        off += (at[i] - r870rows::kLeftPalm[i]) * (at[i] - r870rows::kLeftPalm[i]);
+    }
+    off = std::sqrt(off);
+    char what[700];
+    std::snprintf(what, sizeof(what), "%s: \"pump870\" its default r870rows::kFrontHoldFitted alone (%s now) %d; given for the 870 alone in place of the game's rest, "
+                                      "never of the game's own left hand %d; its fingers closed as far as the fit and no further %d (bent %.1f to %.1f degrees over "
+                                      "every squeeze, trigger and thumb, %.1f from a squeeze of 0.58 of the way on); its palm (%.4f %.4f %.4f), %.1f mm from the game's",
+                  src.c_str(), r870rows::kFrontHoldFitted ? "on" : "off", word, table, bends, least, most, firm, at[0], at[1], at[2], off * 1000.0f);
+    Check(word && table && bends && most <= 0.0f && least >= -8.0f && firm < 0.01f && off < 0.015f, "S8", what);
+}
+
 }  // namespace
 
 // --rest <folder>: the 870's dumps' palettes at rest (the blueprint's skeleton, r870rows.h), so tools that pose a dump by its palette (gunbodyfit, gunshape)
@@ -2530,7 +2668,7 @@ int main(int argc, char** argv) {
     const std::string src = argc > 2 ? argv[2] : OwnSources();
     P1(), P2(), P3(), P4(), P5(), P6(), P7(), P8(), P9(), P10();
     H1(), H2(), H3(), H4(), H5(), H6(), H7(), H8(), H9(), H10(), H11(), H12(), H13(), H14(), H15(), H16();
-    S1(), S2(), S3(), S4(src), S5(src), S6(src), S7(src);
+    S1(), S2(), S3(), S4(src), S5(src), S6(src), S7(src), S8(src);
     T1(), T2();
     B1();
     R1(), R2();

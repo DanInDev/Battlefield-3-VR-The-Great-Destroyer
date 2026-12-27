@@ -987,8 +987,10 @@ void VuClient(const std::wstring& folder) {
         for (uint32_t i = 0; now && i < r.size; ++i)
             h = (h ^ now[i]) * 0x100000001B3ull;
         const bool same = now && h == r.was, jump = now && now[0] == 0xE9;  // (a hash can't tell what's under the jump)
-        ++rows, hooked += !same && jump, bad += !same && !jump;
-        if (!same)
+        // VU's client has this one its own way (a physics body's setTransform: a swap of a gun on the ground, pickups.cpp, is refused there by this very hash).
+        const bool vus = !same && !jump && r.old == 0x005CA480;
+        ++rows, hooked += !same && jump, bad += !same && !jump && !vus;
+        if (!same && !vus)
             note(jump ? over : odd, r.old);
     }
     for (const gb::WordRow& r : u::kWords) {

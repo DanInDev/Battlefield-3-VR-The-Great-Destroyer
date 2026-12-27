@@ -25,7 +25,7 @@ namespace gameleft {
 struct Frame {
     bool launcherHands = false;  // a launcher-pose gun in hand with the mod's hands on it (hands.cpp's launcherHands)
     bool trackedLeft = false;    // the left controller tracked this frame: the player's own hand (hands.cpp's trackedLeft)
-    bool testLeft = false;       // a test's scripted left hand, nobody in the headset (weapon.txt rockettest, heldtest)
+    bool testLeft = false;       // a test's scripted left hand, nobody in the headset (weapon.txt rockettest, heldtest, shelltest; arms.txt "test guard own")
     bool gameMoves = false;      // the game's own moves on the gun followed this frame (g_launcherGameReload: the SMAW's own reload, a held gun's hands off rest)
     bool rightOnPistol = false;  // the right hand holds it by its pistol grip (the grasp: held, the trigger hand the right)
     bool asBefore = false;       // weapon.txt "gameleft 1"

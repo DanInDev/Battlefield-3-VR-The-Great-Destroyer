@@ -67,6 +67,18 @@
 //      for a later switch: each the view the game would make from its pass's eye; v4 a camera 0.72 m off a place and a mirrored one left; v12 the place
 //      proof's whole metres the seat's own (0.20 m off only with them, 0.72 m never, a metre's change taken from a sure view); p4 seatfix's seats (without
 //      its line the Humvee's alone; seatfix 1 every seat he controls; seatfix 0 none); p2 and p3 their wiring
+//   Going Hunting's jet (src/jetseat.h, 2026-12-18: the player's +0x3D0 and +0x3D8 the jet, +0x3D4 1, its mesh "vehicles/f18_sp03/f16_sp_ride_Mesh"):
+//   j1  the jet's entry 1 (he controls it) its back seat, entry 2 its pod seat (whoever he controls), every other entry and vehicle none, each a seat of
+//       its own kind beside the gun's states (the seat's state another seat's, never a gun's), the quiet list the jet's (everything but the fire, the use
+//       button, the recenter and the grips' quick-time presses) and every other seat's as before
+//   j2  the Humvee's and the truck's seats with the gun on, frame by frame from on foot: their states as before and never a jet seat, their quiet list
+//       mountgun's own
+//   j3  weapon.txt "jetseat 0": the jet's seats today's other seat (nothing quiet, InVehicle by seatfix alone); j4 InVehicle in both jet seats whatever
+//       seatfix says; j5 the wiring read from the sources (mountseat.cpp, skin.cpp, input.cpp, views.cpp, camera.cpp, hands.cpp, pad.cpp, xr_runtime.cpp)
+//   The Abrams' roof .50s (src/roofgun.h, 2026-12-21; its law is tools/roofguntest.cpp's):
+//   k1  both rows whole for what the seat asks, beside the guns "mountgun 1" steers and never among them; k2 every gate quiet in both seats, on in none
+//   k3  Fear No Evil's seats in their order, 1 (the ride in), 0, 2, 1 (the last stand) with the triggers, both grips and the stick held through each
+//       change; k4 Thunder Run's: 0, the drone, 0, on foot, the rail tank's 2 with its climb, the same; k5 a save loaded straight into each
 //   z  the time
 // Usage: mountguntest (from the project's folder or a worktree: p2 reads src\, g8 build\bf3_mem.exe). The exit code is the number of failed checks.
 
@@ -75,7 +87,6 @@
 #undef far
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -87,9 +98,12 @@
 #include <string>
 #include <vector>
 
+#include "../src/jetseat.h"
 #include "../src/mountgun.h"
 #include "../src/seatbody.h"
 #include "../src/seatread.h"
+#include "owntime.h"
+#include "roofsim.h"
 
 namespace {
 
@@ -3207,7 +3221,7 @@ void PlainFixes() {
             // (Since the review of lane-seat4-1202, its second and fourth findings: without its line, or with the file gone, only in the seat told by its
             // vehicle's measured name, the Humvee's; "seatfix 1" every seat whose vehicle the player controls; "seatfix 0" none: mountgun::FixSeat, p4.)
             const bool switchOk = has(seatCpp, "std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};") &&
-                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n") &&
+                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats) || roofrun::InSeat();\n") &&
                                   // (A cockpit's seat too, cockpit.h: only with "[vehicles] cockpit" or weapon.txt's "cockpit 1", off by default.)
                                   has(seatCpp, "    g_inVehicle.store(fixes || !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed)), "
                                                "std::memory_order_relaxed);") &&
@@ -3390,7 +3404,7 @@ void SeatViews() {
         MakePerView(f, sc.build.rows, fromMiddle, 3);
         seatbody::Passes passes;
         seatbody::BeginFrame(passes, 1);
-        const seatbody::Placed p = seatbody::PlacePerView(f, &sc.build, 1, 0, passes, true);
+        const seatbody::Placed p = seatbody::PlacePerView(f, &sc.build, 1, 0, passes, true, true);  // (a cockpit seat's reach: 16 m)
         seatbody::Build near0 = sc.build;
         for (int i = 0; i < 3; ++i) {
             const double shift = std::round(sc.middle[i]) - 2.0;
@@ -3402,7 +3416,7 @@ void SeatViews() {
         std::memcpy(was, g, sizeof(was));
         seatbody::Passes other;
         seatbody::BeginFrame(other, 1);
-        const seatbody::Placed m = seatbody::PlacePerView(g, &near0, 1, 1, other, true);
+        const seatbody::Placed m = seatbody::PlacePerView(g, &near0, 1, 1, other, true, true);
         // ... and in a cockpit seat one from the game's camera or the eyes' middle there, or the body's space looking behind, is left as it is.
         bool left = true;
         const double middle[3] = {0.5 * (near0.eye[0][0] + near0.eye[1][0]), 0.5 * (near0.eye[0][1] + near0.eye[1][1]), 0.5 * (near0.eye[0][2] + near0.eye[1][2])};
@@ -3762,12 +3776,11 @@ void SeatViews() {
         seatbody::Passes passes;
         seatbody::BeginFrame(passes, 1);
         double sink = 0.0;
-        const auto t0 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 100000; ++i) {
+        // (The quickest thousand of a hundred, by the thread's own time: a busy PC's other programs aren't in it.)
+        const double us = owntime::Quickest(100, 1000, [&](int i) {
             std::memcpy(f, base, sizeof(f));
             sink += seatbody::PlacePerView(f, &sc.build, 1, i & 1, passes, true).moved[0];
-        }
-        const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / 100000.0;
+        });
         // (and told by its place alone: the weapon camera's rows 0.4 degrees off the build's, made the build's view: the owner's case, four builds fresh)
         float rolled[9];
         RowsLooking(72.0f * kDeg, -30.0f * kDeg, 0.4f * kDeg, rolled);
@@ -3775,12 +3788,10 @@ void SeatViews() {
         ArmsEye(sc, sc.build.game, fromGame);
         MakePerView(base, rolled, fromGame, 23);
         const seatbody::Build four[4] = {sc.build, sc.build, sc.build, sc.build};
-        const auto t1 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 100000; ++i) {
+        const double usPlace = owntime::Quickest(100, 1000, [&](int i) {
             std::memcpy(f, base, sizeof(f));
             sink += seatbody::PlacePerView(f, four, 4, i & 1, passes, true).moved[0];
-        }
-        const double usPlace = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t1).count() / 100000.0;
+        });
         Report("v8", "the time a per-view upload takes in the seat", us < 5.0 && usPlace < 5.0 && std::isfinite(sink),
                "%.3f us an upload by its rows, %.3f by its place among four builds (some 70 a frame in the seat: %.0f us a frame at the most)", us, usPlace,
                std::max(us, usPlace) * 70.0);
@@ -4907,7 +4918,7 @@ void SeatArmsWired() {
     // The seat's ArmsMode the switch's only in a seat ArmsSeat says (the player controlling it, told by its measured name, or any with "any": v11).
     const bool mode = has(seatCpp, "std::atomic<int> g_seatArms{0};") && has(seatCpp, "std::atomic<bool> g_seatArmsAny{false};") &&
                       has(seatCpp, "    const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;\n"
-                                   "    g_armsMode.store(arms, std::memory_order_relaxed);") &&
+                                   "    g_armsMode.store(roofrun::AtGun() ? 1 : arms, std::memory_order_relaxed);") &&
                       has(seatCpp, "    const int m = mode == 1 || mode == 2 ? mode : 0;\n    const bool any = m != 0 && anySeat;");
     // The passes learned per frame from a whole frame's main views (v5, v10), each pass's word counted for the log, learned again after a gap.
     const bool passes = has(skin, "    if (seatbody::BeginFrame(g_seatPasses, g_frameSerial.load(std::memory_order_relaxed))) {") &&
@@ -4956,8 +4967,379 @@ void SeatArmsWired() {
 
 }  // namespace
 
+// ------------------------------------------------------------------ j: Going Hunting's jet seats ------------------------------------------------------------------
+// src/jetseat.h as mountseat.cpp's Frame tells the seat from the reader's read, beside mountgun's own SeatStep (which the jet changes nothing of).
+
+constexpr char kJetName[] = "vehicles/f18_sp03/f16_sp_ride_Mesh";
+
+// The quiet list a seat answers (mountseat::Quiet: mountgun's state and the jet's kind) against what it should: count of the ways it differs.
+int QuietWrong(State state, jetseat::Kind kind, bool jetWanted) {
+    int wrong = 0;
+    for (int w = 0; w < kWhatCount; ++w) {
+        const What what = static_cast<What>(w);
+        const bool open = what == kFire || what == kUse || what == kRecenter || what == kQuickTimeGrips;
+        const bool want = jetWanted ? (!open || Quiet(state, what)) : Quiet(state, what);
+        wrong += jetseat::SeatQuiet(state, kind, what) != want;
+    }
+    return wrong;
+}
+
+void JetSeats() {
+    CameraNow still;
+    still.fresh = true;
+    {
+        // j1: each seat ten seconds at 60, the gun off (weapon.txt mountgun 0, the default) as the shipped rows have it, the jet told by Tell and HoldStep.
+        const struct {
+            const char* what;
+            SeatRead read;
+            jetseat::Kind want;
+        } cases[] = {
+            {"the jet's entry 1, he controls it", Read(true, 1, kJetName, true), jetseat::Kind::kBack},
+            {"the jet's entry 2", Read(true, 2, kJetName, true), jetseat::Kind::kPod},
+            {"the jet's entry 2, his +0x3D8 not the jet", Read(true, 2, kJetName, false), jetseat::Kind::kPod},
+            {"the jet's entry 1, he keeps his soldier", Read(true, 1, kJetName, false), jetseat::Kind::kNone},
+            {"the jet's entry 0 (the pilot's)", Read(true, 0, kJetName, true), jetseat::Kind::kNone},
+            {"the jet's entry 3", Read(true, 3, kJetName, true), jetseat::Kind::kNone},
+            {"the Humvee's gunner seat", Read(true, 1, kHumveeName, true), jetseat::Kind::kNone},
+            {"the Humvee's entry 2", Read(true, 2, kHumveeName, true), jetseat::Kind::kNone},
+            {"the truck's gunner seat", Read(true, 1, kTruckName, true), jetseat::Kind::kNone},
+            {"the truck's passenger seat", Read(true, 0, kTruckName, true), jetseat::Kind::kNone},
+            {"Rock and a Hard Place's ride", Read(true, 1, "Growler_ITV", true), jetseat::Kind::kNone},
+            {"a vehicle not named, entry 1", Read(true, 1, nullptr, true), jetseat::Kind::kNone},
+            {"on foot", Read(false, -1, nullptr), jetseat::Kind::kNone},
+        };
+        SeatRules rules;
+        int wrong = 0;
+        char first[200] = "";
+        for (const auto& c : cases) {
+            Seat s;
+            jetseat::Hold hold;
+            for (int f = 0; f < 600; ++f) {
+                const double t = f / 60.0;
+                SeatStep(s, c.read, still, t, kGuns, kGunCount, rules);
+                const jetseat::Kind kind = jetseat::HoldStep(hold, jetseat::Tell(c.read, true), c.read.known, t);
+                const bool jet = c.want != jetseat::Kind::kNone;
+                const bool stateOk = c.read.vehicle ? s.state == State::kOtherSeat && s.gun < 0 : s.state == State::kOnFoot;
+                const int quiet = QuietWrong(s.state, kind, jet);
+                if ((kind != c.want || !stateOk || quiet) && !wrong++)
+                    std::snprintf(first, sizeof(first), "%s at %.2f s: %s, %s, the quiet list %d off", c.what, t, jetseat::KindName(kind), StateName(s.state), quiet);
+            }
+        }
+        Report("j1", "the jet's entry 1 (he controls it) its back seat, entry 2 its pod seat; every other entry and vehicle none; never a gun's seat; the quiet "
+                     "list the jet's in its seats, every other seat's as before",
+               wrong == 0, "%zu seats ten seconds each, %d frames wrong%s%s", sizeof(cases) / sizeof(cases[0]), wrong, wrong ? ": " : "", first);
+    }
+    {
+        // j2: the Humvee's gunner seat and the truck's with the gun on (weapon.txt mountgun 1), frame by frame from on foot at their places: the states mountgun's
+        // own (the climb-in, the gun, as the s and a rows have them), never a jet seat, the quiet list mountgun's alone.
+        SeatRules on;
+        on.need = kNeedMatch | kNeedView;
+        on.way = kNeedAngle;
+        on.built = true;
+        int wrong = 0, frames = 0;
+        State reached[2] = {State::kOnFoot, State::kOnFoot};
+        char first[200] = "";
+        const struct {
+            const char* name;
+            V3 foot, camera;
+        } seats[2] = {{kHumveeName, kAtPrompt, {126.532f, 62.115f, -68.154f}}, {kTruckName, {-610.0f, 79.5f, -2090.0f}, {-608.4f, 80.67f, -2091.8f}}};
+        for (int k = 0; k < 2; ++k) {
+            Seat s;
+            jetseat::Hold hold;
+            OnFootAt(s, seats[k].foot, 0.0, kGuns, kGunCount, on);
+            CameraNow at;
+            at.fresh = true;
+            at.place = seats[k].camera;
+            const SeatRead read = Read(true, 1, seats[k].name, true);
+            for (int f = 0; f < 600; ++f, ++frames) {
+                const double t = f / 60.0;
+                SeatStep(s, read, at, t, kGuns, kGunCount, on);
+                const jetseat::Kind kind = jetseat::HoldStep(hold, jetseat::Tell(read, true), read.known, t);
+                const int quiet = QuietWrong(s.state, kind, false);
+                if (static_cast<int>(s.state) > static_cast<int>(reached[k]))
+                    reached[k] = s.state;
+                if ((kind != jetseat::Kind::kNone || quiet) && !wrong++)
+                    std::snprintf(first, sizeof(first), "%s at %.2f s: %s, the quiet list %d off", k ? "the truck" : "the Humvee", t, jetseat::KindName(kind), quiet);
+            }
+        }
+        Report("j2", "the Humvee's and the truck's seats with the gun on, from on foot: their states mountgun's own, never a jet seat, the quiet list mountgun's",
+               wrong == 0, "%d frames, %d wrong%s%s; the furthest state: the Humvee's %s, the truck's %s", frames, wrong, wrong ? ": " : "", first,
+               StateName(reached[0]), StateName(reached[1]));
+    }
+    {
+        // j3: weapon.txt "jetseat 0": the jet's seats today's other seat (nothing quiet; InVehicle by seatfix alone: without its line not the jet's).
+        // j4: InVehicle in both jet seats whatever seatfix says (kNamed, kEvery, kOff); the Humvee's as FixSeat has it.
+        SeatRules rules;
+        Seat back, pod, humvee;
+        SeatStep(back, Read(true, 1, kJetName, true), still, 1.0, kGuns, kGunCount, rules);
+        SeatStep(pod, Read(true, 2, kJetName, true), still, 1.0, kGuns, kGunCount, rules);
+        SeatStep(humvee, Read(true, 1, kHumveeName, true), still, 1.0, kGuns, kGunCount, rules);
+        const jetseat::Kind backOff = jetseat::Tell(Read(true, 1, kJetName, true), false), podOff = jetseat::Tell(Read(true, 2, kJetName, true), false);
+        bool quiet = false;
+        for (int w = 0; w < kWhatCount; ++w)
+            quiet = quiet || jetseat::SeatQuiet(back.state, backOff, static_cast<What>(w)) || jetseat::SeatQuiet(pod.state, podOff, static_cast<What>(w));
+        const bool offOk = backOff == jetseat::Kind::kNone && podOff == jetseat::Kind::kNone && back.state == State::kOtherSeat && !quiet &&
+                           !jetseat::InVehicle(FixSeat(back, FixSeats::kNamed), backOff) && jetseat::InVehicle(FixSeat(back, FixSeats::kEvery), backOff) ==
+                                                                                                 FixSeat(back, FixSeats::kEvery);
+        Report("j3", "weapon.txt jetseat 0: the jet's seats today's other seat: nothing quiet, InVehicle by seatfix alone", offOk,
+               "the back seat %s, the pod %s, %s, quiet %s, InVehicle without seatfix's line %d", jetseat::KindName(backOff), jetseat::KindName(podOff),
+               StateName(back.state), quiet ? "something" : "nothing", jetseat::InVehicle(FixSeat(back, FixSeats::kNamed), backOff));
+        const jetseat::Kind backOn = jetseat::Tell(Read(true, 1, kJetName, true), true), podOn = jetseat::Tell(Read(true, 2, kJetName, true), true);
+        bool all = true;
+        for (FixSeats f : {FixSeats::kNamed, FixSeats::kEvery, FixSeats::kOff})
+            all = all && jetseat::InVehicle(FixSeat(back, f), backOn) && jetseat::InVehicle(FixSeat(pod, f), podOn) &&
+                  jetseat::InVehicle(FixSeat(humvee, f), jetseat::Kind::kNone) == FixSeat(humvee, f);
+        Report("j4", "InVehicle in both jet seats whatever seatfix says; the Humvee's as seatfix has it", all, "%d", all);
+    }
+    {
+        // j5: the wiring, read from the sources (from the worktree; skipped where the sources have no jet seat).
+        const std::string seatCpp = ReadSource("src\\mountseat.cpp"), skin = ReadSource("src\\skin.cpp"), input = ReadSource("src\\input.cpp"),
+                          views = ReadSource("src\\views.cpp"), camera = ReadSource("src\\camera.cpp"), hands = ReadSource("src\\hands.cpp"),
+                          pad = ReadSource("src\\pad.cpp"), runtime = ReadSource("src\\xr_runtime.cpp"), header = ReadSource("src\\jetseat.h");
+        if (seatCpp.empty() || skin.empty() || input.empty() || views.empty() || camera.empty() || hands.empty() || pad.empty() || runtime.empty()) {
+            Skip("j5", "src\\ not read here (run from the project's folder or the worktree)");
+        } else if (header.empty()) {
+            Skip("j5", "the sources here are from before the jet's seats (src\\jetseat.h not there)");
+        } else {
+            const auto has = [](const std::string& text, const char* what) { return text.find(what) != std::string::npos; };
+            const bool seat = has(seatCpp, "    return jetseat::SeatQuiet(State(), Jet(), w);") &&
+                              has(seatCpp, "    return jetseat::InVehicle(g_inVehicle.load(std::memory_order_relaxed), Jet());") &&
+                              has(seatCpp, "jetseat::Tell(read, g_jetOn.load(std::memory_order_relaxed) && togetherpolicy::On(togetherpolicy::Feature::kCampaignSeats))") && has(seatCpp, "std::atomic<bool> g_jetOn{true};") &&
+                              has(seatCpp, "std::atomic<bool> g_jetHead{true};") && has(seatCpp, "    const bool jetKnown = jetseat::Known(read);") &&
+                              has(seatCpp, "togetherpolicy::Feature::kCampaignSeats)), jetKnown, now);");
+            const bool word = has(skin, "weaponwords::WordAt(line, \"jetseat\")") && has(skin, "weaponwords::WordAt(line, \"jethead\")") &&
+                              has(skin, "    int jetSeat = 1; ") && has(skin, "    int jetHead = 1; ") && has(skin, "        mountseat::SetJetSeat(true);") &&
+                              has(skin, "        mountseat::SetJetHead(true);") && has(skin, "    mountseat::SetJetSeat(jetSeat != 0);") &&
+                              has(skin, "    mountseat::SetJetHead(jetHead != 0);") && has(skin, "weaponwords::WordAt(line, \"jetmeasure\")") &&
+                              has(skin, "weaponwords::WordAt(line, \"jetlog\")") && has(skin, "weaponwords::WordAt(line, \"jeteye\")") &&
+                              has(skin, "    mountseat::SetJetMeasure(jetMeasure);") &&
+                              has(skin, "    mountseat::SetJetEye(jetEyeFixed, jetEye[0], jetEye[1], jetEye[2]);");
+            const size_t fire = input.find("        } else if (m.action == &g_fire && jet != jetseat::Kind::kNone) {"),
+                         gunFire = input.find("        } else if (m.action == &g_fire && seated) {"),
+                         quietLine = input.find("        if (seated && m.action != &g_fire && m.action != &g_use)\n            down = false;"),
+                         zoom = input.find("        if (m.action == &g_ads && jet == jetseat::Kind::kPod)\n            down = podrun::ZoomDown(g_jetRoute.zoom);");
+            const bool keys = fire != std::string::npos && gunFire != std::string::npos && fire < gunFire && quietLine != std::string::npos &&
+                              zoom != std::string::npos && quietLine < zoom && has(input, "    const bool seated = mountseat::Seated() || jet != jetseat::Kind::kNone") &&
+                              has(input, "g_jetRoute = jetseat::RouteButtons(g_jetButtons, jet, in);") &&
+                              has(input, "    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : stanceQuiet ? rightStick.x : stickzone::Turn(rightStick.x, rightStick.y);") && has(input, "    JetTapsUp(true);");
+            const bool picture = has(views, "mountseat::JetBuild(game, static_cast<int>(viewturn::Classify(game, true)), rowsLeft, built.gameFov, jet, seatMove);") &&
+                                 has(views, "            jetMove[i] = seatMove[i] + head[i]") &&
+                                 has(camera, "            if (jetseat::WeaponCameraTurned(view.active, jetSeat) && !(view.turn.ride && cockpit::SightOnGun(seat))) {") &&
+                                 has(views, "    const bool rowsLeft = s_haveLeft && headmove::ArmRowsAlike(builtRows, s_leftRows);") &&
+                                 has(views, "        if (e == 0 && jetTurned) {\n            camera::NoteBodyMove(jetMove);") &&
+                                 has(camera, "        const bool withBody = body && scripted && !view.turn.BodyLeft();") &&
+                                 has(camera, "        if (withBody)\n            viewturn::TurnWith(body, before, transform);") &&
+                                 has(camera, "            NoteBodyTurn(withBody, before, transform, bodyBefore, body);") &&
+                                 has(views, "        const bool jetTurned = jetPicture && camera::FrameJetTurned();") &&
+                                 has(views, "        if (e == 0 && !ride && !jetTurned)\n            headMoved = headmove::Build(") &&
+                                 has(camera, "    g_frameJetOn = false;  // (the jet's frame is a build's own") && has(camera, "        jetseat::EyeRows(g_frameJet, view.turn.head, transform);");
+            const size_t jetHands = hands.find("? \"in the jet's seat (the hands there: "),
+                         gunHands = hands.find("    if (mountseat::Quiet(mountgun::kFreeHands)) {");
+            const bool rest = jetHands != std::string::npos && gunHands != std::string::npos && jetHands < gunHands &&
+                              has(pad, "        state->Gamepad.sThumbRX = g_rx.load(std::memory_order_relaxed);") &&
+                              has(runtime, "            mountseat::JetLook(headNow, g_cutscene);") &&
+                              has(runtime, "        if ((useHand || seatView.on || jet == jetseat::Kind::kBack || fullcamrun::On()");
+            Report("j5", "the jet's seats wired: mountseat.cpp's quiet list and InVehicle the jet's too, behind weapon.txt jetseat (on by default) and jethead, "
+                         "a seat read without its entry or name held, the words jetmeasure, jetlog and jeteye read; the fire and the pod's zoom the seat's "
+                         "routing's, the gun seat's fire rule after it, the quiet line kept; the picture the jet's frame turned by the head from the seat's eye, a "
+                         "build's own, never headmove's walk, its gimbal read unless the rows are the mod's number by number, a scripted cockpit shot's body "
+                         "turned and moved with it; the weapon camera never turned in a jet seat; the free hands off there; the pad's right stick; the look "
+                         "steered each frame",
+                   seat && word && keys && picture && rest, "the seat %s; the words %s; the keys %s; the picture %s; the hands, the pad and the look %s",
+                   seat ? "wired" : "NOT", word ? "wired" : "NOT", keys ? "wired" : "NOT", picture ? "wired" : "NOT", rest ? "wired" : "NOT");
+        }
+    }
+}
+
+// ---- the Abrams' roof .50s ----
+// A seat change under held controls: both triggers pulled, both grips squeezed, the stick over, from before it: the frames after it (n) with nothing let go
+// must send, fire, turn and take nothing.
+struct HeldChange {
+    int sent = 0;
+    bool fired = false, held = false;
+    float turned = 0.0f, picture = 0.0f;  // degrees: the gun, the body
+};
+HeldChange ThroughChange(roofsim::Play& p, int n) {
+    HeldChange r;
+    p.trigger[0] = p.trigger[1] = 1.0f;
+    p.squeezed[0] = p.squeezed[1] = true;
+    p.stick = 0.03f;
+    const int sent = p.counts[0] + p.counts[1];
+    const float gun = p.tank.gunYaw;
+    float body = 0.0f;
+    bool have = false;
+    for (int k = 0; k < n; ++k) {
+        if (p.Gun() && p.sit.seat.facing) {
+            for (int i = 0; i < 2; ++i)  // (his fists at the grips all the while)
+                p.hand[i] = p.GripInRoom(i, {0.03f * std::sin(k * 0.2f), 0.0f, 0.0f});
+            if (!have)
+                body = p.sit.seat.bodyYaw, have = true;
+            r.picture = std::fmax(r.picture, std::fabs(Wrap(p.sit.seat.bodyYaw - body)) / kDeg);
+        }
+        p.Frame();
+        r.fired = r.fired || p.fired;
+        r.held = r.held || p.sit.seat.holds.hold[0].on || p.sit.seat.holds.hold[1].on;
+    }
+    r.sent = p.counts[0] + p.counts[1] - sent;
+    r.turned = std::fabs(Wrap(p.tank.gunYaw - gun)) / kDeg;
+    return r;
+}
+bool Nothing(const HeldChange& r) { return r.sent == 0 && !r.fired && !r.held && r.turned < 1e-3f && r.picture < 1e-3f; }
+void LetGo(roofsim::Play& p) {
+    p.trigger[0] = p.trigger[1] = 0.0f;
+    p.squeezed[0] = p.squeezed[1] = false;
+    p.stick = 0.0f;
+    p.Frames(2);
+}
+// The gun works: taken by both hands, turned 15 degrees, fired, let go.
+bool Works(roofsim::Play& p) {
+    LetGo(p);
+    if (!p.Gun() || !p.out.on)
+        return false;
+    p.TakeBoth();
+    const bool took = p.sit.seat.holds.hold[0].on && p.sit.seat.holds.hold[1].on;
+    const float yaw0 = p.GunYaw();
+    for (int k = 1; k <= 60; ++k) {
+        for (int i = 0; i < 2; ++i)
+            p.hand[i] = p.RoomOf(p.tank.Ring() + roofgun::Unlevel(p.tank.Frame().y, HandleAt(p.sit.seat.geo, V3{}, i, (yaw0 + 15.0f * k / 60.0f) * kDeg, 0.0f)));
+        p.Frame();
+    }
+    p.Frames(30);
+    p.trigger[1] = 1.0f;
+    p.Frame();
+    const bool fired = p.fired;
+    const bool there = roofsim::Apart(p.GunYaw(), yaw0 + 15.0f) < 0.6f;
+    LetGo(p);
+    return took && fired && there;
+}
+
+void RoofSeats() {
+    {
+        bool whole = true, away = true, none = true;
+        for (int i = 0; i < kRoofGunCount; ++i) {
+            const Gun& g = kRoofGuns[i];
+            Geometry geo;
+            whole = whole && GeometryOf(g, geo) && !g.seatProven && SameText(g.m[kRowVehicle].text, roofgun::kMounts[i].vehicle) &&
+                    static_cast<int>(g.m[kRowEntry].value[0]) == roofgun::kMounts[i].gun && roofgun::GunOf(i) == i;
+            none = none && !std::isfinite(g.m[kRowClimbIn].value[0]) && !std::isfinite(g.m[kRowMouseYaw].value[0]) && !Ready(g, kNeedAngle);
+            // The mounted gun's own runtime, its gun on (weapon.txt mountgun 1): the seat no gun of its.
+            Seat s;
+            SeatRules rules;
+            rules.built = true, rules.need = kNeedMatch | kNeedView, rules.way = kNeedAngle;
+            for (int f = 0; f < 200; ++f)
+                SeatStep(s, Read(true, roofgun::kMounts[i].gun, roofgun::kMounts[i].vehicle, true), CameraNow{}, f / 72.0, kGuns, kGunCount, rules);
+            away = away && (i >= roofgun::kTankMounts || (s.state == State::kOtherSeat && s.seen < 0 && !ArmsSeat(s, false) && !FixSeat(s, FixSeats::kNamed)));
+            // (the parked two are its own as well: roofrun goes first there, "turretall 0" gives them back)
+        }
+        Report("k1", "the roof guns' rows whole for what their seat asks, the rest unmeasured; \"mountgun 1\" never takes the tank's", whole && away && none, "%d %d %d", whole,
+               away, none);
+    }
+    {
+        int open = 0, others = 0;
+        for (int w = 0; w < kWhatCount; ++w) {
+            const What what = static_cast<What>(w);
+            for (const roofgun::Kind k : {roofgun::Kind::kGun, roofgun::Kind::kQuiet})
+                open += !Quiet(roofgun::StateWith(k, State::kOtherSeat), what) && what != kFire && what != kUse && what != kRecenter;
+            for (const State s : {State::kOnFoot, State::kOtherSeat, State::kClimbIn, State::kGun})
+                others += Quiet(roofgun::StateWith(roofgun::Kind::kNone, s), what) != Quiet(s, what);
+        }
+        Report("k2", "in both seats everything quiet but the fire, the use button and the recenter (the game leaves jump, stance, knife and reload allowed there); any "
+                     "other seat as it was",
+               open == 0 && others == 0 && roofgun::StateWith(roofgun::Kind::kGun, State::kOnFoot) == State::kGun &&
+                   roofgun::StateWith(roofgun::Kind::kQuiet, State::kOnFoot) == State::kClimbIn,
+               "%d open, %d changed elsewhere", open, others);
+    }
+    {
+        // Fear No Evil: the ride in on the gun, down into the driver's seat (the hatch's scene, the seat changed during it), hit, the dark seat, up again
+        // (the seat taken before the climb-out's scene), the last stand on a tank that stands.
+        roofsim::Play p;
+        p.tank.mount = 0;
+        p.tank.gunYaw = 0.5f;
+        const uint32_t tank = 0x20000000u;
+        p.Sit(1, roofsim::kSp007, tank);
+        const HeldChange in = ThroughChange(p, 60);
+        const bool rideIn = Nothing(in) && Works(p);
+        p.Frames(720, 12.0f * kDeg, 8.0f);  // (the drive)
+        const bool kept = roofsim::Apart(p.GunYaw(), p.sit.seat.leftYaw / kDeg) < 1.0f;
+        p.scripted = p.scriptedCamera = true;  // (the hatch)
+        p.Frames(100);
+        p.Sit(0, roofsim::kSp007, tank);
+        const HeldChange driver = ThroughChange(p, 60);
+        p.scripted = false;
+        p.Frames(300, 30.0f * kDeg, 10.0f);
+        const bool noGun = Nothing(driver) && p.sit.key.kind == roofgun::Kind::kNone && !p.fired;
+        p.Sit(2, roofsim::kSp007, tank);
+        const HeldChange dark = ThroughChange(p, 200);
+        const bool quiet = Nothing(dark) && p.sit.key.kind == roofgun::Kind::kQuiet && Quiet(roofgun::StateWith(p.sit.key.kind, State::kOtherSeat), kJump);
+        p.Sit(1, roofsim::kSp007, tank);
+        const HeldChange up = ThroughChange(p, 30);
+        p.scripted = p.scriptedCamera = true;
+        const HeldChange climb = ThroughChange(p, 200);
+        p.scripted = false;
+        const HeldChange after = ThroughChange(p, 30);
+        const bool stand = Nothing(up) && Nothing(climb) && !after.fired && after.sent == 0 && after.picture < 1e-3f;
+        const bool works = Works(p);
+        Report("k3", "Fear No Evil's seats 1, 0, 2, 1 and their scenes with triggers, grips and stick held through every change: nothing sent, fired or turned till let go; "
+                     "the gun works each time he's on it",
+               rideIn && kept && noGun && quiet && stand && works, "the ride in %d (kept %d), 1 to 0 %d, 0 to 2 %d, 2 to 1 %d, then works %d", rideIn, kept, noGun, quiet, stand,
+               works);
+    }
+    {
+        // Thunder Run: driving, the drone, driving, on foot, then the other tank's roof on its rails: the seat taken, its climb's scene in it, the ride.
+        roofsim::Play p;
+        p.Sit(0, roofsim::kSp007, 0x20000000u);
+        bool quiet = Nothing(ThroughChange(p, 60));
+        p.Sit(1, "Levels/SP_Tank/Prefabs/Dummy_UAV_Mesh", 0x21000000u);
+        quiet = Nothing(ThroughChange(p, 60)) && quiet && p.sit.key.kind == roofgun::Kind::kNone;
+        p.Sit(0, roofsim::kSp007, 0x20000000u);
+        quiet = Nothing(ThroughChange(p, 60)) && quiet;
+        p.OnFoot();
+        quiet = Nothing(ThroughChange(p, 60)) && quiet && p.sit.key.kind == roofgun::Kind::kNone;
+        p.tank = roofsim::Tank{};
+        p.tank.mount = 1;
+        p.Sit(2, roofsim::kRail, 0x22000000u);
+        p.scripted = p.scriptedCamera = true;
+        const HeldChange climb = ThroughChange(p, 418);  // (5.8 s)
+        p.scripted = false;
+        const HeldChange up = ThroughChange(p, 30);
+        const bool seat = Nothing(climb) && !up.fired && up.sent == 0 && up.picture < 1e-3f;
+        const bool works = Works(p);
+        LetGo(p);
+        const float left = p.GunYaw();
+        float off = 0.0f;
+        for (int k = 0; k < 72 * 30; ++k) {
+            p.Frame(25.0f * kDeg * std::sin(k / 72.0f * 0.8f), 9.0f);
+            off = std::fmax(off, roofsim::Apart(p.GunYaw(), left));
+        }
+        const bool again = Works(p);
+        Report("k4", "Thunder Run's 0, the drone, 0, on foot, the rail tank's roof with its climb, the same held through all; then 30 s of its ride, the gun where he left it",
+               quiet && seat && works && off < 5.0f && again, "before %d, the climb %d, works %d, %.1f degrees off at most on the ride, works %d", quiet, seat, works, off, again);
+    }
+    {
+        // A save loaded straight into each, on the move, with another life each time: the picture within two frames, the gun works.
+        bool ok = true;
+        int worst = 0;
+        for (int m = 0; m < roofgun::kMountCount; ++m) {
+            roofsim::Play p;
+            p.tank.mount = m;
+            for (int life = 1; life <= 3; ++life) {
+                p.soldier = static_cast<unsigned>(life);
+                p.tank.yaw = 0.7f * life, p.tank.gunYaw = 0.7f * life + 0.4f;
+                p.Sit(roofgun::kMounts[m].gun, roofgun::kMounts[m].vehicle, 0x20000000u);
+                int first = 0;
+                do
+                    p.Frame(10.0f * kDeg, 9.0f);
+                while (!p.out.on && ++first < 50);
+                worst = first > worst ? first : worst;
+                ok = ok && roofsim::Apart(p.sit.seat.bodyYaw / kDeg, p.GunYaw()) < 1.0f && Works(p);
+            }
+        }
+        Report("k5", "a load straight into either roof seat, and a checkpoint's reload into it: the picture at once, the gun works", ok && worst <= 1, "%d frames at most", worst);
+    }
+}
+
 int main() {
-    const auto start = std::chrono::steady_clock::now();
+    const double start = owntime::Micros();
     Rows();
     States();
     QuietList();
@@ -4977,6 +5359,8 @@ int main() {
     SeatBodyFold();
     SeatFoldEyes();
     SeatArmsWired();
+    JetSeats();
+    RoofSeats();
     // The time a frame's work takes: both axes' steering and a two-hand solve, 100000 times.
     {
         Scene sc;
@@ -4990,17 +5374,15 @@ int main() {
         AxisRows rows;
         rows.most = 100.0f, rows.lag = 0.1f, rows.delay = 0.05f, rows.least = 0.0f, rows.sign = 1.0f;
         float yaw = 0.0f, pitch = 0.0f, sink = 0.0f;
-        const auto t0 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 100000; ++i) {
+        const double us = owntime::Quickest(100, 1000, [&](int i) {
             n.at[0].x += 1e-6f;
             HoldStep(h, n, sc.g, sc.ring, 0.0f, 0.0f, sc.body);
             Solve(sc.g, sc.ring, h, n.at, yaw, pitch);
             sink += SteerAxis(sy, rows, yaw / kDeg, 0.0f, i / 72.0, true, true).rate + SteerAxis(sp, rows, pitch / kDeg, 0.0f, i / 72.0, false, true).rate;
-        }
-        const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / 100000.0;
+        });
         Report("z1", "a frame's work (both axes' steering, the holds and a two-hand solve)", us < 50.0 && std::isfinite(sink), "%.2f us a frame", us);
     }
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    const double ms = (owntime::Micros() - start) / 1000.0;
     Report("z2", "the time", ms < 20000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;

@@ -10,11 +10,21 @@
 
 #include "camera.h"
 #include "config.h"
+#include "crewrun.h"
 #include "gamebuild.h"
 #include "god.h"
+#include "gunrumblerun.h"
 #include "input.h"
+#include "jetcalm.h"
+#include "jetlookrun.h"
+#include "jetsteer.h"
 #include "log.h"
+#include "menustate.h"
+#include "fullcamrun.h"
+#include "podrun.h"
+#include "roofrun.h"
 #include "seatread.h"
+#include "tankrun.h"
 #include "togetherpolicy.h"
 #include "views.h"
 
@@ -123,6 +133,76 @@ struct Runtime {
 };
 Runtime g_run;
 
+// Going Hunting's jet (src/jetseat.h): the seat told each frame (Frame), the jet's address for the view builder's read of its transform (JetBuild), the
+// switches (weapon.txt "jetseat", "jethead").
+std::atomic<int> g_jetKind{static_cast<int>(jetseat::Kind::kNone)};
+std::atomic<uint32_t> g_jetVehicle{0};
+std::atomic<bool> g_jetOn{true};
+std::atomic<bool> g_jetHead{true};
+std::atomic<int> g_jetMeasure{jetseat::kDefaultSource};  // weapon.txt "jetmeasure": where the back seat's look reads the gimbal (jetseat::LookStep)
+std::atomic<ULONGLONG> g_jetLogUntil{0};                  // weapon.txt "jetlog N": a line each build in a jet seat till then (GetTickCount64)
+// weapon.txt "jeteye": the back seat's eye at a fixed point of the seat (right, up, forward in the jet: jetseat::SeatEyeMove), the default; "jeteye game"
+// at the game camera's place (the first build's). Read by the view builder (JetBuild).
+std::atomic<bool> g_jetEyeFixed{true};
+std::atomic<float> g_jetEye[3] = {jetseat::kSeatEye[0], jetseat::kSeatEye[1], jetseat::kSeatEye[2]};
+std::atomic<int> g_jetSteer{jetsteer::kDefaultRule};  // weapon.txt "jetsteer": the rule the back seat's look is steered by (jetsteer.h, or the second build's)
+// One more each time the seat's key changes (Frame: its kind, the jet's address, the player's soldier as the server found it: jetseat::SeatKey): the
+// look's steering (JetLook) and the held reading (JetBuild) start afresh.
+std::atomic<uint32_t> g_jetSerial{0};
+jetseat::SeatKey g_jetKey;  // (Frame's own)
+jetseat::Hold g_jetHold;
+// The seat as Frame last said it (entered, left).
+jetseat::Kind g_jetSaid = jetseat::Kind::kNone;
+double g_jetSince = 0.0;
+// The last fresh reading of the gimbal, for a held one (jetseat::ReadRows): the view builder's own (JetBuild).
+jetseat::Held g_jetHeld;
+// What the view builder saw of the jet at its last build (JetBuild), for the steering (JetLook) and the seat's lines: under g_jetSeenLock.
+struct JetSeen {
+    uint32_t build = 0;     // counts JetBuild's builds in a jet seat
+    ULONGLONG at = 0;       // GetTickCount64 of it
+    double builtAt = 0.0;   // ... and Seconds() (the jet's turn rate, the line a build)
+    jetseat::FrameWhy why = jetseat::FrameWhy::kUnread;
+    jetseat::Frame jet;     // the jet's frame (why kOk)
+    float rightDot = 0.0f;  // the transform's own right row against the frame's (jetseat::Frame::rightDot)
+    float offset[3] = {};   // the game's camera in the jet's frame: right, up, forward (metres)
+    bool seated = false;    // ... at the back seat (jetseat::AtSeat: within a metre of its point; the death's camera leaves it)
+    bool eyeFixed = false;  // the picture's eye at the seat's point (weapon.txt jeteye: the player's own camera in the back seat) ...
+    float eye[3] = {};      // ... that point in the jet's frame: right, up, forward (metres)
+    float eyeMove[3] = {};  // ... the world's move to it from the game's camera
+    int cameraKind = 0;     // viewturn::Kind of the game's main camera (0 none, 1 the player's, 2 scripted)
+    float fov = 0.0f;       // its field of view (radians)
+    bool picture = false;   // the jet's picture made for it
+    jetseat::Rows rows = jetseat::Rows::kNone;  // its rows: the game's of this build (fresh), the mod's left from the last (left), that held (held)
+    bool gimbal = false;    // the gimbal read from them (fresh or held: the player's own camera in the back seat)
+    float yaw = 0.0f, pitch = 0.0f;  // ... degrees (jetseat::Gimbal)
+    bool weapon = false;    // the weapon camera's rows as the game wrote them, read (camera::GameWeaponRows) ...
+    float weaponYaw = 0.0f, weaponPitch = 0.0f;  // ... their gimbal in the jet's frame (degrees),
+    double weaponAgeMs = 0.0;  // ... that write's age at the build
+};
+SRWLOCK g_jetSeenLock = SRWLOCK_INIT;
+JetSeen g_jetSeen;
+// The steering's own (the render thread's: JetLook).
+struct JetRun {
+    jetseat::Kind kind = jetseat::Kind::kNone;
+    bool steering = false;
+    jetseat::Target target;
+    jetseat::Look look;      // both axes' steering, the pitch's sector, the builds noted (the jet's calm, the camera's model: jetseat::LookStep)
+    uint32_t serial = 0;     // the seat's key as last seen (g_jetSerial): changed, the look starts afresh
+    uint32_t lastBuild = 0;
+    double saidAt = 0.0;
+    int sent[2] = {};        // counts sent since the last line
+    int builds = 0;          // builds read since the last line
+    int behind = 0;          // frames the counts waited for the game's window since the last line
+    int trusted = 0, untrusted = 0, unread = 0;  // fresh builds whose reading for the steering was trusted, not, none, since the last line
+    float targetYaw = 0.0f, targetPitch = 0.0f;
+    // weapon.txt jetsteer 2, the default (jetsteer.h): its own state, this second's sum, the rule as last seen.
+    int rule = jetsteer::kDefaultRule;
+    jetsteer::Look observer;
+    jetsteer::Second second;
+    jetcalm::Head calm;  // weapon.txt jetcalm (jetcalm.h): the head without its tremble, and led by the counts' own lateness
+};
+JetRun g_jetRun;
+
 // Every read of the game's memory for the seat: guarded (camera::SafeRead), never the first 64 KB.
 struct Reader {
     bool operator()(uint32_t address, void* out, size_t size) const {
@@ -153,6 +233,46 @@ bool GameInFront() {
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     return pid == GetCurrentProcessId();
+}
+
+// The jet's transform (16 floats: right, up, forward, place; the run of 2026-12-18): the entity's +0x1C, indexed when bit 0x40000 of its +8 is set (the
+// byte at +6, then +0x10 and 0x50 a step), as pickparts.cpp's RawTransform reads a pickup's. Guarded reads alone.
+bool JetTransform(uint32_t jet, float* m16) {
+    const Reader read;
+    uint32_t at = 0, flags = 0;
+    if (!jet || !read(jet + 0x1C, &at, sizeof(at)) || !at || !read(jet + 8, &flags, sizeof(flags)))
+        return false;
+    if (flags & 0x40000) {
+        uint8_t index = 0;
+        if (!read(at + 6, &index, sizeof(index)))
+            return false;
+        at = at + 0x10 + 0x50 * index;
+    }
+    return read(at, m16, 16 * sizeof(float));
+}
+
+// What changes in each jet seat, for the line as it's entered.
+const char* JetSaid(jetseat::Kind k, bool head) {
+    if (k == jetseat::Kind::kBack)
+        return head ? "the picture is the jet's frame turned by the head (never made level), the game's look turned to where the head looks by the "
+                      "mouse; the right trigger fires, the left the flares (X), the left stick flicked left, right or down the weapons 1, 2, 3; no "
+                      "mouse aim, no stick turn, no walk, no stance, no free hands, holsters, grenades, knife or magazines (weapon.txt jetseat 0: as before)"
+                    : "the picture is the jet's frame turned by the head (never made level), the game's look turned by the right stick through the pad "
+                      "(weapon.txt jethead 0); the right trigger fires, the left the flares (X), the left stick flicked left, right or down the weapons "
+                      "1, 2, 3; no mouse aim, no walk, no stance, no free hands, holsters, grenades, knife or magazines (weapon.txt jetseat 0: as before)";
+    if (fullcamrun::WordOn())
+        return "the pod's camera all round the player at life size, the head free (weapon.txt podfull 1); the right stick aims the pod through the pad's right "
+               "stick, the right trigger fires, each pull of the left goes on from life size to the game's view of 24 degrees over the whole view, its close one "
+               "of 5, life size again, the left stick's click the infrared (C), flicked left, right or down the weapons 1, 2, 3, the right stick's click held "
+               "a recenter; no mouse aim, no walk, no stance, no free hands, holsters, grenades, knife or magazines (weapon.txt jetseat 0: as before)";
+    return podrun::WordOn()
+               ? "the game's one view goes on a screen in the room (weapon.txt podscreen 1); the right stick aims the pod through the pad's right stick, the "
+                 "right trigger fires, each pull of the left changes the zoom, the left stick's click the infrared (C), flicked left, right or down the "
+                 "weapons 1, 2, 3, the right stick's click held a recenter; no mouse aim, no walk, no stance, no free hands, holsters, grenades, knife or "
+                 "magazines (weapon.txt jetseat 0: as before)"
+               : "the right stick aims the pod through the pad's right stick, the right trigger fires, each pull of the left changes the zoom, the left "
+                 "stick's click the camera (C), flicked left, right or down the weapons 1, 2, 3; the picture as before (weapon.txt podscreen 0); no mouse "
+                 "aim, no walk, no stance, no free hands, holsters, grenades, knife or magazines (weapon.txt jetseat 0: as before)";
 }
 
 // Once a run, in the first level: how the gunner's seats are.
@@ -370,12 +490,14 @@ void Frame() {
     rules.way = kWay;
     rules.built = g_gunOn.load(std::memory_order_relaxed);
     const double now = static_cast<double>(GetTickCount64()) / 1000.0;
+    if (togetherpolicy::On(togetherpolicy::Feature::kCampaignSeats))
+        roofrun::Frame(read, s.controllable);  // (the Abrams' roof gun and the seat inside its turret: roofgun.h)
     const mountgun::State before = g_seat.state;
     mountgun::SeatStep(g_seat, read, camera, now, mountgun::kGuns, mountgun::kGunCount, rules);
     // The plain fixes (weapon.txt "seatfix"): only in a seat whose vehicle the player controls (his +0x3D8 the vehicle), never where he keeps his soldier;
     // without the line only in the seat told by its vehicle's measured name (the Humvee's), "seatfix 1" in every such seat (mountgun::FixSeat).
     const auto fixSeats = static_cast<mountgun::FixSeats>(g_seatFix.load(std::memory_order_relaxed));
-    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);
+    const bool fixes = mountgun::FixSeat(g_seat, fixSeats) || roofrun::InSeat();
     // The cockpit (cockpit.h): the plain fixes are its too, whatever seatfix says.
     {
         static cockpit::Kind s_kind = cockpit::Kind::kNone;
@@ -475,14 +597,52 @@ void Frame() {
         }
         g_drives.store(drives || (s_droveAt && !read.known && at - s_droveAt < 250), std::memory_order_relaxed);
     }
+    // Going Hunting's jet (jetseat.h; weapon.txt "jetseat 0" none): the back seat or the pod's, told by the jet's mesh and the entry; a read missed a
+    // moment held, a vehicle's seat read without its entry or name as well (jetseat::Known). Every gate reads it through Quiet and InVehicle; the view
+    // builder reads the jet's transform from its vehicle (JetBuild), kept from the last read that told it.
+    const bool jetKnown = jetseat::Known(read);
+    const jetseat::Kind jet = jetseat::HoldStep(g_jetHold, jetseat::Tell(read, g_jetOn.load(std::memory_order_relaxed) && togetherpolicy::On(togetherpolicy::Feature::kCampaignSeats)), jetKnown, now);
+    if (jet != jetseat::Kind::kNone && jetKnown && s.vehicle)
+        g_jetVehicle.store(s.controllable, std::memory_order_relaxed);
+    else if (jet == jetseat::Kind::kNone)
+        g_jetVehicle.store(0, std::memory_order_relaxed);
+    g_jetKind.store(static_cast<int>(jet), std::memory_order_relaxed);
+    // The seat's key (its kind, the jet's address, the soldier as the game's server found it: a new life, a checkpoint's load, a level): changed, the
+    // look starts afresh everywhere (the first build kept what it had learned across a death's reload, -0.025 and 2.000 degrees a count).
+    {
+        jetseat::SeatKey key;
+        key.kind = jet;
+        key.vehicle = g_jetVehicle.load(std::memory_order_relaxed);
+        key.soldier = god::SoldierSerial();
+        if (jetseat::SeatKeyChanged(g_jetKey, key)) {
+            g_jetKey = key;
+            g_jetSerial.fetch_add(1, std::memory_order_release);
+            jetcalm::g_weapon.store(0, std::memory_order_relaxed);
+        }
+    }
+    if (jet != g_jetSaid) {
+        const double at = Seconds();
+        if (g_jetSaid != jetseat::Kind::kNone)
+            Log("Jet: the player left %s (%.1f s in it): the seat's handling off%s", jetseat::KindName(g_jetSaid), at - g_jetSince,
+                jet == jetseat::Kind::kNone ? ", everything as before" : "");
+        if (jet != jetseat::Kind::kNone)
+            Log("Jet: the player sits in %s (entry %d of \"%s\" at %08X, his +0x3D8 %08X): %s", jetseat::KindName(jet), read.entry,
+                read.name ? read.name : "(not read)", s.controllable, s.controlled, JetSaid(jet, g_jetHead.load(std::memory_order_relaxed)));
+        g_jetSaid = jet;
+        g_jetSince = at;
+    }
+    if (togetherpolicy::On(togetherpolicy::Feature::kCampaignSeats))
+        tankrun::Frame(read, s.controllable, now, &JetTransform);  // (Thunder Run's tank: tankseat.h, weapon.txt "tankseat")
+    if (togetherpolicy::On(togetherpolicy::Feature::kCampaignSeats))
+        crewrun::Frame(read, s.sid, s.controllable, g_seat.seen >= 0 || jet != jetseat::Kind::kNone, now);  // (the drone, every seat change: crewseats.h)
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
     // "any" in every seat he controls, whatever seatfix says (skin.cpp's SeatBody); said once a seat while the switch is on.
     const int armsAsked = g_seatArms.load(std::memory_order_relaxed);
     // In a cockpit seat (#140) too: the driver's own body and hands had no depth beside the wheel they hold (#161).
     const bool cockpitSeat = !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed));
     const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;
-    g_armsMode.store(arms, std::memory_order_relaxed);
-    if (!mountgun::ControlsVehicle(g_seat) || !armsAsked) {
+    g_armsMode.store(roofrun::AtGun() ? 1 : arms, std::memory_order_relaxed);
+    if (!mountgun::ControlsVehicle(g_seat) || !armsAsked || roofrun::InSeat()) {
         g_saidArms = -1;
     } else if (arms != g_saidArms) {
         g_saidArms = arms;
@@ -526,7 +686,7 @@ void Frame() {
         g_saidVehicle = 0, g_saidEntry = -2, g_saidControls = -1;
     }
     const int stateNow = static_cast<int>(g_seat.state);
-    if (g_seat.changed || stateNow != g_saidState) {
+    if ((g_seat.changed || stateNow != g_saidState) && !roofrun::InSeat()) {
         g_saidState = stateNow;
         const char* gunName = g_seat.seen >= 0 ? mountgun::kGuns[g_seat.seen].name : "the gun";
         if (g_seat.state == mountgun::State::kOtherSeat && g_seat.stopped != mountgun::SteerStop::kNone && g_startFailed)
@@ -574,11 +734,16 @@ void Frame() {
         if (ask > 0)
             Log("Mounted gun: the seat's test asked while not on the gun: dropped (write mounttest again once the log says \"on the gun\")");
     }
-    g_state.store(static_cast<int>(g_seat.state), std::memory_order_relaxed);
+    g_state.store(static_cast<int>(roofrun::With(g_seat.state)), std::memory_order_relaxed);
+    gunrumblerun::Frame(read, s.controllable, g_seat.seen >= 0);  // (its shots in the hands: gunrumble.h)
 }
 
 mountgun::State State() {
     return static_cast<mountgun::State>(g_state.load(std::memory_order_relaxed));
+}
+
+int Gun() {
+    return State() == mountgun::State::kGun ? g_seat.gun : -1;
 }
 
 bool Seated() {
@@ -586,7 +751,402 @@ bool Seated() {
 }
 
 bool Quiet(mountgun::What w) {
-    return mountgun::Quiet(State(), w);
+    if (tankrun::Quiet(w))
+        return true;
+    return jetseat::SeatQuiet(State(), Jet(), w);
+}
+
+jetseat::Kind Jet() {
+    return static_cast<jetseat::Kind>(g_jetKind.load(std::memory_order_relaxed));
+}
+
+uint32_t JetSerial() {
+    return g_jetSerial.load(std::memory_order_acquire);
+}
+
+bool JetHead() {
+    return g_jetHead.load(std::memory_order_relaxed);
+}
+
+bool JetBuild(const float* gameRows, int cameraKind, bool rowsLeft, float fov, jetseat::Frame& frame, float* eyeMove) {
+    eyeMove[0] = eyeMove[1] = eyeMove[2] = 0.0f;
+    const jetseat::Kind kind = Jet();
+    // (the seat's key changed since the last build: a new jet, a checkpoint's load, the seat left: nothing held from before)
+    static uint32_t s_serial = 0;
+    if (const uint32_t serial = g_jetSerial.load(std::memory_order_acquire); serial != s_serial) {
+        s_serial = serial;
+        g_jetHeld = jetseat::Held{};
+    }
+    if (kind == jetseat::Kind::kNone || !gameRows) {
+        g_jetHeld.have = false;  // (nothing held from one seat to the next)
+        return tankrun::Build(gameRows, cameraKind, rowsLeft, frame, fov);  // (Thunder Run's tank: its level picture)
+    }
+    const float eye[3] = {gameRows[12], gameRows[13], gameRows[14]};
+    float m[16] = {};
+    jetseat::Frame f;
+    const uint32_t jet = g_jetVehicle.load(std::memory_order_relaxed);
+    const jetseat::FrameWhy why = JetTransform(jet, m) ? jetseat::FrameOf(m, eye, jetseat::HandOf(gameRows), f) : jetseat::FrameWhy::kUnread;
+    const bool ok = why == jetseat::FrameWhy::kOk;
+    JetSeen seen;
+    seen.why = why;
+    seen.cameraKind = cameraKind;
+    seen.fov = fov;
+    if (ok) {
+        seen.jet = f;
+        seen.rightDot = f.rightDot;
+        jetseat::CameraInJet(f, eye, seen.offset);
+        seen.seated = jetseat::AtSeat(seen.offset);
+    }
+    // The gimbal: the player's own camera of this build at the seat, in the jet's frame (never a scripted one's, nor the death's camera away from the
+    // seat). The rows the mod left at the build before (the game didn't build its camera) read none, unless the jet hasn't moved since the last fresh
+    // reading: that one held (jetseat::ReadRows; a still deck).
+    {
+        const float rows9[9] = {gameRows[0], gameRows[1], gameRows[2], gameRows[4], gameRows[5], gameRows[6], gameRows[8], gameRows[9], gameRows[10]};
+        seen.rows = jetseat::ReadRows(g_jetHeld, ok && kind == jetseat::Kind::kBack && cameraKind == 1 && seen.seated, rowsLeft, f, rows9, seen.yaw,
+                                      seen.pitch);
+        seen.gimbal = seen.rows == jetseat::Rows::kFresh || seen.rows == jetseat::Rows::kHeld;
+    }
+    // The weapon camera as the game wrote it (where it aims and fires: camera.cpp never turns it in a jet seat), in the jet's frame: weapon.txt
+    // jetmeasure 2's reading, and the line a build's.
+    if (ok) {
+        float weapon[9];
+        double age = 0.0;
+        if (camera::GameWeaponRows(weapon, age) && jetseat::Gimbal(f, weapon, seen.weaponYaw, seen.weaponPitch)) {
+            seen.weapon = true;
+            seen.weaponAgeMs = age;
+        }
+    }
+    seen.picture = ok && kind == jetseat::Kind::kBack && jetseat::PictureFor(cameraKind, eye, f);
+    // The eye (weapon.txt jeteye, the default): the player's own camera's picture from the seat's fixed point, not the game camera's place (a scripted
+    // cockpit shot keeps its camera's place; a game camera over a metre from the point keeps its own: jetseat::SeatEyeMove).
+    for (int i = 0; i < 3; ++i)
+        seen.eye[i] = g_jetEye[i].load(std::memory_order_relaxed);
+    if (seen.picture && cameraKind == 1 && g_jetEyeFixed.load(std::memory_order_relaxed))
+        seen.eyeFixed = jetseat::SeatEyeMove(f, eye, seen.eye, seen.eyeMove);
+    seen.at = GetTickCount64();
+    seen.builtAt = Seconds();
+    AcquireSRWLockExclusive(&g_jetSeenLock);
+    seen.build = g_jetSeen.build + 1;
+    g_jetSeen = seen;
+    ReleaseSRWLockExclusive(&g_jetSeenLock);
+    if (!seen.picture)
+        return false;
+    frame = f;
+    if (seen.eyeFixed)
+        for (int i = 0; i < 3; ++i)
+            eyeMove[i] = seen.eyeMove[i];
+    return true;
+}
+
+bool PodCamera(const float* gameRows, float out[5]) {
+    if (Jet() != jetseat::Kind::kPod || !gameRows)
+        return false;
+    const float eye[3] = {gameRows[12], gameRows[13], gameRows[14]};
+    const float rows9[9] = {gameRows[0], gameRows[1], gameRows[2], gameRows[4], gameRows[5], gameRows[6], gameRows[8], gameRows[9], gameRows[10]};
+    float m[16] = {};
+    jetseat::Frame f;
+    if (!JetTransform(g_jetVehicle.load(std::memory_order_relaxed), m) || jetseat::FrameOf(m, eye, jetseat::HandOf(gameRows), f) != jetseat::FrameWhy::kOk ||
+        !jetseat::Gimbal(f, rows9, out[0], out[1]))
+        return false;
+    jetseat::CameraInJet(f, eye, out + 2);
+    return true;
+}
+
+bool PodFrame(const float* gameRows, jetseat::Frame& f) {
+    if (Jet() != jetseat::Kind::kPod || !gameRows)
+        return false;
+    const float eye[3] = {gameRows[12], gameRows[13], gameRows[14]};
+    float m[16] = {};
+    return JetTransform(g_jetVehicle.load(std::memory_order_relaxed), m) && jetseat::FrameOf(m, eye, jetseat::HandOf(gameRows), f) == jetseat::FrameWhy::kOk;
+}
+
+// weapon.txt "jetlog N": a line for each build in a jet seat (JetLook, the builds it reads fresh): the jet's attitude and turn, the camera's gimbal and its
+// rows, the model's and its residual, the weapon camera's and its age, the game camera's place in the jet and the eye's, and in the back seat steering
+// the head's target, the command, the counts sent at this build, the reading the steering was given and where from, and what the steering did (own: the
+// same said by jetsteer.h's rule, JetObserve, instead).
+static void SayJetBuild(const JetSeen& seen, const jetseat::LookOut& o, const JetRun& j, bool steer, const char* own = nullptr) {
+    char jet[96] = "the jet's frame not read";
+    if (seen.why == jetseat::FrameWhy::kOk) {
+        float yaw = 0.0f, pitch = 0.0f, roll = 0.0f;
+        jetseat::JetAngles(seen.jet, yaw, pitch, roll);
+        std::snprintf(jet, sizeof(jet), "the jet yaw %+.2f pitch %+.2f roll %+.2f", yaw, pitch, roll);
+    }
+    char turn[96] = "its turn not known yet";
+    if (o.turnKnown)
+        std::snprintf(turn, sizeof(turn), "turning %.1f deg/s (%.2f degrees over 10 builds: %s)", o.turnRate, o.turnDegrees, o.calm ? "calm" : "not calm");
+    char camera[128];
+    if (seen.gimbal)
+        std::snprintf(camera, sizeof(camera), "the camera's gimbal yaw %+.2f pitch %+.2f (%s%s)", seen.yaw, seen.pitch, jetseat::RowsName(seen.rows),
+                      o.heldStale ? ", refused: counts sent since" : "");
+    else
+        std::snprintf(camera, sizeof(camera), "the camera's gimbal not read (%s%s)", jetseat::RowsName(seen.rows),
+                      seen.rows == jetseat::Rows::kLeft ? ": the mod's rows, the jet moved"
+                      : seen.cameraKind != 1          ? ": not the player's camera"
+                      : !seen.seated                  ? ": the camera away from the seat"
+                                                      : "");
+    char model[128] = "the model not yet";
+    if (o.predicted && o.residual)
+        std::snprintf(model, sizeof(model), "the model yaw %+.2f pitch %+.2f, residual %+.2f %+.2f (%s)", o.predictedYaw, o.predictedPitch, o.residualYaw,
+                      o.residualPitch, o.borneOut ? "borne out" : "not borne out");
+    else if (o.predicted)
+        std::snprintf(model, sizeof(model), "the model yaw %+.2f pitch %+.2f", o.predictedYaw, o.predictedPitch);
+    char weapon[96] = "the weapon camera not read";
+    if (seen.weapon)
+        std::snprintf(weapon, sizeof(weapon), "the weapon camera's gimbal yaw %+.2f pitch %+.2f (written %.1f ms before)", seen.weaponYaw, seen.weaponPitch,
+                      seen.weaponAgeMs);
+    char place[160];
+    if (seen.eyeFixed)
+        std::snprintf(place, sizeof(place), "the game camera in the jet right %+.3f up %.3f forward %.3f, the eye at the seat's right %+.3f up %.3f forward %.3f",
+                      seen.offset[0], seen.offset[1], seen.offset[2], seen.eye[0], seen.eye[1], seen.eye[2]);
+    else
+        std::snprintf(place, sizeof(place), "the game camera in the jet right %+.3f up %.3f forward %.3f, the eye there", seen.offset[0], seen.offset[1],
+                      seen.offset[2]);
+    char look[512] = "";
+    if (steer && !own) {
+        char reading[96] = "no reading";
+        if (o.reading != jetseat::Reading::kNone)
+            std::snprintf(reading, sizeof(reading), "the reading %s, %s: yaw %+.2f pitch %+.2f", jetseat::ReadingName(o.reading), jetseat::SourceName(o.used),
+                          o.angleYaw, o.anglePitch);
+        // (what each axis did at this build: started, a rest judged and its ratio, learned, a stop found, started again where the camera stands, quiet,
+        // waiting on a limit, the allowance's cut)
+        char did[2][96] = {};
+        for (int a = 0; a < 2; ++a) {
+            const jetseat::SteerOut& s = a ? o.pitch : o.yaw;
+            int used = 0;
+            const auto add = [&](const char* format, auto... args) {
+                if (used < static_cast<int>(sizeof(did[a])))
+                    used += std::snprintf(did[a] + used, sizeof(did[a]) - used, format, args...);
+            };
+            if (s.started)
+                add(" started");
+            if (s.judged)
+                add(" judged %.2f", s.ratio);
+            if (s.learned)
+                add(" learned");
+            if (s.stopped)
+                add(" stop");
+            if (s.rebased)
+                add(" rebased");
+            if (s.quiet)
+                add(" quiet");
+            if (s.waiting)
+                add(" waiting");
+            if (s.cut)
+                add(" cut");
+        }
+        std::snprintf(look, sizeof(look),
+                      " | the target yaw %+.2f pitch %+.2f | the command yaw %+.2f pitch %+.2f | counts %+d %+d | %s%s%s | degrees a count %.3f %.3f | "
+                      "yaw:%s pitch:%s",
+                      j.targetYaw, j.targetPitch, j.look.yaw.command, j.look.pitch.command, o.yaw.counts, o.pitch.counts, reading,
+                      j.look.yaw.have && j.look.pitch.have ? "" : " (the steering stopped till a trusted, settled reading)",
+                      o.allowed ? "" : " (no counts: not the player's camera at the seat, a cutscene, or the game behind)", j.look.yaw.perCount * j.look.yaw.sign,
+                      j.look.pitch.perCount * j.look.pitch.sign, did[0][0] ? did[0] : " -", did[1][0] ? did[1] : " -");
+    }
+    Log("Jet build %u at %.3f s: %s, %s | %s | %s | %s | %s%s", seen.build, seen.builtAt, jet, turn, camera, own ? "the model not used" : model, weapon, place,
+        own ? own : look);
+}
+
+// weapon.txt jetsteer 2 (jetsteer.h): the back seat's look steered at this build (in: LookStep's own input), the counts to send in LookOut's own places.
+// With jetlog the build's line: the second build's front (the jet, its turn, the cameras), then the base off the jet, the reading in it and how far it is
+// from what the counts should show, where the head wants the gimbal, the command, the counts, the degrees a count, the aim off the head.
+static jetseat::LookOut JetObserve(JetRun& j, const JetSeen& seen, const jetseat::LookIn& in, const float head[4]) {
+    float headYaw = 0.0f, headPitch = 0.0f;
+    jetseat::HeadAngles(head, headYaw, headPitch);
+    const bool had[2] = {j.observer.gain[0].sure, j.observer.gain[1].sure};
+    float aimYaw = headYaw, aimPitch = headPitch;
+    if (jetcalm::g_on.load(std::memory_order_relaxed)) {
+        double yaw = 0.0, pitch = 0.0;
+        if (in.fresh)
+            jetcalm::HeadStep(j.calm, headYaw, headPitch, in.builtAt);
+        jetcalm::Led(j.calm, yaw, pitch);
+        if (j.calm.have)
+            aimYaw = static_cast<float>(yaw), aimPitch = static_cast<float>(pitch);
+    }
+    jetlookrun::Lead(aimYaw, aimPitch, headYaw, in.cameraYaw);  // (the checklist's two looks: the camera ahead of the head while one is asked for, jetlook.h)
+    jetsteer::Out o = jetsteer::Step(j.observer, in, aimYaw, aimPitch);
+    if (o.aim) {  // (off the head itself, not where it is led to)
+        double aim[3], own[3];
+        jetsteer::Direction(in.cameraYaw, in.cameraPitch, aim);
+        jetsteer::Direction(headYaw, headPitch, own);
+        o.off = jetsteer::Between(aim, own);
+    }
+    jetseat::LookOut out;
+    out.allowed = in.allowed;
+    out.yaw.counts = o.counts[0], out.pitch.counts = o.counts[1];
+    if (!in.fresh)
+        return out;
+    jetsteer::SecondAdd(j.second, o);
+    const jetsteer::Gain* const g = j.observer.gain;
+    if (g[0].sure && g[1].sure && !(had[0] && had[1]))
+        Log("Jet: the head's steering has the game's degrees a count: yaw %+.3f, pitch %+.3f (from %d and %d turns; it began with %+.3f and %+.3f)", g[0].perCount,
+            g[1].perCount, g[0].taught, g[1].taught, g[0].start, g[1].start);
+    if (GetTickCount64() < g_jetLogUntil.load(std::memory_order_relaxed)) {
+        jetseat::LookIn note = in;
+        note.steer = false;
+        const jetseat::LookOut front = jetseat::LookStep(j.look, note);  // (the front's own: the jet's turn over ten builds; nothing steered by it)
+        char reading[128] = "no reading in the base";
+        if (o.read)
+            std::snprintf(reading, sizeof(reading), "the reading in the base yaw %+.2f pitch %+.2f (%s), off the counts' by %+.2f %+.2f", o.angle[0], o.angle[1],
+                          o.whole ? "taken whole" : "followed", o.error[0], o.error[1]);
+        char aim[48] = "the aim not known";
+        if (o.aim)
+            std::snprintf(aim, sizeof(aim), "the aim %.2f off the head", o.off);
+        char text[640];
+        std::snprintf(text, sizeof(text),
+                      " | the target yaw %+.2f pitch %+.2f | %s | the base off the jet yaw %+.2f pitch %+.2f roll %+.2f | %s | the wanted yaw %+.2f pitch %+.2f | "
+                      "the command yaw %+.2f pitch %+.2f | counts %+d %+d | degrees a count %.3f %.3f (%s %s)%s%s%s | %s",
+                      headYaw, headPitch, aim, o.lag[0], o.lag[1], o.lag[2], reading, o.want[0], o.want[1], o.command[0], o.command[1], o.counts[0], o.counts[1],
+                      g[0].perCount, g[1].perCount, g[0].sure ? "learned" : "not yet", g[1].sure ? "learned" : "not yet",
+                      o.stopped[0] ? " | no answer in yaw: a limit" : "", o.stopped[1] ? " | no answer in pitch: a limit" : "",
+                      o.jump ? " | the jet's frame jumped: the one before kept" : "", jetsteer::WhyName(o.why));
+        SayJetBuild(seen, front, j, true, text);
+    }
+    return out;
+}
+// Its part of the second's line: the head, the aim's angle off it over the second (its middle and its worst), the counts sent and why none, the degrees a
+// count.
+static void SayJetObserve(JetRun& j, const float head[4], char* text, size_t size) {
+    float headYaw = 0.0f, headPitch = 0.0f, middle = 0.0f, worst = 0.0f;
+    jetseat::HeadAngles(head, headYaw, headPitch);
+    char aim[96] = "the aim not known";
+    if (jetsteer::SecondRead(j.second, middle, worst))
+        std::snprintf(aim, sizeof(aim), "the aim off the head %.1f degrees in the middle, %.1f at worst", middle, worst);
+    const jetsteer::Why why = jetsteer::SecondWhy(j.second);
+    const jetsteer::Gain* const g = j.observer.gain;
+    std::snprintf(text, size, " | the head yaw %.1f pitch %.1f | %s | counts sent %d %d%s%s | degrees a count %.3f %.3f (%s %s)%s", headYaw, headPitch, aim,
+                  j.sent[0], j.sent[1], why == jetsteer::Why::kSent ? "" : ": none, ", why == jetsteer::Why::kSent ? "" : jetsteer::WhyName(why), g[0].perCount,
+                  g[1].perCount, g[0].sure ? "learned" : "not yet", g[1].sure ? "learned" : "not yet", j.behind ? " | the game's window behind another" : "");
+    j.second = jetsteer::Second{};
+}
+
+void JetLook(const float head[4], bool cutscene) {
+    JetRun& j = g_jetRun;
+    const jetseat::Kind kind = Jet();
+    const bool steer = kind == jetseat::Kind::kBack && JetHead();
+    const double now = Seconds();
+    const uint32_t serial = g_jetSerial.load(std::memory_order_acquire);
+    const int rule = g_jetSteer.load(std::memory_order_relaxed);
+    if (rule != j.rule) {
+        j.rule = rule;
+        j.serial = serial - 1;  // (weapon.txt jetsteer changed: the look from the start, by the other rule)
+    }
+    const bool observed = steer && rule == jetsteer::kObserver;
+    if (kind != j.kind || steer != j.steering || serial != j.serial) {
+        // A seat taken (or left, or the look's switch changed), a new jet, a checkpoint's load (the seat's key: Frame): everything of the look from the
+        // start (jetseat::LookReset): both axes' degrees a count and ways back to the rules', the commands, the stops, the pitch's sector, the builds noted;
+        // the steering from where the camera stands at the next trusted, settled reading.
+        if (kind != jetseat::Kind::kNone && j.kind != jetseat::Kind::kNone && j.steering && steer && (j.look.yaw.started || j.look.pitch.started))
+            Log("Jet: the look starts afresh (%s): the degrees a count back to %.2f and %.2f from %.3f and %.3f", kind != j.kind ? "the seat changed"
+                : "a new jet or a checkpoint's load", jetseat::YawRules().startPerCount, -jetseat::PitchRules().startPerCount,
+                j.look.yaw.perCount * j.look.yaw.sign, j.look.pitch.perCount * j.look.pitch.sign);
+        j.kind = kind;
+        j.steering = steer;
+        j.serial = serial;
+        j.target = jetseat::Target{};
+        jetseat::LookReset(j.look);
+        if (observed && j.kind != jetseat::Kind::kNone && j.observer.begun)
+            Log("Jet: the head's steering starts afresh (a seat taken, a new jet or a checkpoint's load): the degrees a count from %+.3f (%s) and %+.3f (%s)",
+                j.observer.gain[0].perCount, j.observer.gain[0].sure ? "learned: kept" : "not learned: from the start's",
+                j.observer.gain[1].perCount, j.observer.gain[1].sure ? "learned: kept" : "not learned: from the start's");
+        jetsteer::Reset(j.observer);
+        j.second = jetsteer::Second{};
+        j.saidAt = now;
+        j.sent[0] = j.sent[1] = j.builds = j.behind = 0;
+        j.trusted = j.untrusted = j.unread = 0;
+    }
+    if (kind == jetseat::Kind::kNone)
+        return;
+    JetSeen seen;
+    AcquireSRWLockShared(&g_jetSeenLock);
+    seen = g_jetSeen;
+    ReleaseSRWLockShared(&g_jetSeenLock);
+    const bool fresh = seen.build != j.lastBuild && GetTickCount64() - seen.at <= 150;
+    j.lastBuild = seen.build;
+    j.builds += fresh;
+    // The build (if fresh) and the steering (jetseat::LookStep): the reading from the player's own camera alone, trusted only with the jet calm (or the
+    // model borne out); counts only with the game's window in front (the mouse would move the desktop's), the player's own camera and no scripted picture.
+    jetseat::LookIn in;
+    in.fresh = fresh;
+    in.frameRead = seen.why == jetseat::FrameWhy::kOk;
+    in.jet = seen.jet;
+    in.builtAt = seen.builtAt;
+    in.cameraKind = seen.cameraKind;
+    in.seated = seen.seated;
+    in.rows = seen.rows;
+    in.cameraYaw = seen.yaw, in.cameraPitch = seen.pitch;
+    in.weapon = seen.weapon;
+    in.weaponYaw = seen.weaponYaw, in.weaponPitch = seen.weaponPitch;
+    in.weaponAgeMs = seen.weaponAgeMs;
+    in.scripted = cutscene;
+    in.steer = steer;
+    in.source = g_jetMeasure.load(std::memory_order_relaxed);
+    in.now = now;
+    const bool front = !steer || GameInFront();
+    in.allowed = front && !cutscene && !menustate::Up();  // (behind the game's menu the mouse is its pointer's)
+    if (steer) {
+        float headYaw = 0.0f, headPitch = 0.0f;
+        jetseat::HeadAngles(head, headYaw, headPitch);
+        jetseat::TargetStep(j.target, headYaw, headPitch, j.targetYaw, j.targetPitch);
+        in.targetYaw = j.targetYaw, in.targetPitch = j.targetPitch;
+        j.behind += !front;
+    }
+    const jetseat::LookOut o = observed ? JetObserve(j, seen, in, head) : jetseat::LookStep(j.look, in);
+    if (steer) {
+        if ((o.yaw.counts || o.pitch.counts) && o.allowed) {
+            INPUT input{};
+            input.type = INPUT_MOUSE;
+            input.mi.dx = o.yaw.counts;
+            input.mi.dy = o.pitch.counts;
+            input.mi.dwFlags = MOUSEEVENTF_MOVE;
+            SendInput(1, &input, sizeof(input));
+            j.sent[0] += o.yaw.counts;
+            j.sent[1] += o.pitch.counts;
+        }
+        if (fresh) {
+            j.trusted += o.reading == jetseat::Reading::kTrusted;
+            j.untrusted += o.reading == jetseat::Reading::kUntrusted;
+            j.unread += o.reading == jetseat::Reading::kNone;
+        }
+    }
+    if (fresh && !observed && GetTickCount64() < g_jetLogUntil.load(std::memory_order_relaxed))
+        SayJetBuild(seen, o, j, steer);
+    // Once a second in a jet seat: the transform read, the camera in the jet, the gimbal, the head's target, the counts, the degrees a count, the readings,
+    // the stops, the camera.
+    if (now - j.saidAt >= 1.0) {
+        j.saidAt = now;
+        const char* camera = seen.cameraKind == 1 ? (seen.seated || seen.why != jetseat::FrameWhy::kOk ? "the player's" : "the player's, away from the seat")
+                             : seen.cameraKind == 2 ? "scripted"
+                                                    : "not a camera";
+        char gimbal[64] = "not read";
+        if (seen.gimbal)
+            std::snprintf(gimbal, sizeof(gimbal), "yaw %.1f pitch %.1f (%s)", seen.yaw, seen.pitch, jetseat::RowsName(seen.rows));
+        char look[400] = "";
+        if (observed) {
+            SayJetObserve(j, head, look, sizeof(look));
+        } else if (kind == jetseat::Kind::kBack && steer) {
+            const jetseat::SteerAxis& y = j.look.yaw;
+            const jetseat::SteerAxis& p = j.look.pitch;
+            char stops[96] = "";
+            if (y.haveStopLow || y.haveStopHigh || p.haveStopLow || p.haveStopHigh)
+                std::snprintf(stops, sizeof(stops), " | stops held: yaw %s%s, pitch %s%s", y.haveStopLow ? "low " : "", y.haveStopHigh ? "high" : "",
+                              p.haveStopLow ? "low " : "", p.haveStopHigh ? "high" : "");
+            std::snprintf(look, sizeof(look),
+                          " | the head's target yaw %.1f pitch %.1f | counts sent %d %d | degrees a count %.3f %.3f (%s %s) | readings %d trusted, %d "
+                          "untrusted, %d none (jetmeasure %d)%s%s",
+                          j.targetYaw, j.targetPitch, j.sent[0], j.sent[1], y.perCount * y.sign, p.perCount * p.sign, y.confirmed ? "learned" : "not yet",
+                          p.confirmed ? "learned" : "not yet", j.trusted, j.untrusted, j.unread, jetseat::SourceOf(in.source), stops,
+                          j.behind ? " | the game's window behind another" : "");
+        } else if (kind == jetseat::Kind::kBack) {
+            std::snprintf(look, sizeof(look), " | the look by the right stick (jethead 0)");
+        }
+        Log("Jet: %s | the jet's transform %s (its right row %+.2f) | the camera in the jet: right %.2f up %.2f forward %.2f%s | gimbal %s%s | the camera: "
+            "%s, %.1f degrees%s | builds %d",
+            jetseat::KindName(kind), jetseat::FrameWhyName(seen.why), seen.rightDot, seen.offset[0], seen.offset[1], seen.offset[2],
+            seen.eyeFixed ? " (the eye at the seat's point)" : "", gimbal, look, camera, seen.fov / mountgun::kDeg,
+            seen.picture ? ", the jet's picture" : ", the picture as before", j.builds);
+        j.sent[0] = j.sent[1] = j.builds = j.behind = 0;
+        j.trusted = j.untrusted = j.unread = 0;
+    }
 }
 
 bool Drives() {
@@ -598,7 +1158,9 @@ int SeatIndex() {
 }
 
 bool InVehicle() {
-    return g_inVehicle.load(std::memory_order_relaxed);
+    if (tankrun::Driving())
+        return true;
+    return jetseat::InVehicle(g_inVehicle.load(std::memory_order_relaxed), Jet());
 }
 
 cockpit::Kind Cockpit() {
@@ -696,6 +1258,8 @@ View SeatView(const float head[3], bool headKnown, bool cutscene) {
     Runtime& r = g_run;
     const float stick = g_stick;
     g_stick = 0.0f;
+    if (roofrun::InSeat())
+        return roofrun::SeatView(stick, head, headKnown, cutscene);
     if (State() != mountgun::State::kGun || r.gun < 0 || !r.body.have)
         return v;
     if (cutscene) {
@@ -769,6 +1333,9 @@ View SeatView(const float head[3], bool headKnown, bool cutscene) {
     holdRules.own = !r.handleRows;
     const mountgun::HoldEvents e = mountgun::HoldStep(r.holds, n, r.geo, r.body.ring, r.gunYaw, r.gunPitch, r.body.yaw, holdRules);
     const bool holding = r.holds.hold[0].on || r.holds.hold[1].on;
+    gunrumble::Holds(r.holds.hold[0].on, r.holds.hold[1].on);
+    for (int i = 0; i < 2; ++i)
+        e.took[i] ? gunrumble::Took(i) : e.letGo[i] ? gunrumble::Left(i) : void();
     if ((e.took[0] || e.took[1]) && !wasHolding && c.fresh) {
         // From the gun as the game has it as the first hand closes: nothing jumps.
         r.answerYaw = c.yaw, r.answerPitch = c.pitch;
@@ -809,7 +1376,7 @@ View SeatView(const float head[3], bool headKnown, bool cutscene) {
     } else if (front) {
         r.behindSaid = false;
     }
-    const bool allowed = now < r.activeUntil && front && !zoomed && r.haveAnswer;
+    const bool allowed = now < r.activeUntil && front && !zoomed && r.haveAnswer && !menustate::Up();  // (behind the game's menu the mouse is its pointer's)
     const mountgun::SeatAngleOut o = mountgun::SeatAngleSteer(g_seat, r.angles, targetYaw, targetPitch, c, now, allowed);
     if ((o.counts[0] || o.counts[1]) && front) {
         INPUT in{};
@@ -833,6 +1400,8 @@ View SeatView(const float head[3], bool headKnown, bool cutscene) {
 }
 
 bool FireDown(const float trigger[2], const float squeeze[2]) {
+    if (roofrun::InSeat())
+        return roofrun::FireDown(trigger);
     float pull[2] = {trigger[0], trigger[1]}, grip[2] = {squeeze[0], squeeze[1]};
     if (g_run.testUntil >= 0.0 && !TestRefused()) {
         // (the seat's test: its grips held, its right trigger; never with a controller tracked, even the frame before SeatView cuts it short)
@@ -885,6 +1454,68 @@ void SetTurnMost(float degreesPerSecond) {
     const float d = std::isfinite(degreesPerSecond) && degreesPerSecond > 0.0f ? mountgun::Clamp(degreesPerSecond, 20.0f, 270.0f) : mountgun::kSeatTurnMost;
     if (g_turnMost.exchange(d, std::memory_order_relaxed) != d)
         Log("Mounted gun: the stick turns the body in a gun's seat at %.0f degrees a second at most", d);
+}
+
+void SetJetSeat(bool on) {
+    if (g_jetOn.exchange(on, std::memory_order_relaxed) != on)
+        Log("Jet: Going Hunting's seats %s", on ? "handled (weapon.txt jetseat 1, the default): the back seat's picture the jet's frame turned by the head, "
+                                                  "its look by the head, the triggers and the left stick the jet's"
+                                                : "as before (weapon.txt jetseat 0): an ordinary vehicle's seat");
+}
+
+void SetJetHead(bool on) {
+    if (g_jetHead.exchange(on, std::memory_order_relaxed) != on)
+        Log("Jet: the back seat's look %s", on ? "follows the head (weapon.txt jethead 1, the default: the game's camera turned by the mouse to where the head "
+                                                 "looks in the jet)"
+                                               : "by the right stick through the pad's right stick (weapon.txt jethead 0)");
+}
+
+void SetJetMeasure(int source) {
+    const int s = jetseat::SourceOf(source);
+    if (g_jetMeasure.exchange(s, std::memory_order_relaxed) != s)
+        Log("Jet: the back seat's look reads the gimbal from %s (weapon.txt jetmeasure %d%s)",
+            s == 0   ? "the game camera's rows as they read, trusted only with the jet calm (the first build's reading)"
+            : s == 2 ? "the weapon camera's rows as the game wrote them, within 30 ms of their write, trusted only with the jet calm"
+                     : "the game camera's rows, in a turn de-biased by a model of its 10-frame filter (the command plus the reading less the model's), "
+                       "trusted with the jet calm or the model borne out",
+            s, s == jetseat::kDefaultSource ? ", the default" : "");
+}
+
+void SetJetEye(bool fixed, float right, float up, float forward) {
+    if (!std::isfinite(right) || !std::isfinite(up) || !std::isfinite(forward)) {
+        right = jetseat::kSeatEye[0], up = jetseat::kSeatEye[1], forward = jetseat::kSeatEye[2];
+    }
+    right = mountgun::Clamp(right, -1.0f, 1.0f), up = mountgun::Clamp(up, 0.0f, 3.0f), forward = mountgun::Clamp(forward, 0.0f, 6.0f);
+    const bool was = g_jetEyeFixed.exchange(fixed, std::memory_order_relaxed);
+    const float before[3] = {g_jetEye[0].exchange(right, std::memory_order_relaxed), g_jetEye[1].exchange(up, std::memory_order_relaxed),
+                             g_jetEye[2].exchange(forward, std::memory_order_relaxed)};
+    if (was == fixed && (!fixed || (before[0] == right && before[1] == up && before[2] == forward)))
+        return;
+    if (fixed)
+        Log("Jet: the back seat's eye at the seat's point right %.2f up %.2f forward %.2f m in the jet (weapon.txt jeteye%s), the head's own place on top; "
+            "the game camera's sway in the jet left out (the helmet's sight hangs from the game's camera and moves with it)",
+            right, up, forward,
+            right == jetseat::kSeatEye[0] && up == jetseat::kSeatEye[1] && forward == jetseat::kSeatEye[2] ? ": the default" : "");
+    else
+        Log("Jet: the back seat's eye at the game camera's place with the head's on top (weapon.txt jeteye game: the first build's)");
+}
+
+void SetJetSteer(int rule) {
+    const int r = rule == jetsteer::kSecondBuild ? jetsteer::kSecondBuild : jetsteer::kDefaultRule;
+    if (g_jetSteer.exchange(r, std::memory_order_relaxed) != r)
+        Log("Jet: the back seat's look is steered %s",
+            r == jetsteer::kObserver ? "in turns too: the camera's own trailing of the jet worked out, its reading followed all the time (weapon.txt jetsteer 2, the "
+                                       "default)"
+                                     : "by the second build's rule, its reading taken only with the jet calm (weapon.txt jetsteer 1, for comparing)");
+}
+
+void SetJetLog(float seconds) {
+    const float s = std::isfinite(seconds) ? mountgun::Clamp(seconds, 0.0f, 600.0f) : 0.0f;
+    g_jetLogUntil.store(s > 0.0f ? GetTickCount64() + static_cast<ULONGLONG>(s * 1000.0f) : 0, std::memory_order_relaxed);
+    if (s > 0.0f)
+        Log("Jet: a line for each build in a jet seat for the next %.0f s (weapon.txt jetlog; 600 s at most)", s);
+    else
+        Log("Jet: the line for each build stopped (weapon.txt jetlog 0)");
 }
 
 void StartTest(float seconds, bool fire) {

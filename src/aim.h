@@ -48,6 +48,14 @@ void SetFind(bool on);
 // seen following those writes (aim.cpp's ResumeFrame, src/lookresume.h; undone and looked for as before if not); 0: looked for from nothing after every
 // scene, as before. On by default. Logged when it changes.
 void SetResume(bool on);
+// weapon.txt "aimslots 0/1 [0-3]" (aim.cpp's WatchSlots, src/aimrules.h's SlotsStep; with "aimfind 1"): each weapon carried has a look slot of its own, and
+// after a weapon switch the game reads another one. On: those that don't lie beside the one found are looked for wherever they lie (what the search saw, and
+// memory looked through within 16 MB, a few times after a find and once after a change of gun) and written too once the game has been seen copying the look
+// over them; and a look the game doesn't read after a switch (its own put back at each of its ticks) is noticed within half a second and looked for again.
+// 0: only those beside it, as before. The second number is a test, every find as if no slot lay beside it: 1 that alone, 2 without those the search itself
+// saw too, 3 without memory looked through either (the watch for a look not read alone is left). "0 1" so shows a switch as it was with none beside, "1 1"
+// and "1 2" the slots brought back, "1 3" the watch. Logged when it changes.
+void SetSlots(bool on, int test);
 // Each stereo picture (xr_runtime.cpp, before Update): whether it has a scene's own evidence (g_sceneRaw). The look kept through a scene is written again
 // only after lookresume::kCalmPictures pictures without.
 void NoteScene(bool raw);
@@ -78,6 +86,9 @@ bool LookYaw(float& radians, float& sign);
 // found (the game's view turned by the mouse, which it may not follow at once or at all): xr_runtime.cpp's walk goes by the game's own facing then
 // (walkturn.h). Render thread.
 bool LookWritten();
+// Where the game itself faces while that isn't the yaw written: lying, its body behind the look (pronelimit.h), or a scripted moment it leads (then only with
+// the look's place walked to). False otherwise. Render thread, after Update.
+bool GameFaces(float& yaw);
 
 // The look angles as Update last wrote them (radians as the game stores them: yaw 0 to 2 pi, growing turning right; pitch up positive). False
 // before any write, and while none is written (mouse aim, a scripted moment, the angles not found). pitchHeld: how far the game's own pitch
@@ -93,6 +104,12 @@ bool WeaponDeviation(float& yaw, float& pitch);
 // arm). counts: each one's number among all the writes so far (one more with each write), or nullptr. 0 while none is written (mouse aim, a scripted moment, a cutscene, the angles not found).
 // Any thread.
 int WrittenYaws(float* yaws, int most, unsigned* counts = nullptr);
+
+// weapon.txt's reader (skin.cpp), once a read before its lines are split (null: no file): "aimback 0/1/2" (aimback.h), its line taken out.
+void ReadBackWord(char* text);
+
+// ... and "pronelimit 0/1" (pronelimit.h), the same way.
+void ReadProneWord(char* text);
 
 // Logs about once a second where the yaw/pitch pointers lead and how many head moves were written.
 void Probe();

@@ -14,6 +14,7 @@
 
 #include "handmag.h"
 #include "magposes.h"
+#include "sidelever.h"
 
 namespace m249rows {
 
@@ -71,6 +72,6 @@ inline constexpr handmag::Gun kMag{.top = {0.0f, -0.019f, 0.425f}, .grab = {0.11
                                    .hold = magposes::kM249Hold, .fingers = magposes::kM249Fingers, .button = false, .noKnock = true,
                                    .leverHold = magposes::kM249LeverOverHold, .leverFingers = magposes::kM249LeverOverFingers, .belt = &kBelt,
                                    .leverUnderHold = magposes::kM249LeverUnderHold, .leverUnderFingers = magposes::kM249LeverUnderFingers, .way = &kWay, .wide = true,
-                                   .grabTo = -0.101f};
+                                   .grabTo = -0.101f, .rightLever = {sidelever::kM249[0], sidelever::kM249[1]}};
 
 }  // namespace m249rows

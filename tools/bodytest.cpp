@@ -34,7 +34,6 @@
 // failures.
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -46,6 +45,7 @@
 #include "../src/gunbodies.h"
 #include "../src/gunbody.h"
 #include "../src/loose.h"
+#include "owntime.h"
 
 namespace {
 
@@ -564,9 +564,9 @@ void TestRow(const Row& row) {
             bool awoke = false;
             for (int i = 0; i < static_cast<int>(runFor / kDt); ++i) {
                 time += kDt;
-                const auto before = std::chrono::steady_clock::now();
+                const double before = owntime::Micros();
                 const loose::Result& r = loose::Step(Base());
-                const double took = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - before).count();
+                const double took = owntime::Micros() - before;
                 for (int k = 0; k < r.poses; ++k)
                     if (r.pose[k].id == id) {
                         std::memcpy(last, r.pose[k].bone, sizeof(last));

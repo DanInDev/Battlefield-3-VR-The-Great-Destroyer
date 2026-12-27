@@ -1,6 +1,7 @@
 #include "collide.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -74,6 +75,7 @@ constexpr float kSkin = 0.0003f;     // how far into the gun a move may take a s
 // m a frame the glove may move beyond the hand's own move, back to the hand (collidetest's sweep of
 // it, kNear and kDeep, 2026-10-31: the fewest failures and the least jerk).
 constexpr float kCatchUp = 0.0015f;
+constexpr float kOffGrid = 0.035f;   // a sphere off the shape's grid is at least so far off the gun (its centre 5 cm)
 constexpr float kFarApart = 0.2f;    // the hand this far from the glove: the glove follows it again
 
 // The glove this frame: each sphere's centre from the glove's middle, turned as the hand is (the
@@ -359,18 +361,8 @@ void Slide(const Glove& g, float* m, const float* to, const float* handMove, boo
     CatchUp(g, m, to, budget, turning ? nullptr : handMove);
 }
 
-}
-
-namespace collide {
-
-void Reset(State& state) {
-    state.have = false;
-    state.touching = false;
-}
-
-bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* shift, float* touch) {
-    // The glove's spheres about its middle, turned as the hand is; the tracked hand's middle.
-    Glove g;
+// The glove's spheres about its middle, turned as the hand is; the tracked hand's middle.
+void Pose(const float (*bones)[12], const float* toGun, Glove& g, float* hand) {
     for (int i = 0; i < kSpheres; ++i) {
         float posed[3], d[3];
         Transform(bones[kHandSpheres[i].bone], kHandSpheres[i].centre, posed);
@@ -380,8 +372,228 @@ bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* 
             g.offset[i][r] = toGun[r * 4] * d[0] + toGun[r * 4 + 1] * d[1] + toGun[r * 4 + 2] * d[2];
         g.radius[i] = kHandSpheres[i].radius;
     }
-    float hand[3], m[3];
     Transform(toGun, kMiddle, hand);
+}
+
+// The glove for handleap.h, its middle at p: the gap of a sphere deeper than give in the gun (the one found last time looked at first), else the least of all.
+// The spheres in bunches of those beside each other (the fingers' four rows, the thumb, the palm): one whose middle is far enough off the gun is off it with all
+// of them, one look at the gun's shape instead of four to nine.
+constexpr int kBunched[kSpheres] = {3, 7, 13, 17, 4, 8, 12, 16, 6, 9, 14, 18, 5, 10, 11, 15, 0, 1, 2, 19, 20, 21, 22, 23, 24, 25, 26, 27};
+constexpr int kBunchEnd[] = {4, 8, 12, 16, 19, 28};
+constexpr int kBunches = static_cast<int>(std::size(kBunchEnd));
+constexpr float kBunchOff = 0.012f;  // so far off at the least, by its middle (the shape's cells and rounding are far under it)
+constexpr float kGridRim = 0.05f;    // off the shape's grid: a point at least so far off the gun
+struct Glides {
+    const Glove& g;
+    float middle[kBunches][3], reach[kBunches];
+    mutable int last = 0, looked = 0;
+    explicit Glides(const Glove& glove) : g(glove) {
+        for (int b = 0, k = 0; b < kBunches; k = kBunchEnd[b++]) {
+            float sum[3] = {}, most = 0.0f;
+            for (int j = k; j < kBunchEnd[b]; ++j)
+                for (int c = 0; c < 3; ++c)
+                    sum[c] += g.offset[kBunched[j]][c] / static_cast<float>(kBunchEnd[b] - k);
+            for (int j = k; j < kBunchEnd[b]; ++j)
+                most = std::max(most, handleap::Apart(sum, g.offset[kBunched[j]]) + g.radius[kBunched[j]]);
+            std::memcpy(middle[b], sum, sizeof(sum));
+            reach[b] = most;
+        }
+    }
+    float operator()(const float* p, float give) const {
+        ++looked;
+        float least = std::min(kOffGrid, Gap(g, p, last));
+        if (least < -give)
+            return least;
+        for (int b = 0, k = 0; b < kBunches; k = kBunchEnd[b++]) {
+            const float at[3] = {p[0] + middle[b][0], p[1] + middle[b][1], p[2] + middle[b][2]};
+            float off;
+            ++looked;
+            off = (gunshape::Distance(at, off) ? off : kGridRim) - reach[b];
+            if (off > kBunchOff) {
+                least = std::min(least, off);
+                continue;
+            }
+            for (int j = k; j < kBunchEnd[b]; ++j) {
+                const float gap = Gap(g, p, kBunched[j]);
+                ++looked;
+                if (gap < -give)
+                    return last = kBunched[j], gap;
+                least = std::min(least, gap);
+            }
+        }
+        return least;
+    }
+};
+
+// handleap.h's part of a frame, before the solver's (state.have: it ran last frame). moved: the hand's move since; hand: its middle now. m: where the glove
+// starts from this frame if this returns true (the solver then only pushes it out of the gun's skin); false: the solver goes on as ever.
+bool NoLeap(const Glove& g, collide::State& state, const float* hand, float seconds, float* m) {
+    handleap::Keep& k = state.leap;
+    const Glides gun{g};
+    const bool clear = gun(hand, kSkin) >= -kSkin;
+    k.fresh = !state.have;
+    k.meant = 0.0f;
+    float own = 0.0f;
+    struct Counted {  // (what it all took, however it's left)
+        const Glides& gun;
+        handleap::Keep& k;
+        ~Counted() { k.looked = gun.looked; }
+    } counted{gun, k};
+    if (state.have) {
+        const float moved[3] = {hand[0] - state.handMiddle[0], hand[1] - state.handMiddle[1], hand[2] - state.handMiddle[2]};
+        own = Length(moved);
+        if (own > kFarApart) {  // (no hand goes so far in a frame: a tracking jump. The glove with it, afresh.)
+            state.have = false;
+            k.fresh = true;
+            k.walk = handleap::Walk{};
+            k.toSide = k.guessed = k.soon = false;
+        } else if (k.guessed) {
+            const float fade = std::exp(-seconds / handleap::kGoingOver);
+            for (int i = 0; i < 3; ++i)
+                k.going[i] = k.going[i] * fade + moved[i];
+            k.since += seconds;
+        }
+    }
+    const float apart[3] = {state.middle[0] - hand[0], state.middle[1] - hand[1], state.middle[2] - hand[2]};
+    const float before[3] = {state.middle[0] - state.handMiddle[0], state.middle[1] - state.handMiddle[1], state.middle[2] - state.handMiddle[2]};
+    k.clearFor = state.have && clear && k.round > 0.0f && Length(before) > handleap::kSoonOff && Length(apart) > handleap::kSoonOff ? k.clearFor + std::min(seconds, handleap::kLongest) : 0.0f;
+    if (k.clearFor > 0.0f && k.clearFor >= k.round && !k.walk.on)
+        k.soon = true;
+    bool walking = false;
+    float to[3] = {hand[0], hand[1], hand[2]};
+    if (!state.have) {
+        // It starts here. In the gun: out by the side it came in from; none known, the least way (the solver's), till it's seen which way it leaves.
+        k.walk = handleap::Walk{};
+        k.toSide = k.soon = false;
+        k.guessed = !clear && !k.known;
+        k.since = 0.0f;
+        std::memset(k.going, 0, sizeof(k.going));
+        if (k.guessed) {
+            // (The solver's pushes don't always get it all the way out of the middle of a gun at once: then the nearest place that is.)
+            std::memcpy(to, hand, sizeof(to));
+            PushOut(g, to);
+            if (gun(to, 0.001f) < -0.001f)
+                handleap::Out(gun, hand, nullptr, to);
+            std::memcpy(m, to, sizeof(to));
+            return true;
+        }
+        if (!clear) {
+            float want[3] = {k.clear[0] - hand[0], k.clear[1] - hand[1], k.clear[2] - hand[2]};
+            const float n = Length(want);
+            for (float& w : want)
+                w /= std::max(n, 1e-6f);
+            if (handleap::Out(gun, hand, n > 1e-4f ? want : nullptr, to)) {
+                std::memcpy(m, to, sizeof(to));
+                return true;
+            }
+        }
+    } else if (k.walk.on && !k.toSide) {
+        // On its way back to the hand; the hand in the gun again: rested on it where it is, as ever, once it isn't far off.
+        if (clear || Length(apart) > kFarApart)
+            walking = true;
+        else
+            k.walk = handleap::Walk{}, k.soon = true;
+    } else if (k.walk.on) {
+        walking = true;
+    } else if (Length(apart) > (clear ? kFarApart : handleap::kFarIn) || ((k.soon || k.guessed) && clear && Length(apart) > handleap::kSoonOff)) {
+        walking = true;
+        k.guessed = k.soon = k.wasOut = false;
+        ++k.walks;
+    } else if ((k.guessed || k.soon) && clear) {
+        k.guessed = k.soon = false;
+    } else if (const float going = Length(k.going); k.guessed && going > handleap::kLeaves && std::fabs(k.going[2]) < handleap::kAlongGun * going) {
+        // Leaving another way than the glove was put out: over to that side, at once while the glove is still on its way out, else round the gun.
+        for (int i = 0; i < 3; ++i)
+            k.want[i] = k.going[i] / going;
+        k.guessed = false;
+        k.soon = true;
+        if (handleap::Out(gun, hand, k.want, to) && !handleap::Straight(gun, state.middle, to, handleap::kGrazeWay)) {
+            if (k.since < handleap::kStillStarting) {
+                std::memcpy(m, to, sizeof(to));
+                k.fresh = true;
+                return true;
+            }
+            walking = k.toSide = true;
+            k.wasOut = false;
+            ++k.walks;
+        }
+    }
+    if (clear) {
+        std::memcpy(k.clear, hand, sizeof(k.clear));
+        k.known = true;
+        if (k.toSide)
+            k.toSide = false;  // (out by itself: the glove goes on to the hand)
+    }
+    // (The hand out on the other side and going on: its way looked for ahead, so that the glove sets out as the hand is 20 cm off.)
+    const float off = Length(apart), further = off - k.off;
+    k.off = off;
+    if (!walking) {
+        if (clear && off > handleap::kAheadOff && further > handleap::kGoingOff * seconds)
+            handleap::Ahead(k.walk, gun, state.middle, hand, seconds);
+        else if (k.walk.seek.on)
+            k.walk.seek = handleap::Seek{};
+        return false;
+    }
+    // (The hand in the gun: to the nearest place out of it, on the side it's leaving to; in it again on the way, the one it went in by; else the glove's.)
+    k.wasOut = k.wasOut || clear;
+    if (!clear) {
+        float side[3];
+        for (int i = 0; i < 3; ++i)
+            side[i] = k.wasOut ? k.clear[i] - hand[i] : apart[i];
+        const float n = std::max(Length(side), 1e-6f);
+        for (float& s : side)
+            s /= n;
+        if (!handleap::Out(gun, hand, k.toSide ? k.want : side, to))
+            std::memcpy(to, hand, sizeof(to));
+    }
+    std::memcpy(m, state.middle, sizeof(to));
+    if (!k.walk.on)
+        k.ms = 0.0f, k.pictures = 0;
+    const bool none = k.walk.none, looking = !k.walk.on || k.walk.waiting;
+    const auto start = std::chrono::steady_clock::now();
+    if (handleap::StepWalk(k.walk, gun, m, to, own, seconds, &k.meant))
+        k.toSide = false;
+    k.ms = std::max(k.ms, std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count());
+    k.pictures += looking;
+    k.noWays += k.walk.none && !none;
+    return true;
+}
+
+}
+
+namespace collide {
+
+void Reset(State& state) {
+    state.have = false;
+    state.touching = false;
+    const int walks = state.leap.walks, noWays = state.leap.noWays;
+    state.leap = handleap::Keep{};
+    state.leap.walks = walks, state.leap.noWays = noWays;
+}
+
+void Watch(const float (*bones)[12], const float* toGun, State& state) {
+    const bool known = state.leap.known;
+    const float at[3] = {state.leap.clear[0], state.leap.clear[1], state.leap.clear[2]};
+    Reset(state);
+    if (!handleap::On())
+        return;
+    Glove g;
+    float hand[3];
+    Pose(bones, toGun, g, hand);
+    const bool clear = Glides{g}(hand, kSkin) >= -kSkin;
+    state.leap.known = clear || known;
+    std::memcpy(state.leap.clear, clear ? hand : at, sizeof(hand));
+}
+
+bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* shift, float* touch, float seconds) {
+    Glove g;
+    float hand[3], m[3];
+    Pose(bones, toGun, g, hand);
+    if (!(Length(hand) < 100.0f)) {  // (no number, or out of this world: the glove with its hand, nothing of it kept; the ways round the gun, handleap.h's, would never end)
+        Reset(state);
+        shift[0] = shift[1] = shift[2] = 0.0f;
+        return false;
+    }
     std::memcpy(m, hand, sizeof(m));
     // Turning: the turn since last frame more than kTurning (the cosine of its angle under it; any
     // scale in the two turns taken out, so a scaled one can't pass for still).
@@ -395,12 +607,18 @@ bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* 
     const float scale = std::sqrt(was * is) / 3.0f;
     const bool turning = !state.have || !(scale > 1e-6f) || (same / scale - 1.0f) * 0.5f < kTurning;
     // From where it was drawn last frame, unless the hand has gone far round the gun (20 cm from the
-    // glove held off it): then it follows the hand again.
+    // glove held off it): then it follows the hand again (round the gun, over a few frames: NoLeap; weapon.txt "gloveease 0": at once).
     bool kept = false;
     float moved[3] = {};
-    if (state.have) {
+    if (!handleap::On() && (state.leap.walk.on || state.leap.known)) {  // (switched off while it runs: nothing of it goes on)
+        const bool have = state.have, touching = state.touching;
+        Reset(state);
+        state.have = have, state.touching = touching;
+    }
+    const bool led = handleap::On() && NoLeap(g, state, hand, seconds, m);
+    if (!led && state.have) {
         const float apart[3] = {state.middle[0] - hand[0], state.middle[1] - hand[1], state.middle[2] - hand[2]};
-        if (Length(apart) <= kFarApart) {
+        if (handleap::On() || Length(apart) <= kFarApart) {  // (on: NoLeap says when it goes)
             for (int k = 0; k < 3; ++k)
                 moved[k] = hand[k] - state.handMiddle[k];
             std::memcpy(m, state.middle, sizeof(m));
@@ -418,6 +636,8 @@ bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* 
     state.have = true;
     for (int k = 0; k < 3; ++k)
         shift[k] = m[k] - hand[k];
+    if (state.leap.walk.on)  // (on its way round the gun: nothing it brushes is a touch, the bolt release's least of all)
+        return state.touching = false;
     // Touching (once touching, until a little further off), and where: the surface under the spheres
     // near it, the nearest most (the first sphere to touch is often the thumb on an edge, the palm
     // landing just after).

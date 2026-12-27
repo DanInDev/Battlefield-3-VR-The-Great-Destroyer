@@ -28,6 +28,15 @@ struct Fingers {
     // passed by hands.cpp only where "leftlikeright 0" asks for the old left, and by the fitters that remake the tables
     // fitted on that glove. The bare hands of The Great Destroyer keep all of it, as the game draws them.
     float slim = 0.0f;
+    // How far each finger is opened past relaxed (weapon.txt "fingerfollow": off its control), 0 as before, 1 straight.
+    float open[4] = {};
+    // How far the whole hand is on its thumbs up (thumbsup.h, set by thumbsuprun::Fingers), 0 not at all, and whose hand it is (thumbsup::Who).
+    float up = 0.0f;
+    int upWho = 0;
+    // The fingers on a pose of their own by a share, after all the above (each finger's moves after its first, second and third joint from the palm, the thumb
+    // first, in the left hand's layout: jetgripposes.h); null: none.
+    const float (*held)[3][12] = nullptr;
+    float heldBy = 0.0f;
 };
 
 // Each bone's move in the gloves' bind space (3x4, rows: rotation | translation), the palm widened
@@ -80,6 +89,16 @@ void RigidBone(int bone, const float in[12], float out[12]);
 // glove is drawn with them; changed in place. (The game's own grip on the gun, its fingers moved a
 // little with the controller's: hands.cpp.)
 void BendFurther(float bones[kBones][12], const float bend[5]);
+// ... by how much for a hold fitted clear of what it's on by the hand's own skin (the 870's fore-end, weapon.txt "pump870"; hands.cpp's BendWithController):
+// its fingers lie on it as fitted, so none is ever closed past that. squeeze (0 the grip held lightly, 1 all the way): from a little over half of it every
+// finger on it as fitted, under that opened by up to 8 degrees, the thumb 6; the index closed by the trigger (0-1) too, the thumb by its own touch.
+inline void FittedBend(float squeeze, float trigger, bool thumb, float bend[5]) {
+    const float closed = -8.0f + 14.0f * squeeze, pulled = -8.0f + 8.0f * trigger;
+    const float open = closed < 0.0f ? closed : 0.0f, index = pulled > open ? pulled : open;
+    bend[0] = thumb ? 0.0f : 0.75f * open;
+    bend[1] = index < 0.0f ? index : 0.0f;
+    bend[2] = bend[3] = bend[4] = open;
+}
 // One finger (0 the thumb ... 4 the little finger) of a posed hand bent by its own amount at each of its three joints, from the palm out (tools/magfit.cpp).
 void BendFingerJoints(float bones[kBones][12], int finger, const float degrees[3]);
 // One finger of a posed hand swung sideways at its knuckle (degrees, about the palm's normal): the left index onto the grenade launcher's trigger (hands.cpp).

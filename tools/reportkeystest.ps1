@@ -11,6 +11,7 @@
 #   k5  a scripted prompt by a hand's grip: every Use, Use grips and Use test line of src\hands.cpp kept (why a door didn't open by the grip)
 #   k6  the grip as the interact button: every Interact line of src\hands.cpp kept (what each click came to: a prompt's use, the use key tapped, or why
 #       nothing), and "Interact" inside another line is no key line by itself
+#   k7  how far apart the headset's two eyes look, and their fields of view (src\xr_runtime.cpp's Eyes line): kept; "Eyes:" inside another line isn't
 #   tools\reportkeystest.ps1   (from anywhere; reads tools\report.ps1 and src\aim.cpp beside it)
 $root = Split-Path $PSScriptRoot
 $failed = 0
@@ -73,5 +74,26 @@ $interactKept = @($interactFormats | Where-Object { [regex]::IsMatch((Fill $_), 
 $interactInside = [regex]::IsMatch('[21:00:00.000] Hands: nothing to Interact: here', '(?i)\] Interact: ')
 Check 'k6' ($interactFormats.Count -ge 8 -and $interactKept.Count -eq $interactFormats.Count -and -not $interactInside) ("hands.cpp's interact lines kept: {0} of {1}; inside another line {2}" -f
     $interactKept.Count, $interactFormats.Count, $interactInside)
-Write-Host ('{0} of 6 checks failed' -f $failed)
+# k7: the headset's two eyes (src\xr_runtime.cpp's Eyes line: degrees apart in direction, each one's field of view): kept, so a report from a headset
+# with angled screens (a Pimax) says so; "Eyes:" inside another line is no key line by itself.
+$xrCpp = Get-Content -LiteralPath (Join-Path $root 'src\xr_runtime.cpp') -Raw
+$eyesFormats = @([regex]::Matches($xrCpp, 'Log\("(Eyes: [^"]*)"') | ForEach-Object { $_.Groups[1].Value })
+$eyesKept = @($eyesFormats | Where-Object { [regex]::IsMatch((Fill $_), $keys) })
+$eyesInside = [regex]::IsMatch('[21:00:00.000] Views: nothing of the Eyes: here', $keys)
+Check 'k7' ($eyesFormats.Count -ge 1 -and $eyesKept.Count -eq $eyesFormats.Count -and -not $eyesInside) ("xr_runtime.cpp's Eyes line kept: {0} of {1}; inside another line {2}" -f
+    $eyesKept.Count, $eyesFormats.Count, $eyesInside)
+# k8: the level fixes' lines (src\levelfix.cpp: Swordbreaker's laundry door, a handful a life; weapon.txt "levelfixes"): every one it writes kept.
+$fix = Get-Content -LiteralPath (Join-Path $root 'src\levelfix.cpp') -Raw
+$fixFormats = @([regex]::Matches($fix, '(?:Say|Log)\("(Level fix: [^"]*)"') | ForEach-Object { $_.Groups[1].Value })
+$fixKept = @($fixFormats | Where-Object { [regex]::IsMatch((Fill $_), $keys) })
+Check 'k8' ($fixFormats.Count -ge 10 -and $fixKept.Count -eq $fixFormats.Count) ("the level fixes' lines kept: {0} of the {1} levelfix.cpp writes" -f $fixKept.Count, $fixFormats.Count)
+# k9: the other old faults' lines (weapon.txt "unseenhands", "fardetail", "pouchshade": a hand and its gun gone, rocks changing shape), a few each.
+$oldFormats = @()
+foreach ($file in 'src\unseenstep.inl', 'src\oldfaults.cpp', 'src\pouchshade.cpp', 'src\xr_runtime.cpp') {
+    $text = Get-Content -LiteralPath (Join-Path $root $file) -Raw
+    $oldFormats += @([regex]::Matches($text, '"((?:Untracked|Far detail|Pouch shade): [^"]*)"') | ForEach-Object { $_.Groups[1].Value })
+}
+$oldKept = @($oldFormats | Where-Object { [regex]::IsMatch((Fill $_), $keys) })
+Check 'k9' ($oldFormats.Count -ge 12 -and $oldKept.Count -eq $oldFormats.Count) ("the lost hands', far rocks' and pouch's lines kept: {0} of {1}" -f $oldKept.Count, $oldFormats.Count)
+Write-Host ('{0} of 9 checks failed' -f $failed)
 exit $failed

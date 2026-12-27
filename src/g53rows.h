@@ -28,7 +28,7 @@ inline constexpr unsigned kPartCount = 372, kPartStart = 14589;
 inline constexpr float kHandleSwing = 1.0963f, kHandlePivot[2] = {0.0006f, 0.6162f};
 inline constexpr float kHandleNotch = 0.5655f, kNotchAxis[2] = {0.0001f, 0.0481f}, kNotchBack = 0.1054f;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 450 m/s. Its vaults aren't in it: ASSUMED 2.5.
-inline constexpr size_t kSpreadRow = 44;
+inline constexpr size_t kSpreadRow = 46;
 inline constexpr float kSpeed = 450.0f;
 inline constexpr const char* kShape = "g53";
 

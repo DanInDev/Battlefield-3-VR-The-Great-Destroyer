@@ -33,6 +33,7 @@
 #include "loadscale.h"
 #include "../src/gunbody.h"
 #include "../src/gunprofile.h"
+#include "owntime.h"
 
 namespace {
 
@@ -115,6 +116,8 @@ constexpr HeldRow kHeld[] = {
     // the first shot, their ups their dots' lines from the game's zoomed eyes): both polymer.
     {"g36c", 21105, -0.06f, {-0.0331f, -0.0791f, 0.2139f}, {0.0054f, -0.0299f, 0.5380f}, 1, "G36C", "handguard", 0},
     {"p90", 16398, 0.80f, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, 1, "P90", "handguard", 0},
+    // The trains' M9 (2026-12-21, src/trainpistol.h's): metal, its "handguard" the other hand round its grip.
+    {"m9", 11970, 0.0f, {-0.0691f, -0.0560f, -0.0322f}, {0.0437f, -0.0724f, 0.0244f}, 0, "M9", "handguard", 0},
 };
 constexpr int kHeldCount = static_cast<int>(sizeof(kHeld) / sizeof(kHeld[0]));
 constexpr int kAn94 = 0, kM240 = 8, kStinger = 9;
@@ -592,35 +595,25 @@ void CheckP7() {
 }
 
 // ---- 8. The time ----
-// The best of five runs of a million (the self-test runs this beside the game: a run the system took the processor from is left out).
+// By the quickest of many short sets, by the thread's own time (the self-test runs this beside the game: its share of the processor isn't in it). It takes 37 to
+// 49 ms of the 50 it may, and on a core shared with another program's thread half as long again: more sets while none was under.
 void CheckP8() {
     const In ins[8] = {RifleIn(), SmawIn(), HeldIn(kAn94), HeldIn(kStinger), HeldIn(kM240), HeldIn(5), RifleIn(), HeldIn(3)};
-    LARGE_INTEGER frequency;
-    QueryPerformanceFrequency(&frequency);
-    constexpr int kMakes = 1000000, kRuns = 5;
-    double best = 1e9, worst = 0.0;
-    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
-    for (int run = 0; run < kRuns; ++run) {
-        LARGE_INTEGER a, b;
-        uint64_t ids = 0;
-        double sum = 0.0;
-        QueryPerformanceCounter(&a);
-        for (int n = 0; n < kMakes; ++n) {
-            const Profile p = gunprofile::Make(ins[n & 7]);
-            ids += p.id + static_cast<uint32_t>(p.slot) + (p.name[0] == 'S');
-            sum += p.anchor[0][0] + p.support[1][2] + p.boxMax[2] + p.up;
-        }
-        QueryPerformanceCounter(&b);
-        static volatile uint64_t s_ids;  // (what was made is used, so none of it is left out)
-        static volatile double s_sum;
-        s_ids = ids, s_sum = sum;
-        const double ms = static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(frequency.QuadPart);
-        best = ms < best ? ms : best;
-        worst = ms > worst ? ms : worst;
-    }
-    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
-    Report("p8", "a million Makes", best < 50.0 * slower, "%.1f ms at best of %d runs (< 50 x %.2f; the worst %.1f): %.0f ns a Make", best, kRuns, slower, worst,
-           best * 1e6 / kMakes);
+    constexpr int kEach = 2000;
+    constexpr double kMost = 50.0;  // (ms, a million's)
+    uint64_t ids = 0;
+    double sum = 0.0;
+    int sets = 0;
+    const auto make = [&](int n) {
+        const Profile p = gunprofile::Make(ins[n & 7]);
+        ids += p.id + static_cast<uint32_t>(p.slot) + (p.name[0] == 'S');
+        sum += p.anchor[0][0] + p.support[1][2] + p.boxMax[2] + p.up;
+    };
+    const double ms = 1000.0 * owntime::Quickest(250, kEach, make, kMost / 1000.0, &sets);
+    static volatile uint64_t s_ids;  // (what was made is used, so none of it is left out)
+    static volatile double s_sum;
+    s_ids = ids, s_sum = sum;
+    Report("p8", "a million Makes", ms < kMost, "%.1f ms by the quickest of %d sets of %d (< 50): %.0f ns a Make", ms, sets, kEach, ms);
 }
 
 // ---- 9. A change of gun ----

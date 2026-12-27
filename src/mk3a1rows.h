@@ -28,7 +28,7 @@ namespace mk3a1rows {
 inline constexpr unsigned kBody = 14562, kBodyStart = 0, kDepth = 16812, kDepthStart = 16812, kDrumCount = 2250, kDrumStart = 14562;
 inline constexpr int kFrameBone = 2, kTriggerBone = 0, kGripBone = 1, kShroudBone = 3, kDrumBone = 4, kDepthFrame = 2;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 300 m/s. Its two vaults aren't in it: 4, read in the client's memory.
-inline constexpr size_t kSpreadRow = 60;
+inline constexpr size_t kSpreadRow = 62;
 inline constexpr float kSpeed = 300.0f;
 inline constexpr const char* kShape = "mk3a1";
 

@@ -817,6 +817,7 @@ bool Load(ID3D11Device* device, const wchar_t* path, unsigned long long now, Loa
         d.notedAt = now;
         d.stateAt = 0;  // (the game's own state taken at its first draw of it)
         State& s = d.state;
+        s.device = device;  // (hosted on the device it's made on alone: gunhost.cpp)
         s.pass = o.pass;
         s.passHash = hostrules::PassHash(o.pass);
         s.layout = Ref(made.layout[static_cast<size_t>(o.layout)]);

@@ -41,6 +41,9 @@
 //       its hidden round already in it at a whole box with its floor and its hidden round on top (102, the bridge's 202), so its count stays at
 //       102 and its box 100 however often it's met (the review of 2026-11-19: the third meeting's 103 read as the bridge's 200); a hand's take's
 //       101 gets its hidden round as before; never a closed bolt's
+//   T26 PickupFor, DrawnPose's way back (the gun given up for another off the floor, put where it was let go of): any pose, any gun's PickupSettings,
+//       far from the world's middle: the pickup it gives draws the gun there again, its own rows a plain turn; a NaN, a stretched or a mirrored pose:
+//       false, nothing written
 // Usage: picktest
 
 #include <windows.h>
@@ -1140,32 +1143,87 @@ void T25() {
     }
 }
 
+void T26() {
+    double worst = 0.0, worstAt = 0.0, notTurn = 0.0;
+    bool all = true, last = true;
+    int n = 0;
+    const float settings[][6] = {{0, 0, 0, 0, 0, 0}, {0, 0.025f, 0, 0, 0, 88}, {0.03f, 0.04f, -0.12f, 12, -35, 91}, {0, 0.05f, 0, 180, 90, -90}, {-0.02f, 0, 0.3f, -71, 143, 5}};
+    for (const float* s : settings)
+        for (int k = 0; k < 24; ++k) {
+            // A gun as it may lie: turned about all three axes, far from the world's middle.
+            const float at[3] = {-218.56f - 40.0f * k, -7.09f + k, 98.64f + 61.0f * k}, none[3] = {};
+            const float turn[3] = {15.0f * k, -23.0f * k, 7.0f + 31.0f * k};
+            float level[16], lies[12], pickup[16] = {}, drawn[12] = {};
+            Transform(37.0f * k, at, level);
+            all = all && pickrules::DrawnPose(level, none, turn, lies);
+            all = all && pickrules::PickupFor(lies, s, s + 3, pickup) && pickrules::DrawnPose(pickup, s, s + 3, drawn);
+            for (int i = 0; i < 12; ++i)
+                (i % 4 == 3 ? worstAt : worst) = std::fmax(i % 4 == 3 ? worstAt : worst, std::fabs(drawn[i] - lies[i]));
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j) {
+                    double dot = 0.0;
+                    for (int c = 0; c < 3; ++c)
+                        dot += static_cast<double>(pickup[4 * i + c]) * pickup[4 * j + c];
+                    notTurn = std::fmax(notTurn, std::fabs(dot - (i == j ? 1.0 : 0.0)));
+                }
+            last = last && pickup[3] == 0.0f && pickup[7] == 0.0f && pickup[11] == 0.0f && pickup[15] == 1.0f;
+            ++n;
+        }
+    Check(all && n == 120 && worst < 2e-6 && worstAt < 1.3e-4, "T26",
+          "PickupFor: 24 poses by 5 guns' settings: the pickup it gives draws the gun there again (its turn within 2e-6, its place within 0.13 mm at 1.5 km)");
+    Check(all && notTurn < 2e-6 && last, "T26", "PickupFor: its rows a plain turn, their fourth numbers 0 0 0 1");
+    const float offset[3] = {0, 0.025f, 0}, roll[3] = {0, 0, 88}, at[3] = {5, 6, 7}, none[3] = {};
+    float level[16], lies[12], kept[16];
+    Transform(30.0f, at, level);
+    pickrules::DrawnPose(level, none, none, lies);
+    for (float& v : kept)
+        v = 7.0f;
+    bool refused = true;
+    for (int k = 0; k < 4; ++k) {
+        float bad[12], badTurn[3] = {0, 0, 88};
+        std::memcpy(bad, lies, sizeof(bad));
+        if (k == 0)
+            bad[7] = NAN;
+        else if (k == 1)
+            for (int r = 0; r < 3; ++r)
+                bad[4 * r] *= 1.05f;  // (stretched)
+        else if (k == 2)
+            for (int r = 0; r < 3; ++r)
+                bad[4 * r] = -bad[4 * r];  // (mirrored)
+        else
+            badTurn[1] = NAN;
+        refused = refused && !pickrules::PickupFor(bad, offset, badTurn, kept);
+    }
+    Check(refused && kept[0] == 7.0f && kept[15] == 7.0f, "T26", "PickupFor: a NaN in the pose or the settings, a stretched pose, a mirrored one: false, nothing written");
+    Check(pickrules::PickupFor(lies, offset, roll, kept) && Near(kept[13], 6.0f - 0.025f, 1e-6f), "T26", "PickupFor: the offset taken off the place (2.5 cm down)");
+}
+
 }  // namespace
 
-// T26: on a server the hand's magazine fills the gun a moment after it seats (the server mod sets the count: 0.8 s at most held back, then the
+// T27: on a server the hand's magazine fills the gun a moment after it seats (the server mod sets the count: 0.8 s at most held back, then the
 // network): SeeDry takes that rise for the hand's own magazine, not the game's reload, so a dry gun stays dry till its lever is pulled. (The sim bench,
 // 2026-12-20: the F2000 emptied, heldtest 1's magazine out and in, its count 0 -> 30 a frame after "rocked home": kReloaded cleared the dry gun,
 // and the lever drawn 100 mm chambered nothing, as the gun counted a round in the chamber already.)
-void T26() {
+void T27() {
     pickrules::DryIn d;
     d.was = 1, d.now = 1, d.firingWas = 7, d.firing = 7;
-    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "a dry gun's count unchanged: nothing seen");
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T27", "a dry gun's count unchanged: nothing seen");
     d.now = 31;
-    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kReloaded, "T26", "its count up by a whole magazine with no hand's seat near: the game's own reload (chambers)");
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kReloaded, "T27", "its count up by a whole magazine with no hand's seat near: the game's own reload (chambers)");
     d.seated = true;
-    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... in the very frame a hand seated one (the campaign's own count, written at the seat): not a reload, as before");
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T27", "... in the very frame a hand seated one (the campaign's own count, written at the seat): not a reload, as before");
     d.seated = false, d.seatedLately = true;
-    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... a moment after a hand seated one (a server's count, told back later): not a reload either");
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T27", "... a moment after a hand seated one (a server's count, told back later): not a reload either");
     // Its magazine out, the round left in the chamber fired: the chamber's empty; the magazine's own rounds leaving with it, or a dry one's, are no shot.
     pickrules::DryIn m;
     m.firingWas = m.firing = 7, m.magOut = true;
     m.was = 2, m.now = 1;  // (1 is empty: ammo::Get)
-    Check(pickrules::SeeDry(m).what == pickrules::DrySeen::kRunDry, "T26", "its magazine out, the chamber's round fired: run dry");
+    Check(pickrules::SeeDry(m).what == pickrules::DrySeen::kRunDry, "T27", "its magazine out, the chamber's round fired: run dry");
     m.was = 20, m.now = 2;
     const bool leaves = pickrules::SeeDry(m).what == pickrules::DrySeen::kNone;
     m.was = 1, m.now = 1;
-    Check(leaves && pickrules::SeeDry(m).what == pickrules::DrySeen::kNone, "T26", "... its magazine taken out with a round chambered: not dry");
-    Check(pickrules::kSeatCountsMs >= 2000 && pickrules::kSeatCountsMs <= 5000, "T26", "the window a seat's count may come in: 2 to 5 s (the server's 0.8 s hold, then the network)");
+    Check(leaves && pickrules::SeeDry(m).what == pickrules::DrySeen::kNone, "T27", "... its magazine taken out with a round chambered: not dry");
+    Check(pickrules::kSeatCountsMs >= 2000 && pickrules::kSeatCountsMs <= 5000, "T27", "the window a seat's count may come in: 2 to 5 s (the server's 0.8 s hold, then the network)");
 }
 
 int main() {
@@ -1195,6 +1253,7 @@ int main() {
     T24();
     T25();
     T26();
+    T27();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

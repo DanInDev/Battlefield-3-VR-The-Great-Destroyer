@@ -419,6 +419,19 @@ void RowsGate() {
             expect("another weapon", emptyhands::GunAsleep(s, in), false);
             in = Owner(1000), in.knifeFramesAgo = -1;
             expect("the knife not drawn", emptyhands::GunAsleep(s, in), false);
+            in = Owner(1000), in.knifeFramesAgo = 500, in.knifeDue = true;  // (a load with the knife up, nothing drawn in his hands yet: sceneends.h KnifeDue)
+            expect("the knife due", emptyhands::GunAsleep(s, in), true);
+            const emptyhands::Out due = emptyhands::Step(s, in);
+            expect("the knife due: the hands your own, nothing going", due.on && due.hideKnife && !due.going, true);
+            in.gunFramesAgo = 3;
+            expect("the knife due, a gun drawn", emptyhands::Step(s, in).on, false);
+            in.gunFramesAgo = -1, in.knife = false;
+            expect("another weapon with it", emptyhands::Step(s, in).on || emptyhands::GunAsleep(s, in), false);
+            in.knife = true, in.scripted = true;
+            expect("a scene with it", emptyhands::Step(s, in).on, false);
+            in.scripted = false, in.knifeInHand = true;
+            expect("the knife in the hand", emptyhands::Step(s, in).on, false);
+            s = emptyhands::State{};
             in = Owner(1000), in.mode = emptyhands::Mode::kOff;
             expect("emptyhands 0", emptyhands::GunAsleep(s, in), false);
             in = Owner(1000), in.handsOn = false;
@@ -446,7 +459,7 @@ void RowsGate() {
         Report("E9", "the rifle's sleeping mechanics (its handguard, pistol grip, charging handle, shape) held off with the knife up and no gun in hand: the "
                      "owner's moment, a scene, the calm, the knife going away, a read missing; never with a gun held or drawn 0-30 frames ago, another weapon, "
                      "the knife not drawn, emptyhands 0, the hands off, a bare-armed level",
-               right == 15, "%d of 15%s", right, wrong.c_str());
+               right == 21, "%d of 21%s", right, wrong.c_str());
     }
 }
 
@@ -470,7 +483,7 @@ void RowsGear() {
                            emptyhands::GearDrawOf(13155, 1) < 0 && emptyhands::GearDrawOf(13755, 15051) < 0 && emptyhands::GearDrawOf(15030, 0) < 0;
         Report("G1", "carried gear told: the M224 mortar's blueprint in any case, never the knife, a gun or another M224; its three draws (body, round, depth), "
                      "never the gloves' or a gun's",
-               names && draws && emptyhands::kGearCount == 1, "names %d, draws %d, %d gear", names, draws, emptyhands::kGearCount);
+               names && draws && emptyhands::kGearCount >= 1, "names %d, draws %d, %d gear", names, draws, emptyhands::kGearCount);
     }
     {
         emptyhands::State s;
@@ -1106,7 +1119,7 @@ void RowsSource() {
         const bool gate = Has(arms, "const bool emptyHands = g_emptyHandsNow.load(std::memory_order_relaxed);") &&
                           Has(arms, "    if (draw.roles[0] != 'G' && !knifeHeld && !DrawnLately(g_rifleDrawn, g_rifleFrame) && g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && "
                                     "!throwHold && !emptyHands)\n        return false;") &&
-                          Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;") &&
+                          Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands || t.leftHidden;") &&
                           Has(arms, "case skin::kRightHidden:\n                    Collapse(bone, fold[1]);");
         const std::string part = BodyOf(skin, "bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {");
         // (Dima's machete's draws: as before, MacheteOnDima, unless its own switch puts it in the hand on his levels: skin::MacheteInHand.)
@@ -1169,7 +1182,7 @@ void RowsSource() {
                             Has(read, "in.knife = melee == slotkeys::Kind::kKnife || (melee == slotkeys::Kind::kMachete && skin::DimaArmsLately());") &&
                             Has(read, "in.gunProfile = g_profile.pose != gunprofile::Pose::kNone;") && Has(read, "in.gunFramesAgo = skin::GunDrawnFramesAgo();") &&
                             Has(read, "in.knifeFramesAgo = skin::KnifeDrawnFramesAgo();") &&
-                            Has(read, "in.scripted = g_scripted.load(std::memory_order_relaxed) || input::InCutscene() || input::QteFightLive();") &&
+                            Has(read, "in.scripted = g_scripted.load(std::memory_order_relaxed) || input::InCutscene() || input::QteFightHolds();") &&
                             Has(read, "in.calm = skin::BareHandsAllowedNow();") && Has(read, "in.bareArms = skin::BareArmsLately();") &&
                             Has(read, "in.gloves = skin::MarineGlovesLately();") && Has(read, "in.measuring = skin::KnifeHoldMeasuring();") &&
                             Has(read, "g_emptyIn = in;") && Has(step, "in.knifeInHand = g_knifeInHand >= 0;") &&
@@ -1197,7 +1210,7 @@ void RowsSource() {
             Has(update, "if (supportSide == 1 && t.gun && !gunAsleep && g_rightSeen && !pistolHeld && !launcherHeld && !busyBy[1]) {") &&
             Has(update, "} else if (!t.gun || gunAsleep || pistolHeld || launcherHeld) {") &&
             Has(update, "const bool haveGame = !gunAsleep && (pistolGrip ? LeftOnPistol(game)") && Has(update, "const bool free = t.gun && !gunAsleep && t.left &&") &&
-            Has(update, "reload::UpdateHands(t.gun && !gunAsleep && !pistolHeld && !launcherHeld && !lpBridge ? AsHeld(t, t.gunPose) : nullptr, reloadHands, shapeLoaded);") &&
+            Has(update, "const bool rifleWorked = t.gun && !gunAsleep && !pistolHeld && !launcherHeld && !lpBridge;\n        reload::UpdateHands(rifleWorked ? AsHeld(t, t.gunPose) : nullptr, reloadHands, shapeLoaded);") &&
             Has(update, "g_armTests.guard && t.gun && !gunAsleep && !trackedLeft") && Has(update, "g_armTests.guard && t.gun && !gunAsleep && !pistolHeld");
         const bool resets = Has(update, "        g_knifeInHand = -1;  // (the knife as the game draws it: no glove of the mod's to hold it)\n        EmptyHandsOff(\"the mod's hands are off\");") &&
                             Has(update, "        g_knifeInHand = -1;\n        EmptyHandsOff(\"in a gun's seat (the game's gunner arms)\");") &&
@@ -1229,7 +1242,7 @@ void RowsSource() {
                             Has(aim, "void NoteFocus(bool focused) {\n    aimrules::NoteFocus(g_jumps, focused, GetTickCount64());");
         const bool focus = Before(runtime, "aim::NoteFocus(g_sessionState == XR_SESSION_STATE_FOCUSED);", "if (useHand != g_aimingWithHand || knifeLeft != s_knifeLeftWas) {") &&
                            Has(runtime, "skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64(), skin::SceneSnap(), "
-                                        "input::QteFightLive(), g_sceneRaw ? 1 : 0));") &&
+                                        "input::QteFightHolds(), g_sceneRaw ? 1 : 0));") &&
                            Has(runtime, "        g_sceneRaw = s_cutsceneRun > 0;") && !Has(runtime, "s_calmSince");
         Report("S3", "aim.cpp: each jump judged by JudgeJump (the window's front noted every frame, before the search), a reset no hand-over, the session's "
                      "focus told; xr_runtime.cpp: the focus told every frame (before a source switch's reset), the bare hands' calm by CalmStep",

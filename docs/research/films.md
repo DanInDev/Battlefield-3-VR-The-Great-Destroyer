@@ -3,7 +3,12 @@
 Written 2026-12-02 from Uprising's run of that morning (`build\handover\UPRISING_RUN_2026-12-02.md`, its pictures in `screenshots\up1202`, its log
 `build\logs\bf3vr_1202_meatmarket.log`), older logs in `build\logs`, the public dump of the game's data (`Levels/*`, `UI/Flow/*`) and the mod's code.
 Built on branch `lane-uprisingfix-1202`, **off by default** (`filmscreen 1` on a line of its own in `build\weapon.txt` turns it on) until a session in the
-game has proved it (section 6). Nothing here was run in the game yet.
+game has proved it (section 6).
+
+Since then: steps 1, 2 and 5 of section 6 passed headless on 2026-12-02, and a worn headset had one film on its screen for 3,962 of its 3,981 frames
+that afternoon (no word of the owner's on it found). **2026-12-21** (branch `lane-films-1221`): the game's own word for a film (section 3b), so the
+screen is there from the film's first picture, before the level's soldier and in the epilogue too; the screen 2.4 m across from 2.5 m; the skip by the
+right stick's click written down. Still off by default (`src/filmsign.h` kOnByDefault); the 12-21 part hasn't been run in the game.
 
 ## 1. What a VR player saw
 
@@ -52,7 +57,9 @@ from each film's data size at Uprising's measured rate (73,553,380 bytes in 52 s
 | (none) | `SP_Bank` | `SP_Paris/Movies/E3_Paris_Outro` | only from the debug menu's "Demo flow" start | yes | |
 
 The front end plays `Movies/Startup/LOGOS` (no skip), `Movies/Startup/Intro` and the main menu's idle `Movies/Startup/Attract`: in the menus, where the
-mod is in theater mode (one flat screen of the whole window) until a soldier exists, so they were never split and nothing here changes them.
+mod is in theater mode (one flat screen of the whole window) until a launch's first soldier, so there they are whole and nothing here changes them.
+(Since 2026-12-23 the main menu after a mission is on the flat screen again by itself, small-fixes.md 9; what follows is how it was, and is with `menuflat 0`.) After a mission (EXIT TO MENU) the mod stays in per-eye play, so the idle film played there would be split between the eyes, as a level's was (from the
+code; no log has one). `filmscreen 1` tells it by its pictures (section 3b).
 
 Scenes drawn by the engine are not films: Solomon's (39 s), the dig-out, the rat, the stealth kill and every other scripted camera are the level drawn
 in 3D, both eyes, body locked to the game's camera (`cutscenes-and-qte` in the notes). They stay as they are.
@@ -74,6 +81,37 @@ stretch with no "right eye":
 The film's own pixel shader isn't known: none of the 4,251 shaders dumped in `build\ps` converts video colours (the two that do are SteamVR's own
 tracked-camera shaders). A session can name it with weapon.txt `tail` during a film (section 6), and a later version could require it too.
 
+## 3b. The game's own word for a film (2026-12-21, read from both builds' code)
+
+The game has no video library's DLL: its films are its own movie player's (VP6), started by the level's PlayVideoEntity through a message to its
+interface's one object. That object is reached by one pointer, and holds the word:
+
+| | bf3.exe 1.6.0.0 | the 2026-12-10 update |
+|---|---|---|
+| the pointer to the interface's object | `02385CE0` | `023797F0` |
+| a film's start (sets +0x50, +0x52 from the level's AllowSkip) | `0100625C` | `00D26DAC` |
+| a film's end (+0x53 0, +0x50 0, +0x52 1) | `0100DD4C` | `00D2E89C` |
+| the player's skip | `00FF8CD0` | `00D195A0` |
+
+In the object: `+0x50` a film plays, `+0x52` it may be skipped, `+0x53` its stop is asked, `+0x4C` its player. The skip is the interface's own: its
+Activate or Menu let go while +0x50 and +0x52 are both set. The game fits the film 16:9 in the middle of its window (`00FF8F30`), the same rectangle as
+`filmwatch.h` FilmRect. Televisions in a level (a movie on a texture), the drone's and the pod's pictures and the menus' pages are other classes and
+don't touch these bytes.
+
+`src/filmsign.h` puts the word and the count of pictures together (the word is the game's update thread's, the picture a frame or two behind): on at the
+first frame of one picture while the word is there, no soldier needed; off in the very frame with two pictures; its last late frames its own for 0.5 s
+after the word; the count alone as before when the word can't be had (a build not known, its code not as read), or says nothing where the count is sure
+(the log says so). Two cases more (2026-12-22):
+
+- **A launch's first level** begins its film in the flat (theater) view, before the soldier who switches the mod to per-eye play about 2 s in. There the
+  word alone tells the film, and its screen stays the same one over the switch, until the count of pictures works.
+- **The menus' own film after a mission** has neither word nor soldier: one picture a frame for 1 s tells it (not a last
+  picture left standing since the word ended a film). The menus' pages aren't drawn so: the main
+  menu puts both eyes' pictures onto the window and a loading screen none (`loadeye.h`). In 712,668 logged seconds of per-eye play (331 logs, some of
+  them copies) there are 38 stretches of one picture a frame of 3 s or more, every one a level's film.
+
+`src/filmrun.cpp` checks the code's bytes once, then reads the pointer and four bytes a frame, only with `filmscreen 1`.
+
 ## 4. What is built (behind `filmscreen`, off by default)
 
 - **Telling a film from play** (`src/filmwatch.h`, every frame, the switch or not): one picture a frame for 0.3 s and 20 frames in a row, with the
@@ -84,17 +122,17 @@ tracked-camera shaders). A session can name it with weapon.txt `tail` during a f
 - **The screen** (`xr_runtime.cpp` BuildFilm, with `filmscreen 1`, for the frames the headset asks for and that aren't worked headless): the window's
   picture copied into the theater swapchain (made with the eyes', the back buffer's size: one GPU copy, as the eyes' own), all of it on a quad layer,
   both eyes the same picture, sized so the film's part (16:9 fitted and centred, as the game draws it: 4267x2400 at x 266 in a 4800x2400 picture) is
-  3.4 m across, 1.91 m tall, about 59 degrees wide: the quad 3.82 m by 1.91 m, the black bars beside the film (0.21 m each) dark, and whatever the
-  game anchors to the window's edges over a film (the save icon at the top right) still there, not cut. It is placed once, 3.0 m in front of where
+  2.4 m across, 1.35 m tall, about 51 degrees wide: the quad 2.70 m by 1.35 m, the black bars beside the film (0.15 m each) dark, and whatever the
+  game anchors to the window's edges over a film (the save icon at the top right) still there, not cut. It is placed once, 2.5 m in front of where
   the head faces (its yaw alone: upright whatever the head's pitch or roll), its middle at the head's height, facing the head, and only from the head
   as located for the frame it is placed in (`filmwatch.h` Placing): as the film begins when the headset is asking for that frame; when it isn't (the
   headset taken off or asleep, or the frames worked headless with `forceheadless 1`), at the first frame of the film the headset asks for, never from
   the eyes last seen minutes before (the review of the 2026-12-02 build: placed from those, the screen could be behind the player for the whole film).
   It stays there while the head looks about (not stuck to the head); a recenter (the mod's or the runtime's) places it again, straight ahead of the
   head in the moved room, at the next frame the headset asks for (before, its numbers were kept and the room's turn carried it as far again off to
-  the side). Nothing else is drawn round it: the game draws none of the level while a film plays. `filmscreen 1 2.5 3` sets the distance and the
+  the side). Nothing else is drawn round it: the game draws none of the level while a film plays. (Till 2026-12-21: 3.4 m from 3 m, 59 degrees.) `filmscreen 1 3 3.4` sets the distance and the
   film's width (metres). When it can't be had (no swapchain, no head located for a frame of this film yet) the eyes' layers go out as before. The
-  log: `Film: its screen placed as it began: 3.0 m away, ...` (or `at the first frame of it the headset asked for`, `again after a recenter`).
+  log: `Film: its screen placed as it began: 2.5 m away, ...` (or `at the first frame of it the headset asked for`, `again after a recenter`).
 - **The window and OBS** (`streamview.cpp` DrawFilm, with the stream view on): the film's part of the picture drawn over the whole window in proportion
   for the window's 16:9, instead of the left eye's half of it; black at the sides when the shapes differ. With the stream view off the window is as the
   game drew it (the film with its bars), as before. One more GPU copy of the film's part (about 41 MB of the card's memory at 4800x2400, let go of
@@ -111,18 +149,24 @@ tracked-camera shaders). A session can name it with weapon.txt `tail` during a f
   window's picture into the theater swapchain (as the eyes' copy, about 0.1 ms) and the stream view's copy and draw. AMD: GPU copies only, nothing
   read back, no memory the game mapped read.
 
+- **How to skip it** (`src/filmhint.h`, 2026-12-22): "Click the right stick to skip" for 10 s under the first film of a launch that may be skipped, then no more
+  (the view stays empty): a small second layer of the headset's own, not in the window or OBS. A fourth number 0 (`filmscreen 1 2.5 2.4 0`) leaves it out.
+
 Tests offline: `tools/filmtest.cpp` (16 checks: Uprising's opening as logged and with the soldier coming 2 s in, play, menus, loads, stray frames, holes in a film, a slow PC's film, the
 11-25 and Swordbreaker films, the film's place in the window, the screen's place and size, when its place is taken (a film begun with the headset
-idle or headless, a recenter mid-film, each against the old rule), the launch report's black rule against the old one).
+idle or headless, a recenter mid-film, each against the old rule), the launch report's black rule against the old one) and
+`tools/filmsigntest.cpp` (20 checks: the game's word with the pictures, 0 to 14 frames early and 1 to 5 late; the epilogue; skips; no word at all;
+200,000 made-up frames; the word's code and the film's rectangle against both images of the game).
 
 ## 5. Left, and why
 
-- **Skipping a film**: most films allow it (`AllowSkip True`), but no control on the controllers skips one yet (the keyboard's does). Not asked for.
-- **The film's first moments at a level's start** come before the player's soldier exists (Uprising: its first 2 s): shown as before (at the
-  launch's first level the theater screen, the mod not yet in stereo; at a restart the split halves), then 0.3 s after the soldier comes, the film's
-  screen.
-- **The epilogue at the end of The Great Destroyer** plays as the credits start: if the level's soldier is gone by then, it isn't taken for a film
-  and goes out as before (the session must look: section 6, step 4).
+- **Skipping a film**: the right stick's click does it (Space, the interface's Activate), as today: in the logs of 2026-12 the films cut short end 0.1
+  to 0.5 s after `Input: the right stick clicked: a jump`. With a film on its screen that click passes in a vehicle's seat too (Thunder Run, Going
+  Hunting), when the game lets the film be skipped. While it does, the click counts as it is let go (within 0.3 s), as in a cutscene: held 1 s it
+  recenters and skips nothing (until 2026-12-22 a standing soldier's click skipped the film the moment it went down, recenter or not). Semper Fidelis's opening film allows no skip. A doesn't skip, and never jumps. The game draws no
+  prompt for it that is known of; anything it draws over the film is on the screen once.
+- **The menus' films before a launch's first soldier** (the logos, the idle film) are on the theater screen, whole, as before.
+- **The epilogue at the end of The Great Destroyer** should now be told by the game's word, soldier or not: not seen in the game yet.
 - **The film's shader** is not required (section 3): the count alone decides. If a game session ever shows one picture a frame outside a film, the
   shader becomes the second condition.
 - **Uprising's dig-out** (21 s after Solomon): the game's camera looks 73 degrees up and is rolled 79 degrees; the mod keeps the horizon level, so the
@@ -137,7 +181,7 @@ frames, so a headless session's log never shows a screen, and its lines say so (
 frame of it the headset asks for (this frame's head not located: ...)`, the end line `none of its frames went to the headset's screen (...)`); never
 count steps 3 or 6 as passed from a headless log. The film can be replayed by RESTART MISSION (Uprising's starts at Level Start).
 
-1. **Telling it** (headless is enough; switch off, or on): the log has `Film: a film plays ...` 0.3 s after the player's soldier comes (Uprising:
+1. **Telling it** (headless is enough; switch off: with it on, at the film's first picture, before the soldier): the log has `Film: a film plays ...` 0.3 s after the player's soldier comes (Uprising:
    about 2.3 s into the film; before the soldier, nothing) and `Film: over after` about 51 s `(...): the level's two eyes drawn again` as Solomon's
    scene begins; no other `Film:` line in a whole mission's play (pause menu, deaths, loads, scenes, QTEs). No `LAUNCH 8/8 PROBLEM ... stayed black`
    after the film.
@@ -152,8 +196,8 @@ count steps 3 or 6 as passed from a headless log. The film can be replayed by RE
    redraw them, and DrawFilm must draw somewhere else than the back buffer before this goes on.
 3. **The headset** (a person; `filmscreen 1`): the film on a big upright screen straight ahead, both eyes alike (no double image, no depth), staying
    put as the head turns; its sound as before; the screen gone and the level back the moment Solomon's scene starts; nothing black flashing between;
-   the log's `Film: its screen placed as it began: 3.0 m away, ...` and, at the end, `the headset had it on its screen for N frames`. The distance and
-   size comfortable (the owner's call: `filmscreen 1 2.5 3` and the like).
+   the log's `Film: its screen placed as it began: 2.5 m away, ...` and, at the end, `the headset had it on its screen for N frames`. The distance and
+   size comfortable (the owner's call: `filmscreen 1 3 3.4` and the like).
 4. **Every mission's film** (headless is enough for the log's lines) the same, Kaffarov's second one halfway and the epilogue at the end of The Great
    Destroyer included (if the epilogue has no `Film:` lines, the soldier is gone by then: it plays as before).
 5. **Its shader, once** (headless is enough; for the notes): weapon.txt `tail` during a film logs the frame's draws: the lone unblended window draw's

@@ -8,9 +8,12 @@
 #include <unordered_set>
 
 #include "camera.h"
+#include "canalbodies.h"
 #include "config.h"
 #include "gamebuild.h"
 #include "log.h"
+#include "playerfix.h"
+#include "skin.h"
 #include "togetherpolicy.h"
 
 namespace {
@@ -45,6 +48,9 @@ bool SafeWrite(uintptr_t address, float value) {
     }
 }
 
+canalbodies::State g_canal;
+canalbodies::Owns g_owns;
+
 }
 
 namespace bodies {
@@ -55,6 +61,11 @@ void Apply() {
     static ULONGLONG last = 0;
     const ULONGLONG now = GetTickCount64();
     const float seconds = config::Get().corpseSeconds;
+    static bool canalSaid = false;
+    if (seconds <= 0.0f && playerfix::CanalBodies() && !canalSaid) {
+        canalSaid = true;
+        Log("Bodies: bf3vr.ini's corpse_seconds is 0, so bodies lie the game's own time everywhere: weapon.txt \"canalbodies\" has nothing to do");
+    }
     if (seconds <= 0.0f || now - last < 1000 || !gamebuild::Known())
         return;
     last = now;
@@ -64,11 +75,31 @@ void Apply() {
         return;
     std::unordered_set<uintptr_t> done;  // modules are shared by many soldiers
     int copies = 0;
+    // (Guillotine's canal: the level waits there for a man who comes back only once his body is gone. canalbodies.h)
+    float eye[3];
+    const bool wasThere = g_canal.here;
+    const bool canal = canalbodies::Step(g_canal, playerfix::CanalBodies(), playerfix::CanalBodies() && skin::GameEyeWorld(eye) ? eye : nullptr);
+    if (canal != wasThere)
+        Log(canal ? "Bodies: at Operation Guillotine's canal: soldiers' bodies lie the game's own time here, not %.0f s (weapon.txt \"canalbodies\")"
+                  : "Bodies: away from Operation Guillotine's canal: bodies stay %.0f s again", seconds);
     for (uint32_t soldier : slots) {
         if (!soldier || ReadPointer(soldier) != base + kServerSoldierType)
             continue;
         const uintptr_t holder = ReadPointer(soldier + kCopyHolder);
         float copy = 0.0f;
+        if (canal) {
+            const uintptr_t data = ReadPointer(soldier + kSoldierData), module = data ? ReadPointer(data + kHealthModule) : 0;
+            const float own = g_owns.Of(module);
+            if (holder && ReadPointer(holder) == base + kCopyHolderType && camera::SafeRead(holder + kCopy, &copy, sizeof(copy)) &&
+                canalbodies::Lower(copy, own, seconds) && SafeWrite(holder + kCopy, own))
+                ++copies;
+            float current = 0.0f;
+            if (module && ReadPointer(module) == base + kHealthModuleType && done.insert(module).second &&
+                camera::SafeRead(module + kTimeForCorpse, &current, sizeof(current)) && canalbodies::Lower(current, own, seconds) &&
+                SafeWrite(module + kTimeForCorpse, own))
+                Log("Bodies: soldiers' bodies at %08X lie the game's own %.0f s here (were %.0f s)", static_cast<unsigned>(module), own, current);
+            continue;
+        }
         // Only a living soldier's own copy (the times seen are 15 and 30 s).
         if (holder && ReadPointer(holder) == base + kCopyHolderType &&
             camera::SafeRead(holder + kCopy, &copy, sizeof(copy)) && copy > 0.0f && copy < seconds && copy <= 120.0f &&
@@ -82,11 +113,14 @@ void Apply() {
         if (!camera::SafeRead(module + kTimeForCorpse, &current, sizeof(current)) || !std::isfinite(current) ||
             current < 0.0f || current >= seconds)
             continue;
+        g_owns.Note(module, current);
         if (SafeWrite(module + kTimeForCorpse, seconds))
             Log("Bodies: soldiers' bodies at %08X now stay %.0f s (were %.0f s)", static_cast<unsigned>(module),
                 seconds, current);
     }
-    if (copies)
+    if (copies && canal)
+        Log("Bodies: %d soldiers, standing or lying, have the game's own time here", copies);
+    else if (copies)
         Log("Bodies: %d soldiers already spawned will lie %.0f s too", copies, seconds);
 }
 

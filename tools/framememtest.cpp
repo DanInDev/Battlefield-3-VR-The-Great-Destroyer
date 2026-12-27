@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "../src/framemem.cpp"
+#include "owntime.h"
 
 namespace {
 
@@ -800,14 +801,8 @@ void LogAndTime() {
     Hooked();
     Frame(kMb);
     Frame(kMb);
-    LARGE_INTEGER frequency, t0, t1;
-    QueryPerformanceFrequency(&frequency);
-    const int rounds = 2000000;
-    QueryPerformanceCounter(&t0);
-    for (int i = 0; i < rounds; ++i)
-        Frame(20 * kMb);
-    QueryPerformanceCounter(&t1);
-    const double ns = static_cast<double>(t1.QuadPart - t0.QuadPart) * 1e9 / static_cast<double>(frequency.QuadPart) / rounds;
+    // (Its own time, whatever else the PC does.)
+    const double ns = owntime::Quickest(10, 200000, [](int) { Frame(20 * kMb); }, 2.0) * 1000.0;
     Check(ns < 2000.0, "a frame's end: %.0f ns of the mod's (with the made-up game's own code)", ns);
 }
 

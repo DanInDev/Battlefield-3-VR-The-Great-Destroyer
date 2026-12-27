@@ -109,6 +109,15 @@ constexpr Part PartOf(uint32_t count, uint32_t start, int32_t base) {
             return kPartOther;
     return kPartNone;
 }
+// A depth-only copy: the body's, the one hand's, the chain's, the pistol's (each drawn before any colour of its picture).
+constexpr bool DepthOnly(uint32_t count, uint32_t start, int32_t base) {
+    if (base != 0)
+        return false;
+    for (const State& s : kStates)
+        if (Same(s.bodyDepth, count, start) || Same(s.handDepth, count, start))
+            return true;
+    return Same(kBodyEither[1], count, start) || Same(kBodyEither[3], count, start);
+}
 // Which state's torso this draw is (0 handcuffed, 1 the cuffs off), -1 when it isn't the torso's.
 constexpr int TorsoState(uint32_t count, uint32_t start, int32_t base) {
     if (base != 0)

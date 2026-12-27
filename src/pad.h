@@ -5,8 +5,8 @@ namespace pad {
 // Walking by an Xbox controller's left stick, which BF3 reads through XInput: any direction, as
 // fast as the stick is pushed (W/A/S/D only give eight directions at one speed). The mod's stick,
 // turned from where the head faces into where the game faces, is put in as controller 0's left
-// stick; nothing else of a controller is (no buttons, no right stick). Hooks XInputGetState in the
-// game's own XInput the first time it's asked to.
+// stick; nothing else of a controller is, but for a few buttons (PressButtons) and the jet seats' right
+// stick (SetLook). Hooks XInputGetState in the game's own XInput the first time it's asked to.
 //
 // As the mod loads: the game finds its controllers as it starts, and controller 0 must be there by then.
 void Install();
@@ -18,10 +18,20 @@ void Install();
 // vehicle: the seat of one he drives: forward is the right trigger there, back the left, and only sideways the stick (padmath.h).
 bool SetMove(float x, float y, bool vehicle = false);
 // The right stick, set each frame as SetMove is (let go 250 ms after it stops): a vehicle's own, flown by hand (cockpit.h). True while the game reads it.
-bool SetLook(float x, float y);
+bool SetSeatLook(float x, float y);
 
 // Controller 0's buttons (XINPUT_GAMEPAD_*) held for a while: the game's actions only its pad has a binding for.
 void PressButtons(unsigned short mask, unsigned milliseconds);
+
+// Each frame it's wanted: controller 0's right stick (XInput's thumb, -32767..32767, y up positive), put in while it's set (250 ms after the last
+// SetLook, then the controller's own again): Going Hunting's jet seats, the pod's aim and the back seat's look with weapon.txt "jethead 0" (input.cpp,
+// jetseat::LookStick). Nothing else ever sets it. False when XInput couldn't be hooked.
+bool SetLook(short x, short y);
+
+// Each frame in Thunder Run's tank (tankrun.cpp): controller 0's triggers (0-255: the brake or reverse, the gas), its left stick's X (the steering; its Y
+// nothing) and its right stick (the turret), as given, put in while it's set (250 ms after the last one; on false: from now not). Nothing else sets the
+// triggers. False when XInput couldn't be hooked.
+bool SetTank(unsigned char lt, unsigned char rt, short steer, short rx, short ry, bool on = true);
 
 // Each frame (xr_runtime.cpp's OnPresent, headset or not; it looks once a second): the game's pad read with its window in the background too
 // (globalpad.h: its ClientSettings.UseGlobalGamePadInput found, its constants borne out once, then made 1 where it's 0). bf3vr.ini [controllers]

@@ -1,0 +1,170 @@
+# Every fitted hand of src/magposes and sidelever.h, a line each, as tools/holdsweep.cpp reads it: its id, then the words: the folder with the gun's dumped
+# draws, the table's header, its name, the pull (mm) and its step, the draw's index count, its start, its frame bone, the bone the hand holds; then the
+# key=value words (tools/holdsweep/gun.h): where the part goes while the hand is on it, what else of the gun is drawn round it, and whose hand it is.
+# mirror=<x>: a magazine's or a middle handle's hand is the right's too, mirrored about that plane (handmag.cpp's PartMiddle: a wide box's own middle; a
+# box hung off the gun's middle, the M240's, has none: the right hand holds it as it took it, no fitted hold of its own). side=right: a right lever's own table.
+# The poses are the ones handmag.cpp draws: rock: off its hook and hooked in; down: straight down the well to its mouth; rows: a box's way; a handle its
+# whole travel; a lid every opening and how far along it the hand may be.
+# The folders: from the project's own folder; HOLDSWEEP_<NAME> in the environment for others.
+set B=build
+set W=build
+set SH=build\survey\og_SCARH_dumpown_1443
+set M=src\magposes
+set S=src
+set G=$W\gamemesh
+set GLOVES=$B
+set DIMAS=$G\arms1p_rus_mesh
+# What each gun carries in the campaign besides its own draw (est: its place put on the rail as the other guns have it, not read from the gun's files).
+set VALADD="rest=$B|4689|0|0|0 0.0636479 0.389244|rail" "rest=$B|6492|210|0|0 0.0635325 0.391742|Kobra" "rest=$G\kobra_1p_mesh|210|0|0|0 0.0635325 0.391742|Kobra glass"
+set AKSADD="rest=$B|3723|48|0|0 0.0689186 0.3208585|PK-A" "rest=$B|6492|210|0|0 0.0689186 0.3130127|Kobra"
+set AK74ADD="rest=$B|6492|210|0|0 0.0709 0.313|Kobra (est)"
+set UMPADD="rest=$G\eotech_scope_1p_mesh|9384|0|0|0 0.086 0.40|EoTech (est)"
+set F2ADD="rest=$G\f2000_sight_1p_mesh|2004|0|0|0 0 0|its sight" "rest=$G\eotech_scope_1p_mesh|9384|0|0|0 0.0875501 0.388455|EoTech"
+set SGADD="rest=$G\sg553lb_sights_1p_mesh|5616|0|0|0 0 0|its irons" "rest=$G\eotech_scope_1p_mesh|9384|0|0|0 0.049 0.36|EoTech (est)"
+set G36ADD="rest=$G\eotech_scope_1p_mesh|9384|0|0|0 0.0927276 0.396625|EoTech" "rest=$G\rx_01_1p_mesh|6642|210|0|0 0.0927276 0.367593|RX01" "rest=$G\acog_scope_1p_mesh|9273|12|0|0 0.0929095 0.377579|ACOG"
+set P90ADD="rest=$G\general_back_sight_1p_mesh|3198|0|0|0 0.0864607 0.370869|its rear sight" "rest=$G\general_front_sight_1p_mesh|576|0|0|0 0.0864607 0.483198|its front sight" "rest=$G\eotech_scope_1p_mesh|9384|0|0|0 0.0864609 0.424615|EoTech" "rest=$G\rx_01_1p_mesh|6642|210|0|0 0.0864607 0.428184|RX01"
+
+# ---- magazines and boxes
+an94 $B $M\an94.h An94 0 10 16188 0 0 4 hide=5 way=rock:0.005,0.424,25,-0.05 mirror=0
+rpk $B $M\rpk.h Rpk 0 10 24492 0 3 1 way=rock:-0.01,0.45,25,-0.05 mirror=0
+aek971 $B $M\aek971.h Aek971 0 10 21585 0 4 0 hide=3 way=rock:-0.014,0.453,25,-0.05 mirror=0
+ak74 $B $M\ak74.h Ak74 0 10 21723 0 2 3 "VCHECK_ADD=894@22035 0 3 in 21723@0 at 7620" way=rock:-0.030,0.455,25,-0.05 mirror=0 $AK74ADD
+aks74u $B $M\aks74u.h Aks74u 0 10 17991 0 2 3 "VCHECK_ADD=894@18063 0 3" way=rock:-0.017,0.447,25,-0.05 mirror=0 $AKSADD
+asval $B $M\asval.h AsVal 0 10 15012 0 1 3 way=rock:0.021,0.441,31,-0.05 mirror=0 $VALADD
+g3a3 $B $M\g3a3.h G3a3 0 10 23064 0 0 1 way=rock:0.005,0.525,10,-0.05 mirror=0
+kh2002 $B $M\kh2002.h Kh2002 0 10 15237 0 3 1 way=down:50 mirror=0
+m16a4 $B $M\m16a4.h M16a4 0 10 17013 312 4 2 way=down:75 mirror=0
+m4a1 $B $M\m4a1.h M4a1 0 10 22194 312 2 3 way=down:77 mirror=0
+mk11 $B $M\mk11.h Mk11 0 10 12456 2214 0 3 "VCHECK_ADD=1902@0 1 3" way=down:32 mirror=0
+ump45 $B $M\ump45.h Ump45 0 10 19314 234 2 0 way=down:54 mirror=0 $UMPADD
+scarh $SH $M\f1221\scarh.h ScarH 0 10 15030 0 3 1 way=down:60 mirror=0
+saiga12k $B $M\saiga12k.h Saiga12k 0 10 14970 0 2 -1 "VCHECK_PART=1176@0 0" way=rock:-0.006,0.485,25,-0.05 mirror=-0.002
+sg553 $W $M\sg553.h Sg553 0 10 17937 0 3 1 way=rock:-0.036,0.480,33,0 mirror=-0.0023 $SGADD
+g36c $W $M\g36c.h G36c 0 10 21105 0 0 4 way=rock:-0.0239,0.4607,22.4,0 mirror=0.0001 $G36ADD
+f2000 $W $M\f2000.h F2000 0 10 18720 0 4 2 way=rows:$M\f2000_way.h:kF2000Way:0.118 mirror=0 $F2ADD
+p90 $B $M\p90.h P90 0 10 16398 0 3 0 way=rows:$M\p90_way.h:kP90Way:0.16 mirror=0 $P90ADD
+mp7 $B $M\mp7.h Mp7 0 10 24186 0 3 -1 "VCHECK_PART=576@468 0" way=rows:$M\mp7_way.h:kMp7Way:0.08 mirror=0
+mp7x $B $M\mp7x.h Mp7x 0 10 24186 0 3 -1 "VCHECK_PART=816@0 0" VCHECK_FINGERS=kMp7Fingers fingersin=$M\mp7.h way=rows:$M\mp7_way.h:kMp7Way:0.08 mirror=0
+m240 $B $M\m240.h M240 0 10 27588 2364 3 4 way=rock:-0.05,0.57,0,-0.05
+m249 $B $M\m249.h M249 0 10 24291 2808 3 -1 "VCHECK_PART=987@27099 0" way=rows:$M\m249_way.h:kM249Way:0.0798 mirror=0.005
+pkp $B $M\pkp.h Pkp 0 10 23298 2310 7 0 way=rows:$M\pkp_way.h:kPkpWay:0.0824 mirror=0.003
+
+# ---- held by their bases (off for everyone till the owner's yes)
+an94_base $B $M\an94_base.h An94Base 0 10 16188 0 0 4 hide=5 way=rock:0.005,0.424,25,-0.05 mirror=0
+rpk_base $B $M\rpk_base.h RpkBase 0 10 24492 0 3 1 way=rock:-0.01,0.45,25,-0.05 mirror=0
+aek971_base $B $M\aek971_base.h Aek971Base 0 10 21585 0 4 0 hide=3 way=rock:-0.014,0.453,25,-0.05 mirror=0
+ak74_base $B $M\ak74_base.h Ak74Base 0 10 21723 0 2 3 "VCHECK_ADD=894@22035 0 3 in 21723@0 at 7620" way=rock:-0.030,0.455,25,-0.05 mirror=0 $AK74ADD
+aks74u_base $B $M\aks74u_base.h Aks74uBase 0 10 17991 0 2 3 "VCHECK_ADD=894@18063 0 3" way=rock:-0.017,0.447,25,-0.05 mirror=0 $AKSADD
+asval_base $B $M\asval_base.h AsValBase 0 10 15012 0 1 3 way=rock:0.021,0.441,31,-0.05 mirror=0 $VALADD
+g3a3_base $B $M\g3a3_base.h G3a3Base 0 10 23064 0 0 1 way=rock:0.005,0.525,10,-0.05 mirror=0
+kh2002_base $B $M\kh2002_base.h Kh2002Base 0 10 15237 0 3 1 way=down:50 mirror=0
+m16a4_base $B $M\m16a4_base.h M16a4Base 0 10 17013 312 4 2 way=down:75 mirror=0
+m4a1_base $B $M\m4a1_base.h M4a1Base 0 10 22194 312 2 3 way=down:77 mirror=0
+mk11_base $B $M\mk11_base.h Mk11Base 0 10 12456 2214 0 3 "VCHECK_ADD=1902@0 1 3" way=down:32 mirror=0
+ump45_base $B $M\ump45_base.h Ump45Base 0 10 19314 234 2 0 way=down:54 mirror=0 $UMPADD
+saiga12k_base $B $M\saiga12k_base.h Saiga12kBase 0 10 14970 0 2 -1 "VCHECK_PART=1176@0 0" way=rock:-0.006,0.485,25,-0.05 mirror=-0.002
+# (the F2000's three, "f2000base": the third is the owner's pick and on for everyone, f2000base.h: measured here, never fitted)
+f2000_base1 $W $M\f2000_base1.h F2000Base1 0 10 18720 0 4 2 way=rows:$M\f2000_way.h:kF2000Way:0.118 mirror=0 $F2ADD
+f2000_base2 $W $M\f2000_base2.h F2000Base2 0 10 18720 0 4 2 way=rows:$M\f2000_way.h:kF2000Way:0.118 mirror=0 $F2ADD
+f2000_base3 $W $M\f2000_base3.h F2000Base3 0 10 18720 0 4 2 way=rows:$M\f2000_way.h:kF2000Way:0.118 mirror=0 $F2ADD
+
+# ---- the left hand on the levers (the ones on the gun's middle the right's too)
+an94_lever $B $M\an94_lever.h An94Lever 113 10 16188 0 0 2 hide=5
+an94_lever_under $B $M\an94_lever_under.h An94LeverUnder 113 10 16188 0 0 2 hide=5
+rpk_lever_over $B $M\rpk_lever_over.h RpkLeverOver 100 10 24492 0 3 0
+rpk_lever_under $B $M\rpk_lever_under.h RpkLeverUnder 100 10 24492 0 3 0
+aek971_lever $B $M\aek971_lever.h Aek971Lever 92 10 21585 0 4 2 hide=3
+aek971_lever_under $B $M\aek971_lever_under.h Aek971LeverUnder 92 10 21585 0 4 2 hide=3
+ak74_lever $B $M\ak74_lever.h Ak74Lever 99 10 21723 0 2 1 $AK74ADD
+ak74_lever_under $B $M\ak74_lever_under.h Ak74LeverUnder 99 10 21723 0 2 1 $AK74ADD
+aks74u_lever $B $M\aks74u_lever.h Aks74uLever 94 10 17991 0 2 0 $AKSADD
+aks74u_lever_under $B $M\aks74u_lever_under.h Aks74uLeverUnder 94 10 17991 0 2 0 $AKSADD
+asval_lever $B $M\asval_lever.h AsValLever 99.6 10 15012 0 1 0 $VALADD
+asval_lever_under $B $M\asval_lever_under.h AsValLeverUnder 99.6 10 15012 0 1 0 $VALADD
+g3a3_lever $B $M\g3a3_lever.h G3a3Lever 170 10 23064 0 0 3 swing=y,0.001,0.738:53
+kh2002_lever $B $M\kh2002_lever.h Kh2002Lever 85 10 15237 0 3 2 mirror=0
+m16a4_lever $B $M\m16a4_lever.h M16a4Lever 80 10 17013 312 4 0 mirror=0
+m4a1_lever $B $M\m4a1_lever.h M4a1Lever 80 10 22194 312 2 0 mirror=0
+ump45_lever $B $M\ump45_lever.h Ump45Lever 83 10 19314 234 2 1 $UMPADD
+saiga12k_lever $B $M\saiga12k_lever.h Saiga12kLever 100 10 14970 0 2 0
+saiga12k_lever_under $B $M\saiga12k_lever_under.h Saiga12kLeverUnder 100 10 14970 0 2 0
+sg553_lever $W $M\sg553_lever.h Sg553Lever 80 10 17937 0 3 0 $SGADD
+sg553_lever_under $W $M\sg553_lever_under.h Sg553LeverUnder 80 10 17937 0 3 0 $SGADD
+g36c_lever $W $M\g36c_lever.h G36cLever 105 10 21105 0 0 2 carry=3 swing=y,0,0.5008:90 $G36ADD
+f2000_lever $W $M\f2000_lever.h F2000Lever 141.6 10 18720 0 4 1 $F2ADD
+f2000_lever_under $W $M\f2000_lever_under.h F2000LeverUnder 141.6 10 18720 0 4 1 $F2ADD
+p90_lever $B $M\p90_lever.h P90Lever 101 10 16398 0 3 1 $P90ADD
+mp7_lever $B $M\mp7_lever.h Mp7Lever 60 10 24186 0 3 0
+m240_lever_over $B $M\m240_lever_over.h M240LeverOver 129 10 27588 2364 3 2
+m240_lever_under $B $M\m240_lever_under.h M240LeverUnder 129 10 27588 2364 3 2
+mk11_lever $B $M\mk11_lever.h Mk11Lever 0 10 12456 2214 0 0 "VCHECK_ADD=1902@0 1 3" mirror=0
+m249_lever_over $B $M\m249_lever_over.h M249LeverOver 129 10 24291 2808 3 0
+m249_lever_under $B $M\m249_lever_under.h M249LeverUnder 129 10 24291 2808 3 0
+pkp_lever_over $B $M\pkp_lever_over.h PkpLeverOver 145 10 23298 2310 7 4
+pkp_lever_under $B $M\pkp_lever_under.h PkpLeverUnder 145 10 23298 2310 7 4
+m1014_bolt_over $B computed:m1014-left-over M1014 60 10 13377 0 3 0
+m1014_bolt_under $B computed:m1014-left-under M1014 60 10 13377 0 3 0
+
+# ---- the right hand on them, its own tables
+an94_right $B $M\an94_lever_right.h An94LeverRight 113 10 16188 0 0 2 hide=5 side=right
+an94_right_under $B computed:an94-under An94 113 10 16188 0 0 2 hide=5 side=right
+rpk_right $B computed:rpk-over Rpk 100 10 24492 0 3 0 side=right
+rpk_right_under $B computed:rpk-under Rpk 100 10 24492 0 3 0 side=right
+aek971_right $B computed:aek971-over Aek971 92 10 21585 0 4 2 hide=3 side=right
+aek971_right_under $B computed:aek971-under Aek971 92 10 21585 0 4 2 hide=3 side=right
+ak74_right $B computed:ak74-over Ak74 99 10 21723 0 2 1 side=right $AK74ADD
+ak74_right_under $B computed:ak74-under Ak74 99 10 21723 0 2 1 side=right $AK74ADD
+aks74u_right $B computed:aks74u-over Aks74u 94 10 17991 0 2 0 side=right $AKSADD
+aks74u_right_under $B computed:aks74u-under Aks74u 94 10 17991 0 2 0 side=right $AKSADD
+asval_right $B computed:asval-over AsVal 99.6 10 15012 0 1 0 side=right $VALADD
+asval_right_under $B computed:asval-under AsVal 99.6 10 15012 0 1 0 side=right $VALADD
+g3a3_right $B $M\g3a3_lever_right.h G3a3LeverRight 170 10 23064 0 0 3 swing=y,-0.001,0.738:-53 side=right
+g3a3_right_under $B $M\g3a3_lever_right_under.h G3a3LeverRightUnder 170 10 23064 0 0 3 swing=y,-0.001,0.738:-53 side=right
+ump45_right $B computed:ump45-over Ump45 83 10 19314 234 2 1 side=right $UMPADD
+ump45_right_under $B computed:ump45-under Ump45 83 10 19314 234 2 1 side=right $UMPADD
+saiga12k_right $B $M\saiga12k_lever_right.h Saiga12kLeverRight 100 10 14970 0 2 0 side=right
+saiga12k_right_under $B computed:saiga12k-under Saiga12k 100 10 14970 0 2 0 side=right
+sg553_right $W $M\sg553_lever_right.h Sg553LeverRight 80 10 17937 0 3 0 side=right $SGADD
+sg553_right_under $W $M\sg553_lever_right_under.h Sg553LeverRightUnder 80 10 17937 0 3 0 side=right $SGADD
+g36c_right $W $M\g36c_lever_right.h G36cLeverRight 105 10 21105 0 0 2 carry=3 swing=y,0,0.5008:90 side=right $G36ADD
+f2000_right $W $M\f2000_lever_right.h F2000LeverRight 141.6 10 18720 0 4 1 side=right $F2ADD
+f2000_right_under $W $M\f2000_lever_right_under.h F2000LeverRightUnder 141.6 10 18720 0 4 1 side=right $F2ADD
+p90_right $B $M\p90_lever_right.h P90LeverRight 101 10 16398 0 3 1 side=right $P90ADD
+mp7_right $B $M\mp7_lever_right.h Mp7LeverRight 60 10 24186 0 3 0 side=right
+m240_right $B $M\m240_lever_right.h M240LeverRight 129 10 27588 2364 3 2 side=right
+m240_right_under $B $M\m240_lever_right_under.h M240LeverRightUnder 129 10 27588 2364 3 2 side=right
+m249_right $B $M\m249_lever_right.h M249LeverRight 129 10 24291 2808 3 0 side=right
+m249_right_under $B $M\m249_lever_right_under.h M249LeverRightUnder 129 10 24291 2808 3 0 side=right
+pkp_right $B $M\pkp_lever_right.h PkpLeverRight 145 10 23298 2310 7 4 side=right
+pkp_right_under $B $M\pkp_lever_right_under.h PkpLeverRightUnder 145 10 23298 2310 7 4 side=right
+m1014_bolt_right $B computed:m1014-right-over M1014 60 10 13377 0 3 0 side=right
+m1014_bolt_right_under $B computed:m1014-right-under M1014 60 10 13377 0 3 0 side=right
+
+# ---- the lids
+m240_lid $B $M\m240_lid.h M240Lid 0 10 27588 2364 3 5 turns=x,0.068,0.568:0,15,30,50,75,103 slides=0,30,60,90,120,150,180,213 mirror=0
+m249_lid $B $M\m249_lid.h M249Lid 0 10 24291 2808 3 1 turns=x,0.0575,0.4751:0,15,30,50,75,102.6 slides=0,30,60,90,120,150,180,213 mirror=0
+pkp_lid $B $M\pkp_lid.h PkpLid 0 10 23298 2310 7 8 "VCHECK_ALSO=3 5 2" turns=x,0.0708,0.6155:0,8,16,28,55.8,60,75,93 slides=0,30,60,90 mirror=0
+
+# ---- the front hands (off till seen: weapon.txt "fronthold"; the 870's by "pump870"), on the gun's frame bone (the 870's too: skin.cpp's FittedFront; the hand is drawn there, not on its slide's bone 27 cm ahead)
+# opens=<x>: measured with the fingers opened for a light grip as well, as far as its row lets them (fronthold.h, fits1221_tables.h; none: 0).
+ak74_front $B $M\ak74_front.h Ak74Front 0 10 21723 0 2 2 mirror=0 opens=1 $AK74ADD
+aks74u_front $B $M\aks74u_front.h Aks74uFront 0 10 17991 0 2 2 mirror=0 opens=1 $AKSADD
+aek971_front $B $M\aek971_front.h Aek971Front 0 10 21585 0 4 4 mirror=0 opens=1 hide=3
+ump45_front $B $M\ump45_front.h Ump45Front 0 10 19314 234 2 2 mirror=0 $UMPADD
+m1014_front $B $M\m1014_front.h M1014Front 0 10 13377 0 3 3 mirror=0 opens=1
+asval_front $B $M\asval_front.h AsValFront 0 10 15012 0 1 1 mirror=0 opens=1 $VALADD
+f2000_front $W $M\f2000_front.h F2000Front 0 10 18720 0 4 4 mirror=0 opens=1 $F2ADD
+sg553_front $W $M\sg553_front.h Sg553Front 0 10 17937 0 3 3 mirror=0 opens=1 $SGADD
+g36c_front $W $M\g36c_front.h G36cFront 0 10 21105 0 0 0 mirror=0 $G36ADD
+p90_front $B $M\p90_front.h P90Front 0 10 16398 0 3 3 mirror=0 $P90ADD
+mp7_front $B $M\mp7_front.h Mp7Front 0 10 24186 0 3 3 mirror=0
+pkp_front $B $M\pkp_front.h PkpFront 0 10 23298 2310 7 7 mirror=0 opens=1
+# (build/m320play: a copy of its dumps, posed as the game holds it by m320alonetest --play)
+m320_front build/m320play $M\m320_front.h M320Front 0 10 12450 0 0 1 mirror=0
+r870_front $B $M\r870_front.h R870Front 0 10 12246 0 3 2 mirror=0 opens=1
+scarh_front $SH $M\f1221\scarh_front.h ScarHFront 0 10 15030 0 3 3 mirror=0
+
+# ---- the shells in their hands (on the guns: tools/shellloadtest.cpp T18, T19)
+m1014_shell $B $M\m1014_shell.h M1014Shell 0 10 450 13701 0 0 mirror=0
+m1014_shell_on870 $B $M\m1014_shell_on870.h M1014ShellOn870 0 10 450 12246 0 0 VCHECK_FINGERS=kM1014ShellFingers fingersin=$M\m1014_shell.h mirror=0
+r870_shell $B $M\r870_shell.h R870Shell 0 10 450 12246 0 0 mirror=0

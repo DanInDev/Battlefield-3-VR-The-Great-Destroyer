@@ -42,7 +42,7 @@ inline constexpr int kDepthBeltBones = 4, kDepthHandle = 4, kDepthSpout = 5, kDe
 // 0.6 a shot, -0.2 to 0.2 sideways, 10, 12; zoomed 0.5 and 1.5; crouched 4 and 5; prone 3 and 4; its vaults "?", taken as its base, as the ACR's and the
 // M27's matched), at 560 m/s (the PKP's speed too). Its name in the held guns' (gunprofile.h kNames "m60"); its collision shape made on the player's PC
 // once it's held (shapemake.h), its loose body in gunbodies.h (gunbodyfit, from build\m60live).
-inline constexpr size_t kSpreadRow = 33;  // after the M39 EMR's (32): skin.cpp asserts it is the table's last
+inline constexpr size_t kSpreadRow = 35;  // after the M39 EMR's (34): skin.cpp asserts it is the table's last
 inline constexpr float kSpeed = 560.0f;
 inline constexpr const char* kShape = "m60";
 
@@ -69,7 +69,7 @@ inline constexpr handmag::BeltGun kBelt{{0.0792f, 0.392f}, 102.6f * 3.14159265f 
                                         {0.0988f, 0.0154f, 0.3209f},
                                         {{-0.0032f, -0.0497f, 0.0368f, -0.0506f}, {-0.0002f, -0.0581f, 0.0255f, -0.0688f}, {0.0014f, -0.0672f, 0.0159f, -0.0899f},
                                          {-0.0005f, -0.0779f, 0.0034f, -0.0915f}, {}},
-                                        0.2984f, {}, false, nullptr, false, 4};
+                                        0.2984f, {}, false, nullptr, false, 0.0f, 4};
 // Its box's way off and on (src/magposes/m60_way.h, tools/boxway.cpp on the game's own reload).
 inline constexpr handmag::BoxWay kWay{magposes::kM60WayOff, static_cast<int>(std::size(magposes::kM60WayOff)), magposes::kM60WayFree, magposes::kM60WayOn,
                                       static_cast<int>(std::size(magposes::kM60WayOn))};

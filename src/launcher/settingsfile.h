@@ -107,7 +107,7 @@ inline const std::vector<Entry>& Catalog() {
         add({"DESKTOP WINDOW", "window", "vsync", "Desktop vsync", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "The desktop window waits for the monitor's refresh. The headset never does."});
         // ---- Campaign world ----
-        add({"CAMPAIGN WORLD", "world", "corpse_seconds", "Bodies stay", Kind::kNumber, "600", 1, 100000, 30, true, "s", {},
+        add({"CAMPAIGN WORLD", "world", "corpse_seconds", "Bodies stay", Kind::kNumber, "0", 1, 100000, 30, true, "s", {},
              "Campaign: seconds a dead soldier's body stays. 0 = the game's own (15 s for most)."});
         add({"CAMPAIGN WORLD", "world", "pickups", "Dropped guns", Kind::kChoice, "0", 0, 0, 0, false, "",
              {{"0", "Off"}, {"1", "The game's pickup"}, {"2", "Take by hand"}},

@@ -24,7 +24,7 @@ inline constexpr int kBoltBone = 0, kSlideBone = 1, kTriggerBone = 2, kFrameBone
 inline constexpr int kDepthFrame = 0, kDepthShell = 1, kDepthBolt = 2, kDepthSlide = 3;
 inline constexpr float kSlideRest[3] = {0.0f, 0.0f, 0.2656f}, kBoltRest[3] = {0.0f, -0.0408f, 0.2140f}, kShellRest[3] = {0.0f, 0.1782f, 0.3795f};
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 300 m/s. Its two vaults aren't in it: 4, read in the client's memory.
-inline constexpr size_t kSpreadRow = 58;
+inline constexpr size_t kSpreadRow = 60;
 inline constexpr float kSpeed = 300.0f;
 inline constexpr const char* kShape = "spas";
 
@@ -72,6 +72,8 @@ inline constexpr shellload::Gun kShells = {
     0.26f,
     0.02f,
     0.66f,
+    {},
+    {},
     magposes::kSpasShellInGlove,
     magposes::kSpasShellFingers,
 };

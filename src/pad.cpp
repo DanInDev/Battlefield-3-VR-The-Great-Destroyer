@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <utility>
 
 #include "camera.h"
 #include "config.h"
@@ -20,6 +21,7 @@
 #include "latepad.h"
 #include "log.h"
 #include "padmath.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -40,8 +42,14 @@ std::atomic<unsigned> g_rumbleCalls{0}, g_rumbleOn{0};  // (the log's: calls, an
 std::atomic<SHORT> g_x{0}, g_y{0};
 std::atomic<WORD> g_triggers{0};  // a vehicle's: the left trigger in the low byte, the right in the high; let go with the stick
 std::atomic<ULONGLONG> g_setAt{0};  // when the mod last set the stick (it lets go if that stops)
-std::atomic<SHORT> g_lookX{0}, g_lookY{0};
-std::atomic<ULONGLONG> g_lookAt{0};  // (the right stick's the same)
+std::atomic<SHORT> g_seatX{0}, g_seatY{0};
+std::atomic<ULONGLONG> g_seatAt{0};  // (the right stick's the same)
+// The right stick (SetLook: Going Hunting's jet seats), and when it was last set (put in only within 250 ms of it).
+std::atomic<SHORT> g_rx{0}, g_ry{0};
+std::atomic<ULONGLONG> g_lookAt{0};
+// Thunder Run's tank (SetTank): the left trigger, the right, the left stick's X, the right stick, and when they were last set.
+std::atomic<int> g_tank[5];
+std::atomic<ULONGLONG> g_tankAt{0};
 // Buttons held on controller 0 for a while (PressButtons): the game's own actions that only a pad has (its keyboard has
 // no key for the grenade launcher under the rifle: the user's profile binds ConceptSwitchToGrenadeLauncher on the pad only).
 std::atomic<WORD> g_buttons{0};
@@ -82,9 +90,17 @@ constexpr ULONGLONG kLateAfter = 700;  // never asked for since the stick was wa
 bool Active() {
     return GetTickCount64() - g_setAt.load(std::memory_order_relaxed) < 250;
 }
-bool LookActive() {
-    const ULONGLONG at = g_lookAt.load(std::memory_order_relaxed);
+bool SeatLookActive() {
+    const ULONGLONG at = g_seatAt.load(std::memory_order_relaxed);
     return at && GetTickCount64() - at < 250;
+}
+
+bool TankActive() {
+    return GetTickCount64() - g_tankAt.load(std::memory_order_relaxed) < 250;
+}
+
+bool LookActive() {
+    return GetTickCount64() - g_lookAt.load(std::memory_order_relaxed) < 250;
 }
 
 // How the game comes to read a controller at all (bf3.exe 1.6, read 2026-11-02): as it starts, IDirectInput8::EnumDevices
@@ -230,6 +246,121 @@ void EndLate() {
     }
 }
 
+// ---- The mod in late ----
+// The game makes that list once, as it starts, and on many a PC the mod gets in after it (three players' reports, 2026-12-26): no pad then, walking on
+// W/A/S/D, never quite straight, and "only zoom works" in Going Hunting's camera, whose aim goes through the pad alone (Thunder Run's turret too).
+// A pad put in later does as well. Once a frame, on the thread that reads its input, the game asks whether it has a pad (kInputFrame: a pointer in its
+// pad's object, 0x120 on) and reads it. That pointer it looks up once, as it starts (kFindPad): the first of its list (kDevices gives it) that's neither
+// its keyboard nor its mouse. So before the first frame the mod sees: a list with no XInput pad gets controller 0, controller 0 goes before another kind
+// of controller (a joystick, a wheel, a PlayStation pad: read by DirectInput, the mod's sticks not in them), and the game looks it up again.
+// The two builds' addresses are named here, not in gamebuild1210.h (that table is generated); the code is the same in both.
+struct InputAt {
+    uintptr_t frame, find, devices;
+};
+constexpr InputAt kInputOriginal{0x00FCE490, 0x00FDB620, 0x00FDA710}, kInput1210{0x00CED420, 0x00CFA6A0, 0x00CF9790};
+constexpr uint8_t kFrameStart[] = {0x83, 0xEC, 0x0C, 0x53, 0x55, 0x56, 0x8B, 0xF1, 0x8D, 0x6E, 0x04, 0x57, 0x8B, 0xBE, 0x9C, 0x01};
+constexpr size_t kFrameAsks = 0x6E;                                              // cmp [the pad's pointer], 0
+constexpr uint8_t kDevicesStart[] = {0xB8, 0x01, 0x00, 0x00, 0x00, 0x84, 0x05};  // mov eax, 1; test [made], al
+constexpr uint32_t kPadPointer = 0x120;                                          // in the pad's object
+constexpr size_t kListBegin = 0x04, kListEnd = 0x08, kKeyboard = 0x18, kMouse = 0x1C;  // in what kDevices gives (the callback's reference)
+constexpr size_t kPadTableNamed = 0x72;                                          // in the callback: mov [eax], the pad object's table
+using DevicesFn = void*(__cdecl*)();
+using FindPadFn = bool(__cdecl*)();
+using InputFrameFn = void(__fastcall*)(void* self, void* edx, float seconds, int again);
+DevicesFn g_devices = nullptr;
+FindPadFn g_findPad = nullptr;
+InputFrameFn g_inputFrame = nullptr;
+void* const* g_gamePad = nullptr;      // the game's pointer to its pad
+const uint8_t* g_devicesMade = nullptr;  // its list is made (bit 0)
+std::atomic<int> g_inputHook{0};       // 0 not looked at yet, 1 on, -1 not to be had
+bool g_padSeen = false;                // (the thread that reads the game's input)
+
+// Controller 0's pad object, first in the list but for the keyboard and the mouse (put before another kind of controller); null: none there.
+void* PadFirst(uint8_t* manager, const uint8_t* callback) {
+    if (callback[kPadTableNamed] != 0xC7 || callback[kPadTableNamed + 1] != 0x00)
+        return nullptr;
+    const uint32_t table = *reinterpret_cast<const uint32_t*>(callback + kPadTableNamed + 2);
+    void** const begin = *reinterpret_cast<void***>(manager + kListBegin);
+    void** const end = *reinterpret_cast<void***>(manager + kListEnd);
+    const void* const keyboard = *reinterpret_cast<void* const*>(manager + kKeyboard);
+    const void* const mouse = *reinterpret_cast<void* const*>(manager + kMouse);
+    if (!begin || end < begin || end - begin > 64)
+        return nullptr;
+    void** first = nullptr;
+    void** ours = nullptr;
+    for (void** d = begin; d != end; ++d) {
+        if (!*d || *d == keyboard || *d == mouse)
+            continue;
+        first = first ? first : d;
+        const uint32_t* const object = static_cast<const uint32_t*>(*d);
+        if (!ours && object[0] == table && object[1] == 0)
+            ours = d;
+    }
+    if (!ours)
+        return nullptr;
+    if (ours != first) {
+        std::swap(*first, *ours);
+        Log("Pad: another kind of controller stood first in the game's list (a joystick, a wheel, a PlayStation pad): controller 0 goes before it, the "
+            "mod's sticks are read");
+    }
+    return *first;
+}
+
+void PadIn() {
+    if (!(*g_devicesMade & 1))
+        return;  // (its list not made yet: asked again next frame)
+    g_padSeen = true;
+    auto* const manager = static_cast<uint8_t*>(g_devices());
+    auto* const callback = static_cast<uint8_t*>(gamebuild::Ptr(kPadCallback));
+    if (!manager)
+        return;
+    if (*reinterpret_cast<const int*>(manager + kManagerPads) <= 0) {
+        Log("Pad: the game had looked for its controllers before the mod was in: controller 0 goes into its list now");
+        AddController(callback, manager);
+    }
+    const void* const ours = PadFirst(manager, callback);
+    if (!ours || *g_gamePad == ours)
+        return;
+    g_findPad();
+    Log("Pad: the game looked for its pad again: %s", *g_gamePad == ours ? "it's controller 0, so the sticks are read" : "it still has another");
+}
+
+void __fastcall InputFrame(void* self, void* edx, float seconds, int again) {
+    if (!g_padSeen)
+        PadIn();
+    g_inputFrame(self, edx, seconds, again);
+}
+
+// From the picture's thread, till the game's build is known.
+void HookInput() {
+    if (!gamebuild::Known())
+        return;
+    const InputAt at = gamebuild::Current() == gamebuild::kOriginal ? kInputOriginal : gamebuild::Current() == gamebuild::kUpdate1210 ? kInput1210 : InputAt{};
+    uint8_t frame[kFrameAsks + 7], find[6], devices[sizeof(kDevicesStart) + 4];
+    bool there = at.frame && camera::SafeRead(at.frame, frame, sizeof(frame)) && camera::SafeRead(at.find, find, sizeof(find)) &&
+                 camera::SafeRead(at.devices, devices, sizeof(devices)) && !std::memcmp(frame, kFrameStart, sizeof(kFrameStart)) &&
+                 frame[kFrameAsks] == 0x83 && frame[kFrameAsks + 1] == 0x3D && frame[kFrameAsks + 6] == 0x00 && find[0] == 0xB9 && find[5] == 0xE9 &&
+                 !std::memcmp(devices, kDevicesStart, sizeof(kDevicesStart));
+    uint32_t pointer = 0, object = 0, made = 0;
+    if (there) {
+        std::memcpy(&pointer, frame + kFrameAsks + 2, 4);
+        std::memcpy(&object, find + 1, 4);
+        std::memcpy(&made, devices + sizeof(kDevicesStart), 4);
+        there = object + kPadPointer == pointer;  // (the pad the frame asks for is the one the look-up finds)
+    }
+    if (there) {
+        g_devices = reinterpret_cast<DevicesFn>(at.devices);
+        g_findPad = reinterpret_cast<FindPadFn>(at.find);
+        g_gamePad = reinterpret_cast<void* const*>(static_cast<uintptr_t>(pointer));
+        g_devicesMade = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(made));
+        void* const target = reinterpret_cast<void*>(at.frame);
+        there = MH_CreateHook(target, reinterpret_cast<void*>(&InputFrame), reinterpret_cast<void**>(&g_inputFrame)) == MH_OK && MH_EnableHook(target) == MH_OK;
+    }
+    g_inputHook = there ? 1 : -1;
+    Log("Pad: the game's look at its pad %s", there ? "hooked: controller 0 is its pad, however late the mod came in"
+                                                    : "isn't where it was: controller 0 is its pad only if the mod came in early");
+}
+
 BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM out) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -253,27 +384,51 @@ DWORD WINAPI GetState(DWORD index, XINPUT_STATE* state) {
     if (!g_polled.exchange(true))
         Log("Pad: the game reads controller 0; walking goes through its left stick");
     const bool active = Active();
+    const bool look = LookActive();
     const WORD buttons = ButtonsNow();
     static WORD s_buttonsWere = 0;
     if (buttons != s_buttonsWere) {
         s_buttonsWere = buttons;
         ++g_packet;
     }
-    const bool looking = LookActive();
-    if (!active && !buttons && !looking && result == ERROR_SUCCESS)
-        return result;  // a real controller, the mod's stick not in use
+    const bool looking = SeatLookActive();
+    static bool s_lookWas = false;
+    if (look != s_lookWas) {
+        s_lookWas = look;
+        ++g_packet;  // (the right stick put in, or given back: a new state for the game to read)
+    }
+    const bool tank = TankActive();
+    static bool s_tankWas = false;
+    if (tank != s_tankWas) {
+        s_tankWas = tank;
+        ++g_packet;
+    }
+    if (!active && !look && !tank && !looking && !buttons && result == ERROR_SUCCESS)
+        return result;  // a real controller, the mod's sticks not in use
     if (result != ERROR_SUCCESS)
-        std::memset(state, 0, sizeof(*state));  // no controller there: only the mod's stick
+        std::memset(state, 0, sizeof(*state));  // no controller there: only the mod's sticks
     state->dwPacketNumber = g_packet.load(std::memory_order_relaxed);
     state->Gamepad.sThumbLX = active ? g_x.load(std::memory_order_relaxed) : SHORT{0};
     state->Gamepad.sThumbLY = active ? g_y.load(std::memory_order_relaxed) : SHORT{0};
     if (looking) {
-        state->Gamepad.sThumbRX = g_lookX.load(std::memory_order_relaxed);
-        state->Gamepad.sThumbRY = g_lookY.load(std::memory_order_relaxed);
+        state->Gamepad.sThumbRX = g_seatX.load(std::memory_order_relaxed);
+        state->Gamepad.sThumbRY = g_seatY.load(std::memory_order_relaxed);
     }
     const WORD triggers = active ? g_triggers.load(std::memory_order_relaxed) : WORD{0};
     state->Gamepad.bLeftTrigger = std::max(state->Gamepad.bLeftTrigger, static_cast<BYTE>(triggers & 0xFF));
     state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, static_cast<BYTE>(triggers >> 8));
+    if (look) {
+        state->Gamepad.sThumbRX = g_rx.load(std::memory_order_relaxed);
+        state->Gamepad.sThumbRY = g_ry.load(std::memory_order_relaxed);
+    }
+    if (tank) {
+        state->Gamepad.bLeftTrigger = std::max(state->Gamepad.bLeftTrigger, static_cast<BYTE>(g_tank[0].load(std::memory_order_relaxed)));
+        state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, static_cast<BYTE>(g_tank[1].load(std::memory_order_relaxed)));
+        state->Gamepad.sThumbLX = static_cast<SHORT>(g_tank[2].load(std::memory_order_relaxed));
+        state->Gamepad.sThumbLY = 0;
+        state->Gamepad.sThumbRX = static_cast<SHORT>(g_tank[3].load(std::memory_order_relaxed));
+        state->Gamepad.sThumbRY = static_cast<SHORT>(g_tank[4].load(std::memory_order_relaxed));
+    }
     state->Gamepad.wButtons |= buttons;
     return ERROR_SUCCESS;
 }
@@ -400,6 +555,10 @@ Real RealPressed() {
 }
 
 void KeepGlobalInput() {
+    // (Together mode: VU reads its own input there, and a late controller is AddLate's, below.)
+    const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+    if (!together && g_inputHook.load(std::memory_order_relaxed) == 0)
+        HookInput();
     static ULONGLONG s_next = 0;
     const ULONGLONG now = GetTickCount64();
     if (now < s_next)
@@ -506,7 +665,7 @@ static float DeadZone() {
     return s_dead;
 }
 
-bool SetLook(float x, float y) {
+bool SetSeatLook(float x, float y) {
     if (!g_tried)
         g_hooked = Hook();
     if (!g_hooked)
@@ -514,12 +673,50 @@ bool SetLook(float x, float y) {
     float px = 0.0f, py = 0.0f;
     padmath::Stick(x, y, DeadZone(), px, py);
     const SHORT sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
-    if (g_lookX.exchange(sx) != sx || g_lookY.load() != sy)
+    if (g_seatX.exchange(sx) != sx || g_seatY.load() != sy)
         ++g_packet;
-    g_lookY = sy;
+    g_seatY = sy;
     const ULONGLONG now = GetTickCount64(), readAt = g_readAt.load(std::memory_order_relaxed);
-    g_lookAt = now;
+    g_seatAt = now;
     return readAt && now - readAt < kReadWithin;
+}
+
+bool SetLook(short x, short y) {
+    if (!g_tried)
+        g_hooked = Hook();
+    if (!g_hooked)
+        return false;
+    const SHORT sx = x < -32767 ? SHORT{-32767} : x, sy = y < -32767 ? SHORT{-32767} : y;
+    if (sx != g_rx.load() || sy != g_ry.load()) {
+        g_rx = sx;
+        g_ry = sy;
+        ++g_packet;
+    }
+    if (GetTickCount64() - g_lookAt.load() >= 250)
+        Log("Pad: the jet's seat: the right stick goes in as controller 0's right stick");
+    g_lookAt = GetTickCount64();
+    return true;
+}
+
+bool SetTank(unsigned char lt, unsigned char rt, short steer, short rx, short ry, bool on) {
+    if (!on) {
+        g_tankAt = 0;
+        return g_hooked;
+    }
+    if (!g_tried)
+        g_hooked = Hook();
+    if (!g_hooked)
+        return false;
+    const int given[5] = {lt, rt, steer, rx, ry};
+    bool changed = false;
+    for (int i = 0; i < 5; ++i)
+        changed |= g_tank[i].exchange(given[i], std::memory_order_relaxed) != given[i];
+    if (changed)
+        ++g_packet;
+    if (!TankActive())
+        Log("Pad: the tank's seat: the left stick goes in as controller 0's triggers and its left stick's X, the right one as its right stick");
+    g_tankAt = GetTickCount64();
+    return true;
 }
 
 bool SetMove(float x, float y, bool vehicle) {
@@ -579,7 +776,7 @@ bool SetMove(float x, float y, bool vehicle) {
     const ULONGLONG quiet = now - std::max(readAt, s_since);
     // (The mod come in after the game's look for controllers, as in a VU client: it has none to read, and telling it the devices changed adds none.)
     static bool s_lateTried = false;
-    if (!read && !readAt && quiet >= kLateAfter && !s_lateTried) {
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !read && !readAt && quiet >= kLateAfter && !s_lateTried) {
         s_lateTried = true;
         AddLate();
     }

@@ -7,9 +7,12 @@
 namespace pickrules {
 
 // The gun's drawn pose (its third-person mesh's model -> the world) from the pickup's transform (16 floats: rows right, up, forward, translation) and its
-// gun's PickupSettings, as the client draws it at rest (0084A7C0): turned in its own axes by y, then x, then z (degrees), then moved by the offset in
+// gun's PickupSettings, as the client draws one the level laid out (0084A7C0): turned in its own axes by y, then x, then z (degrees), then moved by the offset in
 // the world. A number not finite: false.
 bool DrawnPose(const float* gameTransform16, const float* offset3, const float* rotationDegrees3, float* out12);
+// And back: the pickup's transform whose gun DrawnPose puts there (a gun given up lies where it was let go of, in the game's own pickup: pickups.cpp's
+// swap). Its rows' fourth numbers 0 0 0 1. False, nothing written: a number not finite, or a pose that isn't a plain turn (within 1 per cent).
+bool PickupFor(const float* drawn12, const float* offset3, const float* rotationDegrees3, float* out16);
 
 // A pickup's countdown by the policy. seconds: 0 the game's own, -1 never, N > 0 that long. own: it holds a gun that left the player's slots; then
 // ownSeconds is the policy unless it's 0 (-1 never, N). unseen: kept while in view. rate: seconds of its countdown a second as last measured between
@@ -446,21 +449,26 @@ inline void Mul3(const double* a, const double* b, double* out) {
         for (int c = 0; c < 3; ++c)
             out[3 * r + c] = a[3 * r] * b[c] + a[3 * r + 1] * b[3 + c] + a[3 * r + 2] * b[6 + c];
 }
+// The client's three turns as it builds them (rows, a point times them; cos and sin of degrees x pi / 180): y (00428D30) rows (c 0 -s) (0 1 0)
+// (s 0 c), x (00557AA0) rows (1 0 0) (0 c s) (0 -s c), z (00557B50) rows (c s 0) (-s c 0) (0 0 1).
+inline void Turns(const float* rotationDegrees3, double* ry, double* rx, double* rz) {
+    const double toRadians = 3.14159274101257 / 180.0;  // the game's pi (0206EBE0) over its 180 (0206EBD8)
+    const double ax = rotationDegrees3[0] * toRadians, ay = rotationDegrees3[1] * toRadians, az = rotationDegrees3[2] * toRadians;
+    const double cx = std::cos(ax), sx = std::sin(ax), cy = std::cos(ay), sy = std::sin(ay), cz = std::cos(az), sz = std::sin(az);
+    const double y[9] = {cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy};
+    const double x[9] = {1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx};
+    const double z[9] = {cz, sz, 0.0, -sz, cz, 0.0, 0.0, 0.0, 1.0};
+    std::memcpy(ry, y, sizeof(y)), std::memcpy(rx, x, sizeof(x)), std::memcpy(rz, z, sizeof(z));
+}
 }  // namespace detail
 
-// The client's three turns as it builds them (rows, a point times them; cos and sin of degrees x pi / 180): y (00428D30) rows (c 0 -s) (0 1 0)
-// (s 0 c), x (00557AA0) rows (1 0 0) (0 c s) (0 -s c), z (00557B50) rows (c s 0) (-s c 0) (0 0 1). Each is put before the transform in turn, so
-// the drawn rows are Rz Rx Ry M; the offset is then added to the translation.
+// Each turn is put before the transform in turn, so the drawn rows are Rz Rx Ry M; the offset is then added to the translation.
 inline bool DrawnPose(const float* gameTransform16, const float* offset3, const float* rotationDegrees3, float* out12) {
     if (!gameTransform16 || !offset3 || !rotationDegrees3 || !out12 || !detail::Finite(gameTransform16, 16) || !detail::Finite(offset3, 3) ||
         !detail::Finite(rotationDegrees3, 3))
         return false;
-    const double toRadians = 3.14159274101257 / 180.0;  // the game's pi (0206EBE0) over its 180 (0206EBD8)
-    const double ax = rotationDegrees3[0] * toRadians, ay = rotationDegrees3[1] * toRadians, az = rotationDegrees3[2] * toRadians;
-    const double cx = std::cos(ax), sx = std::sin(ax), cy = std::cos(ay), sy = std::sin(ay), cz = std::cos(az), sz = std::sin(az);
-    const double ry[9] = {cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy};
-    const double rx[9] = {1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx};
-    const double rz[9] = {cz, sz, 0.0, -sz, cz, 0.0, 0.0, 0.0, 1.0};
+    double ry[9], rx[9], rz[9];
+    detail::Turns(rotationDegrees3, ry, rx, rz);
     double m[9];
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 3; ++c)
@@ -479,6 +487,41 @@ inline bool DrawnPose(const float* gameTransform16, const float* offset3, const 
     if (!detail::Finite(out, 12))
         return false;
     std::memcpy(out12, out, sizeof(out));
+    return true;
+}
+
+// The drawn rows A = Rz Rx Ry M: M = (Rz Rx Ry)' A.
+inline bool PickupFor(const float* drawn12, const float* offset3, const float* rotationDegrees3, float* out16) {
+    if (!drawn12 || !offset3 || !rotationDegrees3 || !out16 || !detail::Finite(drawn12, 12) || !detail::Finite(offset3, 3) ||
+        !detail::Finite(rotationDegrees3, 3))
+        return false;
+    double a[9];
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c)
+            a[3 * r + c] = drawn12[4 * c + r];  // (its columns: the model's axes, the rows here)
+    for (int i = 0; i < 3; ++i)
+        for (int j = i; j < 3; ++j) {
+            const double dot = a[3 * i] * a[3 * j] + a[3 * i + 1] * a[3 * j + 1] + a[3 * i + 2] * a[3 * j + 2];
+            if (!(std::fabs(dot - (i == j ? 1.0 : 0.0)) <= 0.02))
+                return false;
+        }
+    const double turned[3] = {a[1] * a[5] - a[2] * a[4], a[2] * a[3] - a[0] * a[5], a[0] * a[4] - a[1] * a[3]};
+    if (!(turned[0] * a[6] + turned[1] * a[7] + turned[2] * a[8] > 0.0))
+        return false;  // (mirrored)
+    double ry[9], rx[9], rz[9], xy[9], t[9];
+    detail::Turns(rotationDegrees3, ry, rx, rz);
+    detail::Mul3(rx, ry, xy);
+    detail::Mul3(rz, xy, t);
+    float out[16] = {};
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c)
+            out[4 * r + c] = static_cast<float>(t[r] * a[c] + t[3 + r] * a[3 + c] + t[6 + r] * a[6 + c]);
+        out[12 + r] = drawn12[4 * r + 3] - offset3[r];
+    }
+    out[15] = 1.0f;
+    if (!detail::Finite(out, 16))
+        return false;
+    std::memcpy(out16, out, sizeof(out));
     return true;
 }
 

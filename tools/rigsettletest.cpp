@@ -24,6 +24,10 @@
 //   s11 the palms still 3 cm off their rest: not by its grips; the stay of kStillFor as before
 //   s12 a paused game at its grips settles (what's left of a raise is under kHome); paused off them never
 //   s13 a rest with no number (NaN) is no rest: the stay as before
+// The AKS-74u's first draw in a launch with the left controller not tracked (2026-12-16 23:33:32, the film r5_switch_a): the game's own left arm, the one
+// drawn then, two metres ahead of the gun for 0.19 s.
+//   s14 the game's left hand two metres off is away, with its rest known or not, till settled; on its rest, 30 cm off it in the raise and on a reload's way
+//       to the pouch (0.8 m) it isn't; no number is away; settled, never
 // Usage: rigsettletest. Reads the sources only (s8).
 
 #include "../src/rigsettle.h"
@@ -319,6 +323,22 @@ bool Read(const char* path, std::string& out) {
     return true;
 }
 
+// s14
+void LeftNotThereYet() {
+    const float rest[3] = {0.003f, -0.035f, 0.517f};  // (the AKS-74u's)
+    const float far2[3] = {-0.30f, 1.10f, 2.20f}, raise[3] = {0.05f, -0.30f, 0.40f}, pouch[3] = {0.10f, -0.50f, -0.10f};
+    const float none[3] = {std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f};
+    rigsettle::State s;
+    Check(rigsettle::LeftAway(s, far2, rest) && rigsettle::LeftAway(s, far2), "s14 two metres off the gun: away, its rest known or not");
+    Check(!rigsettle::LeftAway(s, rest, rest) && !rigsettle::LeftAway(s, rest) && !rigsettle::LeftAway(s, raise, rest) && !rigsettle::LeftAway(s, raise),
+          "s14 on its rest, and 30 cm off it in the raise: there");
+    Check(!rigsettle::LeftAway(s, pouch, rest) && !rigsettle::LeftAway(s, pouch), "s14 on a reload's way to the pouch: there");
+    Check(rigsettle::LeftAway(s, none, rest) && rigsettle::LeftAway(s, none) && rigsettle::LeftAway(s, far2, none) && !rigsettle::LeftAway(s, raise, none),
+          "s14 no number is away; a rest with no number is no rest");
+    s.settled = true;
+    Check(!rigsettle::LeftAway(s, far2, rest) && !rigsettle::LeftAway(s, none), "s14 settled: never away");
+}
+
 void Wiring() {
     std::string skin, hands;
     if (!Read("src\\skin.cpp", skin) || !Read("src\\hands.cpp", hands)) {
@@ -338,6 +358,12 @@ void Wiring() {
         {&skin, "if (!g_rigFrozen && !g_rigSettle.still)"},
         {&skin, "const RigSet& rig = g_rigFrozen ? g_rigRest : g_rigNow;"},
         {&skin, "rigsettle::Forget(g_rigSettle);"},
+        {&skin, "const bool gameLeft = !leftFree && t.gun && t.rightOnPistol && !t.stowed && !t.leftHidden && !RigLeftAway(rig);"},
+        {&skin, "rigsettle::LeftAway(g_rigSettle, palm, known ? rest[1] : nullptr);"},
+        // (A hand not known yet counts as away, and once a draw of a frame has left it out every later draw of that frame does, either eye's: s14's rule
+        // for a hand with no number, the frame's own latch.)
+        {&skin, "float palm[3] = {std::nanf(\"\"), std::nanf(\"\"), std::nanf(\"\")}, rest[2][3];"},
+        {&skin, "return away || s_leftOutIn == frame;"},
         {&hands, "const bool gripUnknown = lp && onGrip && !(g_haveRightGrip && g_rightGripFor == g_profile.id);"},
         {&hands, "g_rightBlend = (onGrip && !gripUnknown) || wantGuard ?"},
         {&hands, "if (!freetune::RightPose() && !gripUnknown) {"},
@@ -387,6 +413,7 @@ int main() {
     Paused();
     Glove();
     Grips();
+    LeftNotThereYet();
     Wiring();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;

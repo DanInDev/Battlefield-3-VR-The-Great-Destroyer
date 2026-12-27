@@ -11,7 +11,11 @@
 #include <vector>
 
 #include "config.h"
+#include "lightbutton.h"
+#include "gundetail.h"
 #include "log.h"
+#include "seatinputs.h"
+#include "sounds.h"
 
 namespace {
 
@@ -92,6 +96,8 @@ keybind::Kept Take(const std::wstring& path, keybind::Kept last) {
     static bool s_everRead = false;  // (a read has been taken before: the next one's the file changed, or read again)
     std::vector<char> text;
     const bool read = ReadText(path, text);
+    sounds::ReadProfile(text.data(), read ? text.size() : 0);  // (the game's own sound volume: handlevels.h)
+    seatinputs::ReadProfile(text.data(), read ? text.size() : 0);  // (... and its mouse sensitivity for vehicles: seatmouse.h)
     const bool there = read || StampOf(path).there;
     const keybind::Table* was = g_current.load();
     const bool players = was && was->bindings.read && was->bindings.lines > 0;
@@ -114,7 +120,8 @@ keybind::Kept Take(const std::wstring& path, keybind::Kept last) {
     const char* again = last != keybind::Kept::kNo ? ", read again" : s_everRead ? ", changed in the game" : "";
     s_everRead = s_everRead || read;
     char said[1600];
-    const int n = keybind::Describe(*t, said, sizeof(said));
+    // (The fire mode's key is pressed with weapon.txt "fireselect 1" alone, the light's with "lightbutton": without them a player's own key for either is no news.)
+    const int n = keybind::Describe(*t, said, sizeof(said), gundetail::FireSelect() ? 0u : 1u << keybind::kFireMode, lightbutton::Mode() > 0);
     if (!read) {
         Log("Keys: the game's settings file (Documents\\Battlefield 3\\settings\\PROF_SAVE_profile) %s: the mod presses the game's default keys "
             "(crouch X, prone Z, use E, reload R, jump Space)",

@@ -13,8 +13,8 @@
 // measured (its rest on the game's palm and its slash's path) and approved by that look (HoldReady), the one row input.cpp's line names the first time
 // the knife comes up; "knifehand 0" brings back the old way (the player's own empty hands, the knife not drawn: emptyhands.h). The swing (knifeswing.h)
 // still goes by the controller's own speed and place, its speed a seated guess, off by default till a recording fills the swing's row. Dima's machete
-// (Comrades) has its own rows after the knife's (docs/research/knife.md section 9): measured 2026-12-09 in the game, its grip fitted on his own hand,
-// NOT approved yet: kMacheteApproval is the one switch that puts it in the hand for every player (weapon.txt "machetehand 1" films it before).
+// (Comrades) has its own rows after the knife's (docs/research/knife.md section 9): measured 2026-12-09 in the game, a fist of its own fitted round its
+// handle (2026-12-16), approved by the owner (kMacheteApproval, the one switch that puts it in the hand for every player; weapon.txt "machetehand 0": never).
 
 namespace kniferows {
 
@@ -233,15 +233,14 @@ static_assert(GripHolds(), "kGrip: every finger's middle and last segments on th
 // makes it, paired as DrawKnifePart pairs: the row read before the machete's colour draw in the same frame): 860 frames of 860, 306 of them idle
 // before the slash. What it shows: the game holds the machete with the knife's own animation. On the palm its rest is the knife's kHold within
 // 0.062 mm and 0.000 degrees, and its fingers kHoldHand's within 0.001 mm and 0.028 degrees (the wrist 37 and the cuff 44 differ 1-1.6 mm: the arm's,
-// not the hand on the handle). Its rows are its own all the same (tools/knifegrip.cpp --machete prints them: its rest, its slash, its hand), and its
-// grip is fitted on Dima's own hand and the machete's own handle, thicker than the knife's (kMacheteGrip below).
+// not the hand on the handle). Its rows are its own all the same (tools/knifegrip.cpp --machete prints them: its rest, its slash, its hand), and what's
+// drawn in the hand is a fist round the machete's own handle, thicker than the knife's (kMacheteFist below).
 //
-// THE ONE SWITCH: kMacheteApproval. Null: not approved (the owner hasn't seen it in the headset yet), and with no weapon.txt line the machete is the
+// THE ONE SWITCH: kMacheteApproval, set since 2026-12-23. Null: not approved, and with no weapon.txt line the machete is the
 // game's own as before (Dima's own empty hands at the controllers with it up, its draws left out: skin.cpp's MacheteOnDima; the rib cage refuses it,
-// said). weapon.txt "machetehand 1" draws it in the hand that holds it for the films whatever this says; "machetehand 0" never. Once the owner has
-// looked at the pictures (docs/research/knife.md 9.4) his words go here (who, when, what he saw): the machete in the hand for every player, drawn,
-// taken and put back at the left rib cage as the knife.
-constexpr const char* kMacheteApproval = nullptr;
+// said). weapon.txt "machetehand 1" draws it in the hand that holds it whatever this says; "machetehand 0" never. With it set (who, when, what they saw:
+// docs/research/knife.md 9.4) the machete is in the hand for every player, drawn, taken and put back at the left rib cage as the knife.
+constexpr const char* kMacheteApproval = "the owner, 2026-12-17 and 2026-12-22: Comrades played whole with the machete in a fist by its own rows, up, drawn and put back at the left rib cage";
 // The game's own hold on the machete, as kHold's on the knife (its frame on the game's right palm, the palm's middle on it, its tip in the hand, the
 // farthest it went on the palm through the first slash): the recording's 306 idle frames' mean, on the palm within 0.077 mm and 0.028 degrees of it.
 constexpr Hold kMacheteHold = {true,
@@ -313,35 +312,94 @@ inline constexpr float kMacheteHoldHand[22][12] = {
     {-0.442047f, 0.267747f, 0.856099f, -1.293203f, 0.642255f, -0.571789f, 0.510456f, 1.869031f, 0.626182f, 0.775480f, 0.080796f, -0.234386f},  // 43
     {0.893607f, -0.393527f, -0.215877f, 0.421498f, 0.434309f, 0.879514f, 0.194503f, 0.324803f, 0.113325f, -0.267567f, 0.956852f, 0.364455f},  // 44
 };
-// The game's own hold on the machete made firmer, as kGrip on the knife: fitted by tools/knifegrip.cpp --machete on Dima's own right hand from the
-// game's files (characters/arms/arms1p_ru/arms1p_rus_mesh: his gloves' draw 9684 from 6759 and his bare fingers' 4890 from 16443, the hand drawn on his
-// levels, at its own width, the fingers whole), the machete's own mesh (weapons/machete/machete_1p_mesh) and the idle hold above. What the game's own
-// hold has (before): the handle, thicker than the knife's, through the base of the fingers, the palm 15.6 mm and the fingers' first segments 10-14 mm
-// into it (inside the fist, unseen: the knife's 10 and 7-10), the four fingers' middle and last segments from 5 mm into it to 6 mm off it, and the
-// thumb 11 mm through the pommel's end. Made firmer: the four fingers' middle and last segments on the handle within 1 mm, their first segments no
-// deeper than the game's own less 1 mm (the little finger's 0.14 mm deeper); the thumb's base turned 36 degrees (the knife's stays the game's; on the
-// machete the thumb can't reach the handle without it: bent at its other two joints alone it stood out of the fist) and its middle and last segments on
-// the handle within 1 mm, over the pommel's side; the palm no deeper (15.2 mm: the thumb's base turned moves the skin at its root half a millimetre
-// out). The guard (y -0.0651 to -0.0594) clear: the nearest skin 21.2 mm from it, no vertex of the hand inside it, before and after.
-// knifehandtest MA6 measures it again on the same meshes (SKIP without them).
-constexpr Grip kMacheteGrip = {
-    {{-36.00f, 13.75f, 26.25f}, {-7.50f, 3.50f, 1.25f}, {0.00f, 1.00f, 0.50f}, {1.25f, 8.50f, 0.00f}, {-6.25f, 10.00f, 23.75f}},
-    {{-5.4f, -11.0f, -3.4f}, {-14.1f, -4.6f, 1.5f}, {-10.4f, -0.5f, 0.6f}, {-9.6f, 3.1f, 4.5f}, {-13.8f, -2.5f, 5.6f}},
-    {{-4.5f, -0.9f, -0.0f}, {-11.9f, -0.9f, -0.0f}, {-10.4f, -0.9f, -0.0f}, {-10.1f, -0.6f, -0.0f}, {-13.9f, -0.9f, -0.0f}},
-    "tools/knifegrip.cpp --machete, 2026-12-09: Dima's right hand and the machete from the game's files, the Comrades recording's idle hold"};
-// Each finger of the machete's grip on its handle, as GripHolds: its middle and last segments within 1.5 mm off or into it, its first never deeper
-// than the game's own less 1 mm (the thumb's too, its base turned).
-constexpr bool MacheteGripHolds() {
-    for (int f = 0; f < 5; ++f) {
-        for (int s = 1; s < 3; ++s)
-            if (kMacheteGrip.after[f][s] > 1.5f || kMacheteGrip.after[f][s] < -1.5f)
-                return false;
-        if (kMacheteGrip.after[f][0] < kMacheteGrip.before[f][0] - 1.0f)
+// The fist round the machete's handle: what's drawn in the hand (2026-12-16), the right's and its mirror image in the left, Dima's own hands' and the
+// Marines' gloves'. The game's hold above is the knife's animation on a handle 40 to 44 mm by 32: by the meshes the handle lies INSIDE that hand, the
+// palm's and the knuckles' skin up to 16 mm in it and the handle up to 26 mm in the hand, whichever hand of the four (tools/knifegrip.cpp --machete
+// measures both). The first rows (2026-12-09) kept that palm and bent the fingers' ends onto the handle. The owner's rule since (2026-12-12): no part of a
+// hand deeper than the glove's give in what it holds, and what holds it on it. So from the game's own hold the hand is moved back off the handle till its
+// palm lies on it, and opened till the fingers go round it, on all four hands at once:
+//   as the game has it   the blade down out of the fist, its line 3.9 degrees from the game's; the hand 2.8 mm from the game's place along the handle; the
+//                        thumb over the pommel's cap; its slash, its idle hand, its draw at the rib cage: one hold for all of them, held still
+//   turned 26 degrees    about the blade's own line: the game's palm lies 33 degrees across the handle's flat. The day's first fist, turned 13, was an open
+//                        hook: nothing in the handle, but the handle only in the crooks of the fingers, their last bones 43 to 50 degrees off its far side (the
+//                        little finger's 85). Turned further they close onto it: now 24, 14, 12 and 61, the game's own 35, 26, 22 and 50. The hand's way stays
+//                        nearer the blade's flat than in the game's hold (8 degrees off it to the one side, the game's 18 to the other)
+//   leaned 4 degrees     at the game's own line Dima's right sleeve met the blade's root with the wrist bent in as far as it goes (70 degrees)
+// The machete itself is never touched. docs/research/knife.md 9.2 has the whole of it.
+constexpr float kFistGive = 1.5f;  // mm: the glove's give, what a hand's skin may press into what it holds (the owner's rule; tools/magfit.cpp's kAllowed)
+struct Fist {
+    float rel[12];           // the machete's frame on the right palm, as Hold's
+    float palmOnMachete[3];  // the right palm's middle on the machete, m, and the machete's tip on the palm's frame, as Hold's
+    float tipInHand[3];
+    // What was turned of the game's own hold to make it (tools/fistcheck.h RelFrom and HandFrom make it again): the hand moved on the machete (mm along the
+    // machete's x, y and z, as the left hand has it) and turned about its middle (a turn's vector, degrees); then its joints, degrees: the thumb at its base
+    // towards the palm, swung there, rolled about its own length, at its knuckle and its last joint; the index to the little finger at the knuckle, the
+    // middle and the last joint (above 0 closing it), and swung at the knuckle.
+    float moved[3], turned[3];
+    float thumb[5], finger[4][4];
+    // Measured as drawn (mm), on Dima's right hand, his left, the Marines' right, their left: the deepest any of the hand is in the machete, or the machete in
+    // it; and the palm or the ball of the thumb, whichever is nearer it (the ball on three of the four: the Marines' palms alone 2.3 and 4.0 off), then the last
+    // part of the thumb and of each finger: how far off the machete (above 0), or the deepest of it in (below).
+    float deepest[4];
+    float on[4][6];
+    const char* how;
+};
+constexpr Fist kMacheteFist = {
+    {0.654439f, 0.518248f, 0.550652f, -0.515238f, 0.391982f, 0.390272f, -0.833069f, 1.055708f, -0.646628f, 0.761058f, 0.052290f, 0.202526f},
+    {0.0694f, -0.0061f, -0.0582f},
+    {-0.6840f, 0.9286f, -0.0454f},
+    {-10.533f, -2.827f, 25.661f},
+    {-1.657f, -25.534f, 3.569f},
+    {-11.858f, 13.998f, 7.959f, 3.094f, 31.554f},
+    {{0.862f, -35.526f, 19.835f, -0.074f}, {10.134f, -43.042f, 19.594f, -3.717f}, {8.765f, -31.927f, 8.357f, -6.386f}, {-5.406f, -4.222f, -26.238f, -10.829f}},
+    {1.22f, 1.44f, 1.22f, 1.33f},
+    {{0.39f, -0.14f, 0.08f, -0.28f, 0.42f, -1.22f},
+     {-1.19f, 0.02f, 0.16f, 0.09f, -0.54f, -1.44f},
+     {1.00f, -1.02f, -0.66f, -0.69f, -1.22f, 0.94f},
+     {0.63f, -1.16f, -1.29f, -1.33f, -0.61f, 1.24f}},
+    "fitted 2026-12-16 from the game's own idle hold above on all four hands' meshes at once (docs/research/knife.md 9.2); measured by "
+    "tools/knifegrip.cpp --machete"};
+// The fist's hand, the right's, as kMacheteHoldHand: the game's own idle hand turned at its joints alone (kMacheteFist.thumb and .finger, by tools/fistcheck.h
+// HandFrom), the palm, the wrist 37 and the cuff 44 the game's; every bone rigid. The left hand's is this mirrored (handpose::RightToLeft).
+inline constexpr float kMacheteFistHand[22][12] = {
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 23
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 24
+    {0.656112f, -0.426219f, 0.622780f, 0.129052f, 0.730663f, 0.565244f, -0.382926f, 0.964448f, -0.188812f, 0.706283f, 0.682286f, -0.797059f},  // 25
+    {0.702848f, -0.461658f, 0.541179f, 0.213684f, 0.683870f, 0.647911f, -0.335459f, 0.835120f, -0.195769f, 0.605874f, 0.771098f, -0.712821f},  // 26
+    {0.662068f, -0.425873f, 0.616683f, 0.138262f, 0.724348f, 0.574781f, -0.380720f, 0.944809f, -0.192319f, 0.698756f, 0.689024f, -0.793580f},  // 27
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 28
+    {0.769487f, -0.379160f, 0.513933f, 0.177528f, 0.615950f, 0.653273f, -0.440272f, 0.804002f, -0.168805f, 0.655341f, 0.736229f, -0.746598f},  // 29
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 30
+    {-0.359387f, -0.027688f, 0.932777f, -0.952104f, 0.832006f, -0.462185f, 0.306841f, 1.911374f, 0.422619f, 0.886352f, 0.189140f, -0.496595f},  // 31
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 32
+    {0.145763f, -0.328442f, 0.933209f, -0.331655f, 0.989154f, 0.031125f, -0.143546f, 1.605768f, 0.018101f, 0.944012f, 0.329416f, -0.850119f},  // 33
+    {0.479591f, -0.435524f, 0.761782f, 0.014800f, 0.873614f, 0.318515f, -0.367895f, 1.289788f, -0.082412f, 0.841943f, 0.533236f, -0.848657f},  // 34
+    {0.993208f, 0.078134f, 0.086217f, -0.107231f, -0.099771f, 0.953156f, 0.285551f, -0.050894f, -0.059866f, -0.292213f, 0.954478f, 0.306450f},  // 35
+    {0.956245f, 0.117433f, 0.267964f, -0.209327f, -0.209213f, 0.914715f, 0.345728f, -0.073513f, -0.204510f, -0.386662f, 0.899260f, 0.354438f},  // 36
+    {0.966419f, -0.252916f, -0.045481f, 0.273591f, 0.256620f, 0.959131f, 0.119221f, 0.157298f, 0.013469f, -0.126888f, 0.991826f, 0.150396f},  // 37
+    {0.119512f, -0.435710f, 0.892118f, -0.236267f, 0.990469f, 0.114293f, -0.076866f, 1.505356f, -0.068472f, 0.892801f, 0.445218f, -0.858641f},  // 38
+    {0.872911f, 0.467831f, 0.138424f, -0.598850f, -0.303377f, 0.742695f, -0.596964f, 0.320175f, -0.382084f, 0.479102f, 0.790236f, -0.651550f},  // 39
+    {-0.353247f, 0.100399f, 0.930127f, -1.079024f, 0.815230f, -0.454687f, 0.358691f, 1.881434f, 0.458929f, 0.884974f, 0.078768f, -0.452586f},  // 40
+    {0.070033f, -0.342084f, 0.937056f, -0.371223f, 0.997545f, 0.023902f, -0.065828f, 1.604892f, 0.000121f, 0.939365f, 0.342918f, -0.850432f},  // 41
+    {0.061297f, -0.352123f, 0.933944f, -0.371664f, 0.998096f, 0.027990f, -0.054955f, 1.599486f, -0.006791f, 0.935535f, 0.353169f, -0.849075f},  // 42
+    {-0.360975f, 0.086827f, 0.928524f, -1.075591f, 0.784252f, -0.510495f, 0.352623f, 1.921062f, 0.504625f, 0.855486f, 0.116181f, -0.398836f},  // 43
+    {0.893607f, -0.393527f, -0.215877f, 0.421498f, 0.434309f, 0.879514f, 0.194503f, 0.324803f, 0.113325f, -0.267567f, 0.956852f, 0.364455f},  // 44
+};
+// Nothing of it deeper than the glove's give on any of the four hands, and on every one the palm or the ball of the thumb, the thumb's end and the four
+// fingers' ends on the machete within it. (That the fingers close onto it, no open hook: tools/knifehandtest.cpp MA7.)
+constexpr bool MacheteFistHolds() {
+    for (int h = 0; h < 4; ++h) {
+        if (kMacheteFist.deepest[h] > kFistGive)
             return false;
+        for (float on : kMacheteFist.on[h])
+            if (on > kFistGive || on < -kFistGive)
+                return false;
     }
     return true;
 }
-static_assert(MacheteGripHolds(), "kMacheteGrip: every finger's middle and last segments on the handle");
+static_assert(MacheteFistHolds(), "kMacheteFist: no part of a hand in the machete past the glove's give, the palm or the thumb's ball, the thumb's end and "
+                                  "every finger's on it");
+static_assert(sizeof(kMacheteFistHand) == sizeof(kMacheteHoldHand), "the fist's hand table is the game's hand's shape (the gloves' bones 23-44)");
 static_assert(!kMacheteHold.approved || kMacheteHold.approval, "an approved hold says who approved it");
 static_assert(sizeof(kMacheteHoldHand) == sizeof(kHoldHand), "the machete's hand table is the knife's shape (the gloves' bones 23-44)");
 
@@ -351,9 +409,6 @@ constexpr const Hold& HoldOf(bool machete) {
 }
 constexpr const float (*HandOf(bool machete))[12] {
     return machete ? kMacheteHoldHand : kHoldHand;
-}
-constexpr const Grip& GripOf(bool machete) {
-    return machete ? kMacheteGrip : kGrip;
 }
 
 // The first row still unmeasured, or null: every row measured.

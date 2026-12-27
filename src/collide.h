@@ -4,6 +4,8 @@
 // hands.cpp so tools/collidetest.cpp can run it on scripted hand paths without the game: hands.cpp
 // poses the glove and places it, this keeps it out.
 
+#include "handleap.h"
+
 namespace collide {
 
 // What it keeps from frame to frame (hands.cpp holds one for the left glove).
@@ -18,11 +20,17 @@ struct State {
     // The glove's turn last frame (toGun's rotation, rows): a hand turning isn't sliding along the gun
     // (collide.cpp's CatchUp).
     float turn[9] = {};
+    // Never a leap (handleap.h): the glove's way back to a hand gone through the gun, the side a hand in the gun came from, and whether this frame's shift
+    // began afresh (leap.fresh: handleap::Drawn eases it).
+    handleap::Keep leap;
 };
 
 // The glove not free (on the handguard, on the charging handle, lining up, untracked): it follows
 // the hand again from wherever it is next free.
 void Reset(State& state);
+
+// The same with the gun still in hand: where the real hand is now (bones and toGun as KeepOut's) goes on being watched, for the side it comes into the gun from.
+void Watch(const float (*bones)[12], const float* toGun, State& state);
 
 // Keeps the glove out of the gun: it rests on the gun where the hand goes into it, slides along it
 // with the hand, is pushed out only as far as the gun (or the hand's turn) moves into it, and comes
@@ -33,7 +41,8 @@ void Reset(State& state);
 // gun's model space), touch where it touches the gun's surface, if it does: the gun's surface under
 // its spheres within a centimetre of it, the nearest most (reload.cpp's bolt release slap goes by
 // it). True when it touches: a sphere within 4 mm of the gun, and once touching, until 6 mm off.
-bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* shift, float* touch);
+// seconds: since the frame before (the glove's way back to a hand gone 20 cm from it goes by time).
+bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* shift, float* touch, float seconds = 1.0f / 72.0f);
 
 // For tools/collidetest.cpp's measures: the glove's collision spheres (tools/gunshape.cpp measured
 // them from the gloves' mesh dump): bone, finger (-1 the palm, 0 the thumb ... 4 the little

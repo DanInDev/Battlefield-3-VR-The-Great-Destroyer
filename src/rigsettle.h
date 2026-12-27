@@ -73,6 +73,21 @@ inline bool Note(State& s, const float* right, const float* left, uint64_t now, 
     return s.settled;
 }
 
+// The game's own left hand through that first raise: the one drawn on the gun while the player has none there (gameleft.h: the left controller not tracked,
+// as in every film with the stand-in, and for a player with one controller). For the raise's first moments it's nowhere near the gun: the AKS-74u drawn the
+// first time in a launch (2026-12-16 23:33:32, the film r5_switch_a) had its whole left arm two metres ahead of it for 0.19 s, then on its front grip.
+// None is drawn till it comes: till settled, with its palm further than kAway from where it rests on the gun or, with no rest known for it, than kReach
+// from the gun's own frame. (The game's hand on its way to the pouch and back, the farthest a reload takes it, stays within 0.8 m of its rest.)
+constexpr float kAway = 1.0f;   // m
+constexpr float kReach = 1.2f;  // m
+inline bool LeftAway(const State& s, const float* left, const float* restLeft = nullptr) {
+    if (s.settled)
+        return false;
+    const float frame[3] = {};
+    const bool known = restLeft && std::isfinite(restLeft[0] + restLeft[1] + restLeft[2]);
+    return !(Apart(left, known ? restLeft : frame) <= (known ? kAway : kReach));  // (no number: away too)
+}
+
 // The palms' distance from their rest (mm, right and left; -1 with none known), for the log.
 inline void FromRest(const float* right, const float* left, const float* restRight, const float* restLeft, float* mm) {
     mm[0] = restRight ? Apart(right, restRight) * 1000.0f : -1.0f;

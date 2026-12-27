@@ -416,7 +416,7 @@ int main() {
         const std::string view = ReadText("src\\scopeview.cpp");
         const bool runs =
             !view.empty() && view.find("    const scopegov::Turned turned = scopegov::StepView(s_view, seen, now);") != std::string::npos &&
-            view.find("    seen.ageMs = now - line.when;\n    seen.power = line.power, seen.radius = line.radius, seen.off = line.off, seen.focal = line.focal, "
+            view.find("    seen.ageMs = now - line.when;\n    seen.power = line.power, seen.radius = SeenRadius(line), seen.off = SeenOff(line), seen.focal = line.focal, "
                       "seen.back = line.at[2];") != std::string::npos &&
             view.find("    if (turned == scopegov::Turned::kOn || turned == scopegov::Turned::kOnPastCap) {\n        g_on.store(true, std::memory_order_relaxed);") !=
                 std::string::npos &&
@@ -454,8 +454,14 @@ int main() {
             // the no-file read forgets the last write time, inside its own block, before its return; the gate after it compares with what it holds (the
             // review of the fix: that read left it, so a file deleted and restored so was never read again, the guard only watching, nothing said).
             const size_t block = skin.find("    if (!GetFileAttributesExW(path, GetFileExInfoStandard, &info)) {\n");
-            const size_t forgets = skin.find("        lastWrite = {};\n        return;\n    }\n    if (CompareFileTime(&info.ftLastWriteTime, &lastWrite) == 0)\n"
-                                             "        return;\n    lastWrite = info.ftLastWriteTime;");
+            // (The gate's own block may do something more before it returns: the hit marker's own word does.)
+            const std::string compare = "    if (CompareFileTime(&info.ftLastWriteTime, &lastWrite) == 0)", kept = "    lastWrite = info.ftLastWriteTime;";
+            const std::string end = "        lastWrite = {};\n        return;\n    }\n" + compare;
+            const size_t forgets = [&] {
+                const size_t at = skin.find(end), next = at == std::string::npos ? at : skin.find("lastWrite", at + end.size());
+                const bool gate = next != std::string::npos && next >= 4 && !skin.compare(next - 4, kept.size(), kept) && skin.substr(at + end.size(), next - at - end.size()).find("        return;\n") != std::string::npos;
+                return gate ? at : std::string::npos;
+            }();
             const size_t firstReturn = block == std::string::npos ? std::string::npos : skin.find("return;", block);
             const bool inBlock = block != std::string::npos && forgets != std::string::npos && forgets > block &&
                                  firstReturn == forgets + std::string("        lastWrite = {};\n        ").size();
@@ -505,9 +511,9 @@ int main() {
             !view.empty() && !zoom.empty() && view.find("    seen.magnified = line.magnified;") != std::string::npos &&
             view.find("(power <= 1.5f && !magnified && (line.power > 1.5f || line.magnified))") != std::string::npos &&
             view.find("    line.magnified = magnified;\n") != std::string::npos &&
-            view.find("now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && line.radius >= 55.0f") != std::string::npos &&
+            view.find("now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && SeenRadius(line) >= 55.0f") != std::string::npos &&
             zoom.find("lens.haveView && (lens.power > 1.5f || lens.magnified) && scopeview::PictureFrom(") != std::string::npos &&
-            zoom.find("std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal,\n                                lens.magnified);") != std::string::npos;
+            zoom.find("lens.scope, widePixels, offPixels, lens.power, focal, lens.magnified, spread, atScope);") != std::string::npos;
         Check(takes, "G14", view.empty() || zoom.empty() ? "scopeview.cpp and scopezoom.cpp (not read: run from the project's folder)"
                                                          : "scopeview.cpp and scopezoom.cpp take the word: Wanted's Seen, NoteLens's eye rule and its line, "
                                                            "LensLookedLocked, Begin's own picture and its note of the lens (word for word)");

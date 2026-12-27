@@ -41,6 +41,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "offcentre.h"
 #include "sceneview.h"
 
 namespace viewturn {
@@ -231,6 +232,7 @@ struct Level {
     bool have = false;
     float back[2] = {};  // the level back row's x and z
     float rows[9] = {};  // the right, up and back rows' x, y and z
+    bool upright = false;  // its own way counts only while it's upright (weapon.txt "sceneneck": sceneneck.h)
 };
 
 // A camera's own yaw, from it alone, as the level back row's x and z: its back row's own along the ground. Its
@@ -279,7 +281,7 @@ inline void MakeLevel(float* m, int hand, Level& level) {
     }
     const float ground = std::sqrt(m[8] * m[8] + m[10] * m[10]);  // the back row's length along the ground: cos pitch
     const float t = std::clamp((ground - kOwnNone) / (kOwnWhole - kOwnNone), 0.0f, 1.0f);
-    const float share = t * t * (3.0f - 2.0f * t);
+    const float share = t * t * (3.0f - 2.0f * t) * (level.upright ? std::clamp((m[5] + 0.1f) * 10.0f, 0.0f, 1.0f) : 1.0f);
     float x = 0.0f, z = 0.0f;
     if (level.have && trace > kCut && share < 1.0f) {
         const float step = std::sqrt(along * along + across * across);  // about 2: the turn is under 30 degrees
@@ -378,7 +380,7 @@ inline bool TurnWith(float* m, const float* before, const float* after) {
 // body holds it; 0, the room's own straight ahead, the turn bit for bit as before.
 inline float Turn(float* m, const camera::ViewTurn& turn, bool scripted, int hand, bool mirrored, Level& level,
                   float* body = nullptr, float sceneYaw = 0.0f) {
-    const bool withBody = body && scripted && !turn.haveLook;
+    const bool withBody = body && scripted && !turn.BodyLeft();
     float before[16];
     if (withBody)
         std::memcpy(before, m, sizeof(before));
@@ -485,6 +487,7 @@ struct BodyView {
     float zSign = 1.0f;
     int own = -1, picked = -1;
     bool world = false;
+    bool alike = false;  // a turned camera's rows as well, told the body's own all the same (BodysThoughTurned)
 };
 
 // Why a 352-byte upload isn't read as per-view constants (ReadPerView), for the log.
@@ -754,16 +757,25 @@ enum BodyFov {
 // and the game's (wide and game: their scales, 1/tan of half of each, as skin.cpp's FOV fix has them; 0 with it off).
 // scale: its own, its y row's length (the x row's can carry an x offset as well). The game's as the FOV fix finds one:
 // its x and y rows at the game's scale and its w row unit, with the picture's another.
+// Each row read by its scale alone, less its part along the w row (a picture drawn off-centre puts one there: offcentre.h; none centred, the rows' lengths
+// as ever).
 inline BodyFov BodyFovOf(const float* m, float wide, float game, float& scale) {
-    scale = RowLength(m + 4);
+    scale = offcentre::SplitRow(m + 4, m + 12, 1).scale;
     if (!(wide > 0.0f) || !(scale > 0.05f) || !std::isfinite(scale))
         return kFovLeft;
     if (NearScale(scale, wide))
         return kFovPicture;
-    if (game > 0.0f && !NearScale(wide, game) && NearScale(RowLength(m), game) && NearScale(scale, game) &&
+    if (game > 0.0f && !NearScale(wide, game) && NearScale(offcentre::SplitRow(m, m + 12, 1).scale, game) && NearScale(scale, game) &&
         NearScale(RowLength(m + 12), 1.0f))
         return kFovGame;
     return kFovWidened;
+}
+
+// A matrix's x and y rows at k times their scale, each one's part along the w row kept (offcentre.h): as the FOV fix widens one.
+inline void WidenRows(float* m, float k) {
+    const offcentre::Split x = offcentre::SplitRow(m, m + 12, 1), y = offcentre::SplitRow(m + 4, m + 12, 1);
+    offcentre::WidenRow(m, m + 12, 1, k, x.shift);
+    offcentre::WidenRow(m + 4, m + 12, 1, k, y.shift);
 }
 
 // A 352-byte upload read as per-view constants (ReadPerView) at the picture's field of view, as the FOV fix widens a
@@ -776,8 +788,7 @@ inline BodyFov WidenPerView(float* f, float wide, float game, float& from) {
     if (fov == kFovWidened) {
         const float k = wide / from;
         for (int at : {kProjectionAt, kViewProjectionAt, kFromEyeAt})
-            for (int c = 0; c < 8; ++c)
-                f[at + c] *= k;
+            WidenRows(f + at, k);
     }
     return fov;
 }
@@ -785,11 +796,8 @@ inline BodyFov WidenPerView(float* f, float wide, float game, float& from) {
 // The same for a view-projection alone (the 80-byte upload's, in the world): its x and y rows.
 inline BodyFov WidenViewProjection(float* vp, float wide, float game, float& from) {
     const BodyFov fov = BodyFovOf(vp, wide, game, from);
-    if (fov == kFovWidened) {
-        const float k = wide / from;
-        for (int c = 0; c < 8; ++c)
-            vp[c] *= k;
-    }
+    if (fov == kFovWidened)
+        WidenRows(vp, wide / from);
     return fov;
 }
 
@@ -817,6 +825,9 @@ struct BodyPick {
     int use = -1;        // the build the frame's views have been turned by (-1: none yet)
     bool named = false;  // use named by the main view's own upload
     int guess = -1;      // the age the last frame's main view named (-1: none named yet)
+    // weapon.txt "scenestart 1" alone (scenestart.h): a view that comes before the frame has a build to go by is turned by the build it was made in, if the
+    // frame has it (BodyBuild). False otherwise.
+    bool byRows = false;
 };
 
 // The build a body view is turned by (BodyPick), or -1 for none. With none named in the frame: the guess, if the frame
@@ -860,15 +871,84 @@ inline int OwnBuild(const BodyView& v, const camera::BodyTurn* builds, int count
 
 // The build a body view is turned by: its own, while the frame has one to turn by at all (PickBuild: a run's first
 // frames, drawn maybe from the last normal picture, keep their guard), else the frame's. v.own and v.picked say which.
+// That guard leaves the first eye's first view of a run's first frame (its depth pass's), and the main view then names
+// the build and the rest are turned (529 of the 531 runs logged): nothing to see with the arms the mod's, but the game's
+// own drawn behind the depth of themselves elsewhere, black, for a frame. With pick.byRows such a view is turned by the
+// build whose rows it has, if any: the last normal picture's has none of a scripted camera's (each of the 15 million
+// body views logged had its own build's).
 inline int BodyBuild(BodyView& v, const camera::BodyTurn* builds, int count, const BodyPick& pick) {
     v.picked = PickBuild(pick, count);
+    if (pick.byRows && v.picked < 0)
+        v.picked = OwnBuild(v, builds, count);
     v.own = v.picked >= 0 ? OwnBuild(v, builds, count, v.picked) : -1;
     return v.own >= 0 ? v.own : v.picked;
 }
 
+// ---- The body's own, though its rows are a turned camera's as well ----
+// A view is told a turned camera's by its rows alone, to kRowsAlike (about 0.01 degrees). A head that looks the scene's way and is held as level as the
+// scene's own camera turns that camera by nothing: its rows as the game made them and as turned are the same, and the body's own views, made from the first,
+// were taken for the main view's, which have the turn and their eye's place already, and left as they were. The body was then drawn from between the eyes in
+// both of them, flat, while what it held (drawn by the main view) stood at each eye's own place: the jammer out of Dima's grip, his thumb through its screen
+// in the left eye and beside it in the right, for 7 of the last 8 twelfths of a second he holds it up (the owner, 2026-12-16, on a film of Comrades'
+// corridor: the headset lying still and level, the scene's camera 0.016 degrees off level as it begins and then nearer). A worn headset is hardly ever
+// that still: a picture now and then.
+// Told then by what the rows can't say. The body's views are drawn at a field of view of their own (the game's 55 degrees, in every log), the main view's at
+// the picture's. A 352-byte one's eye is in the arms' space, the main view's at the camera's place in the world. An 80-byte one's, in the world, is at that
+// place exactly, where the game put it; the main view's is half the eyes' distance to its side (32 mm), and moved with the head.
+constexpr float kRowsCopied = 1e-6f;  // rows copied, and made again out of a view's floats: no further apart than this
+constexpr double kBodyAtPlace = 0.01;  // metres: an 80-byte one's eye at the camera's place (hundreds of metres out, read out of floats: 0.1 to 1 mm)
+
+// The most of nine numbers' differences (1e9 for NaN or infinite).
+inline float RowsOff(const float* a, const float* b) {
+    float most = 0.0f;
+    for (int i = 0; i < 9; ++i) {
+        const float d = std::fabs(a[i] - b[i]);
+        if (!(d < 1e9f))
+            return 1e9f;
+        most = std::fmax(most, d);
+    }
+    return most;
+}
+
+// Whether a view with a build's turned camera's rows is the body's own: at another field of view than the picture's (scale: its projection's y row's length;
+// picture: the main view's, 0 when it isn't known: told by the rows alone then, as before), its rows a build's camera's as the game made them no less than
+// any turned one's, and its eye where the body's is (perView: not within kBodyNear of that camera's place; else at it).
+inline bool BodysThoughTurned(const BodyView& v, float scale, float picture, bool perView, const camera::BodyTurn* builds, int count) {
+    if (!(picture > 0.0f) || !(scale > 0.05f) || !std::isfinite(scale) || NearScale(scale, picture))
+        return false;
+    float made = 1e9f, turned = 1e9f;
+    for (int b = 0; b < count; ++b) {
+        made = std::fmin(made, RowsOff(v.rows, builds[b].before));
+        turned = std::fmin(turned, RowsOff(v.rows, builds[b].after));
+        turned = std::fmin(turned, RowsOff(v.rows, builds[b].firstPerson));
+    }
+    if (!(made < kRowsAlike && made <= turned + kRowsCopied))
+        return false;
+    // Near one of the builds' cameras its rows are: a camera that stands still has several, its place the same in all of them.
+    bool beside = false, at = false;
+    for (int b = 0; b < count; ++b) {
+        if (!(RowsOff(v.rows, builds[b].before) <= made + kRowsCopied))
+            continue;
+        const double d[3] = {v.eye[0] - builds[b].place[0], v.eye[1] - builds[b].place[1], v.eye[2] - builds[b].place[2]};
+        const double off = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        beside = beside || off < static_cast<double>(kBodyNear) * kBodyNear;
+        at = at || off < kBodyAtPlace * kBodyAtPlace;
+    }
+    return perView ? !beside : at;
+}
+
 // Which of a frame's view builds' turns (builds, the newest first; none in a normal picture) names a view as one they
 // turned already: kMainView, the build named for the frame if none was yet, or kTurnedBefore; else kNotView.
-inline BodyVerdict TurnedAlready(const BodyView& v, const camera::BodyTurn* builds, int count, BodyPick& pick) {
+// Not one that's the body's own by the rest of it (BodysThoughTurned: scale, picture, perView; v.alike says so).
+inline BodyVerdict TurnedAlready(BodyView& v, const camera::BodyTurn* builds, int count, BodyPick& pick, float scale, float picture, bool perView) {
+    v.alike = false;
+    for (int b = 0; b < count && !v.alike; ++b)
+        v.alike = RowsAlike(v.rows, builds[b].after) || RowsAlike(v.rows, builds[b].firstPerson);
+    if (!v.alike)
+        return kNotView;
+    v.alike = BodysThoughTurned(v, scale, picture, perView, builds, count);
+    if (v.alike)
+        return kNotView;
     for (int b = 0; b < count; ++b)
         if (RowsAlike(v.rows, builds[b].after)) {
             if (!pick.named) {
@@ -886,16 +966,18 @@ inline BodyVerdict TurnedAlready(const BodyView& v, const camera::BodyTurn* buil
 // A 352-byte upload (f, as uploaded) in a frame whose view builds' turns are builds (the newest first; count 0 in a
 // normal picture: nothing is read or changed): the body's own view (per-view constants in the arms' space, looking
 // within 45 degrees of the scripted camera as the game made it, of its handedness, not turned already) turned by the
-// frame's build's turn (pick: PickBuild's; a main view's upload names it). v and fault: what was read.
+// frame's build's turn (pick: PickBuild's; a main view's upload names it). v and fault: what was read. picture: the main
+// view's projection's y scale (1/tan of half the picture's field of view), by which the body's own is told when the
+// head's turn is nothing (BodysThoughTurned); 0: not known.
 inline BodyVerdict LockBodyPerView(float* f, const camera::BodyTurn* builds, int count, BodyPick& pick, BodyView& v,
-                                   PerViewFault& fault) {
+                                   PerViewFault& fault, float picture = 0.0f) {
     fault = kPerViewOk;
     if (count <= 0)
         return kNotView;
     fault = ReadPerView(f, v);
     if (fault != kPerViewOk)
         return kNotView;
-    if (const BodyVerdict already = TurnedAlready(v, builds, count, pick); already != kNotView)
+    if (const BodyVerdict already = TurnedAlready(v, builds, count, pick, RowLength(f + kProjectionAt + 4), picture, true); already != kNotView)
         return already;
     const int use = BodyBuild(v, builds, count, pick);
     // In the arms' space, or made in its own build wherever its eye is: in ten seconds of the drive's tunnel and at its
@@ -924,10 +1006,10 @@ inline BodyVerdict LockBodyPerView(float* f, const camera::BodyTurn* builds, int
 // scripted camera's place, looking within 45 degrees of it, of its handedness, not turned already) turned by the
 // frame's build's turn.
 inline BodyVerdict LockBodyWorldView(float* vp, const camera::BodyTurn* builds, int count, BodyPick& pick,
-                                     BodyView& v) {
+                                     BodyView& v, float picture = 0.0f) {
     if (count <= 0 || !ReadViewProjection(vp, v))
         return kNotView;
-    if (const BodyVerdict already = TurnedAlready(v, builds, count, pick); already != kNotView)
+    if (const BodyVerdict already = TurnedAlready(v, builds, count, pick, RowLength(vp + 4), picture, false); already != kNotView)
         return already;
     const int use = BodyBuild(v, builds, count, pick);
     const camera::BodyTurn& build = builds[use < 0 ? 0 : use];

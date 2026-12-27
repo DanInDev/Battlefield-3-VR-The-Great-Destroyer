@@ -26,7 +26,7 @@ inline constexpr int kDepthFrame = 2, kDepthMag = 3, kDepthRound = 4;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-22: standing 3.5, moving 4.5, jumping 7, sprinting 5, 1.2 a shot; its
 // recoil 10, 2 a shot, none sideways, 10, 15; zoomed 0 and 1.5; crouched 3 and 4; prone 2.5 and 3.5; its vaults not read: its base), at 520 m/s (no
 // other row's: IsBulletSpeed has it by this row).
-inline constexpr size_t kSpreadRow = 35;  // after the M40A5's (34)
+inline constexpr size_t kSpreadRow = 37;  // after the M40A5's (36)
 inline constexpr float kSpeed = 520.0f;
 inline constexpr const char* kShape = "sv98";
 

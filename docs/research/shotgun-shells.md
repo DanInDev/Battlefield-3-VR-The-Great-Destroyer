@@ -469,3 +469,46 @@ Still open:
    thumb-on-base push at the port (the carry's pinch is kept all the way).
 4. The bare arms of the train's levels with a held gun (m1014.md, section 4).
 5. Spent hulls as loose things (the game's own effect today); the 870's pump (section 8).
+
+## 10. The forgiving catch (2026-12-09)
+
+After the owner's second play with the 870 ("The shotgun needs to be easier to reload. I kind of miss the mark sometimes."; his log: 51
+shells taken, 39 home, 16 pulled back out, 10 fallen), every gun whose loading port is given (`shellload::Gun::port`: the 870's and the
+M1014's) takes its shells forgivingly by default (`Frame::forgiving`, weapon.txt `shellcatch`; `shellcatch 0` the catches as before, bit
+for bit). The rules, the numbers, the tests and the log's lines: r870.md, section 10; the M1014's own paragraph: m1014.md, section 3.
+
+In short, in `shellload.cpp`: `Where` is the catch's rule (the place under the opening or up the port, then the turn; each refusal with its
+reason, `Near` for the log; `Catches` the rule alone for tests); `PushPlace` the push's; `Update`'s forgiving branches draw the shell onto the
+way from the hand (`ForgDrawn`, `PullTime` by `LawTime`'s law, `Slerp`), push it by the hand's middle, take it out only by a clear pull
+(`outWhy`), slide it in when let go of (`SlideIn`, `SlideOn`: its own drawn place, `Result::slideShell`, the click as it passes the catch),
+and ease every release back onto the hand (`StartEase`, `Eased`). `CatchRound` is `shelltest 5`'s scripted round. `hands.cpp`'s
+`TubeByHand` says the lines and the reload's tally; `skin.cpp` reads `shellcatch`. shellloadtest T13 (the 870) and T14 (the M1014), and T1
+to T11 again with it on ("+f"). It's the same in Dima's hands (r870.md, section 10.6); the check in the game, not run yet: r870.md, section
+10.7.
+
+## 11. Both shotguns' hands, shell by shell (2026-12-17)
+
+The owner: "both shotguns use both holds and switch shell by shell, so it doesn't look the same every time". Each gun's own hand on its
+shells (m1014.md 7.2, r870.md section 11) is now also the other gun's, by turns. The fits and their measures: m1014.md 7.7 (the 870's hand
+on the M1014's shell, as it is) and r870.md 11.8 (the M1014's on the 870's, turned 22.5 degrees off its grip).
+
+In `shellload.cpp`: `OwnHold::lineUp` puts a hand fitted on one gun's shell onto the other's by the two shells' own frames (one mesh; the
+870's 6.69 mm further back on its bone, 0.18 mm higher); `MakeHold` composes it onto the hold before the left's glove-to-shell and the
+right's mirror are made. `SetOwnHold(hold, other)` takes a second hand for the same gun (`src\shellmix.h`'s `kR870HandOnM1014` and
+`kM1014HandOn870`); `UseHold` takes both once the hand has no shell and eases off none, as it took the one before. `TakeHold` picks one at
+each take from the belly: the gun's own on the first of a count, then the other, by turns, counted per gun (`State::mixGun`,
+`mixTaken`), whichever hand takes it. A shell keeps its hand till it's home, dropped or put back, the hand in use changing only at a take;
+`Clear` (a swap, a death: `TubeForgotten`) starts again with the gun's own, as does a shell of the other gun; a pistol or a rifle drawn in between doesn't (shellload keeps the
+count while the gun is out of use). `Result::hold` says which hand
+a shell is in.
+
+`skin.cpp` reads `shellmix` (on without its line; `shellmix 0`: no other told, every shell in its gun's own, bit for bit as before) and
+gives `HeldTube::other` where the gun's own hand is (the M1014's for every player, unless `shell1014 0`; the 870's with `shell870 1`):
+`TubeOtherHold`. `hands.cpp` passes both each frame; its take line adds ", held in the other shotgun's hand (shellmix)". The pinch
+(`shell1014 0`, `unfitted 1`) has no hand to switch: told one anyway, every frame comes out bit for bit.
+
+Tests: shellloadtest T18 and T19 (each other's hand on every shell, every row of T15's and T17's), T20 (A taken by turns and kept, carried,
+on the way and home, both guns, the left hand, the right, the two in turn; B a dropped shell and one put back, the next in the other; C the
+first shell bit for bit, and `shellmix 0` every shell in its own; D the pinch and another gun's hand told: nothing; E counted per gun,
+`shellmix 0` with a shell in the hand keeps it in its hand; F the next shell taken while the last still slides in), pumptest S4,
+weaponwordstest w9, handednesstest B8 and C7, stretchtest. Not run in the game yet.

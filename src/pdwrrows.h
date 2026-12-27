@@ -32,7 +32,7 @@ inline constexpr unsigned kMagCount = 612, kMagStart = 312, kRoundsCount = 312, 
 inline constexpr int kMagBone = 0, kRoundsBone = 0, kDepthMagBone = 0, kDepthRoundsBone = -1;  // (its depth pass has both on one bone)
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23: standing 1.5, moving 2, jumping 7, sprinting 3, 0.1 a shot; its recoil 10, 0.2 a
 // shot, -0.4 to 0.2 sideways, 10, 18; its vaults not read, taken as its base), at 430 m/s.
-inline constexpr size_t kSpreadRow = 38;  // after the USAS-12's (37)
+inline constexpr size_t kSpreadRow = 40;  // after the USAS-12's (39)
 inline constexpr float kSpeed = 430.0f;
 inline constexpr const char* kShape = "pdwr";
 

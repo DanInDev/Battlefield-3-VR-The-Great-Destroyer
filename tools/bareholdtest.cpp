@@ -35,8 +35,11 @@
 // Usage: bareholdtest [<folder with the recordings>] (build\survey by default, from the project's folder). Reads only.
 
 #include "../src/barehold.h"
+#include "../src/fronthold.h"
 #include "../src/handpose.h"
 #include "../src/magposes.h"
+#include "../src/m1014rows.h"
+#include "../src/r870rows.h"
 #include "../src/rocketposes.h"
 #include "../src/shellposes.h"
 
@@ -625,6 +628,15 @@ void OnSkin() {
         {"m16a4 base", magposes::kM16a4BaseFingers}, {"m4a1 base", magposes::kM4a1BaseFingers}, {"aks74u base", magposes::kAks74uBaseFingers},
         {"ump45 base", magposes::kUmp45BaseFingers}, {"mk11 base", magposes::kMk11BaseFingers}, {"saiga12k base", magposes::kSaiga12kBaseFingers},
         {"asval base", magposes::kAsValBaseFingers},
+        // (The 870's own hand on its shell and its fore-end, 2026-12-16.)
+        {"r870 shell", magposes::kR870ShellFingers}, {"r870 shell loose", magposes::kR870ShellLoose}, {"r870 fore-end", magposes::kR870FrontFingers},
+        // (The M1014's bolt handle, 2026-12-16: the hook as sidelever.h's.)
+        {"m1014 handle, index", magposes::kBarIndexFingers}, {"m1014 handle, little", magposes::kBarLittleFingers}, {"m1014 shell", magposes::kM1014ShellFingers},
+        // (The player's hand on the other guns' front grips, 2026-12-16: src/fronthold.h.)
+        {"asval front", magposes::kAsValFrontFingers}, {"aks74u front", magposes::kAks74uFrontFingers}, {"ak74 front", magposes::kAk74FrontFingers},
+        {"aek971 front", magposes::kAek971FrontFingers}, {"mp7 front", magposes::kMp7FrontFingers}, {"m320 front", magposes::kM320FrontFingers}, {"ump45 front", magposes::kUmp45FrontFingers},
+        {"p90 front", magposes::kP90FrontFingers}, {"g36c front", magposes::kG36cFrontFingers}, {"sg553 front", magposes::kSg553FrontFingers},
+        {"f2000 front", magposes::kF2000FrontFingers}, {"pkp front", magposes::kPkpFrontFingers}, {"m1014 front", magposes::kM1014FrontFingers},
     };
     float worstBefore = 0, worstAfter = 0;
     int widened = 0, rigidChanged = 0, palmMoved = 0;

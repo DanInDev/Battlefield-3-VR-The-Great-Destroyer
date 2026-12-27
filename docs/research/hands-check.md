@@ -3,7 +3,8 @@
 2026-12-09, int-1209. Checked and built offline only; **nothing here has been run in the game yet** (section 4 is the check for the next
 install). The standing test: `tools/handednesstest.cpp` (selftest's "Each hand its own side (offline)"). The grenade fixes: `src/grenaderows.h`,
 `src/grenades.cpp`, `src/grenadedraw.h`, `src/skin.cpp`, with their rows in `tools/grenadetest.cpp` (q5, i6, l7). The lanes' tables still to
-come: `tools/leftliketest.cpp` l9.
+come: `tools/leftliketest.cpp` l9. (The M67's rows below are as they stood that day: since 2026-12-16 each hand has a hold and fingers of its own,
+no mirror: grenade-hand.md, "The body in a hand".)
 
 ## 1. The rule
 
@@ -14,8 +15,8 @@ For every hand and every thing held, on each side:
   `RightToLeft` (the twin map, and the mirror on both sides, S m S with S = diag(-1, 1, 1), which keeps a turn a turn). One glove's mesh is never
   drawn at the other's place.
 - **Inside out:** every bone and every held thing is drawn under a determinant above 0 (about +1). A mirror on a held thing always comes with a
-  second one: S H Z for the M67, S rel Z for the knife, S hold Mc for a magazine. A draw with a determinant of -1 happens only inside
-  `MirroredFaces` (its culling flipped): today the port cover's other side only.
+  second one: S rel Z for the knife, S hold Mc for a magazine (the M67's are holds of their own, no mirror in them, since 2026-12-16). A draw with
+  a determinant of -1 happens only inside `MirroredFaces` (its culling flipped): today the port cover's other side only.
 - **Wiring:** side 0 is /user/hand/left (leftPose, the left's fingers, bones 0-22, forearm[0]); side 1 is /user/hand/right (rightPose and
   rightGlovePose, the right's fingers, bones 23-44, forearm[1]). A thing held by side k is drawn from side k's glove that frame.
 - **Switching hands:** the side is decided once a frame (hands.cpp's targets) and every draw reads that frame's. A draw whose side isn't the
@@ -33,7 +34,8 @@ lane (merged here, drawing nothing yet: grenaderows.h's HoldReady is false), non
 - **D3, grenades.txt `lefthold inverted` with no fit for it:** the left's M67 turned over (Z2) while its fingers are fitted round the upright
   body (Z1), so they'd pass through it, and the right's grip didn't match its body. Fixed here: grenaderows.h's `kInvertedFitted` (false until a
   finger fit for the turned-over body is made), `LeftInverted` and `InvertedRefused`; grenades.cpp's latch draws Z2 only with that fit and its
-  settings' read says why it refuses the word; `kHandRightOwn` taken out (no code read it). grenadetest q5 and l7.
+  settings' read says why it refuses the word; `kHandRightOwn` taken out (no code read it). grenadetest q5 and l7. (Since 2026-12-16 both ways round
+  are fitted, each with its own fingers, and neither is refused: turned over is the default.)
 - **D4, the ring on an index that isn't drawn:** with the left holding the grenade and the right on the rifle's pistol grip (the game's own hand
   there), the right's trigger pulls the pin as the owner designed, but the ring was put on the right glove's index, which isn't drawn. Fixed
   here: `grenadedraw::RingShown` keeps the ring at the pin's place on the body (hooked or out) whenever the ring hand's own glove isn't drawn;

@@ -27,7 +27,7 @@ inline constexpr float kWellTurn = 0.0f;
 // How far its handle is turned up in its notch, about what (x, y), and how far back it rests there.
 inline constexpr float kHandleNotch = 0.6545f, kNotchAxis[2] = {0.0001f, 0.0868f}, kNotchBack = 0.0533f;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 380 m/s. Its two vaults aren't in it: 2.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 55;
+inline constexpr size_t kSpreadRow = 57;
 inline constexpr float kSpeed = 380.0f;
 inline constexpr const char* kShape = "m5k";
 

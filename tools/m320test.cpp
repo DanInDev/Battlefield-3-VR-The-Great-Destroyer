@@ -22,6 +22,7 @@
 #include "../src/ammozone.h"
 #include "../src/m320.h"
 #include "../src/m320carry.h"
+#include "../src/m320pull.h"
 #include "loadscale.h"
 
 namespace {
@@ -3073,6 +3074,87 @@ int main() {
                   home[0][0] + home[0][1] + home[1][0] + home[1][1] == 4,
               "46 put in turned 30 and 34 degrees, levered into line about its nose: never pulled free (%d %d %d %d), home by the push (%d %d %d %d)", freed[0][0],
               freed[0][1], freed[1][0], freed[1][1], home[0][0], home[0][1], home[1][0], home[1][1]);
+    }
+
+    // ---- 47. Whose trigger fires the grenade (m320pull.h, as input.cpp's UpdateM320Shot asks it): the four holds, A the right on the rifle's pistol grip and
+    // the left on the launcher's, B its mirror (both as before), C the launcher's grip alone in the left, D in the right (freehands.txt "m320alone 1") ----
+    {
+        using m320pull::Decide;
+        using m320pull::Do;
+        const auto with = [&](char which, auto change) {
+            m320pull::In in;
+            in.fresh = in.carried = in.byHand = in.fireReady = in.alone = true;
+            in.loaded = 1, in.spare = 3;
+            in.onGrip = in.seen = which == 'A' || which == 'C' ? 0 : 1;
+            in.fireHand = in.gripHand = which == 'A' ? 1 : which == 'B' ? 0 : -1;
+            change(in);
+            return Decide(in);
+        };
+        const auto same = [](m320pull::In&) {};
+        Check(with('A', same).act == Do::kFire && !with('A', same).byGripAlone, "47a the right on the pistol grip, the left on the launcher's: fires");
+        Check(with('B', same).act == Do::kFire && !with('B', same).byGripAlone, "47b its mirror: fires");
+        Check(with('C', same).act == Do::kFire && with('C', same).byGripAlone, "47c the launcher's grip alone in the left: fires");
+        Check(with('D', same).act == Do::kFire && with('D', same).byGripAlone, "47d in the right: fires");
+        Check(with('C', [](auto& i) { i.seen = -1; }).act == Do::kNotSeen && with('C', [](auto& i) { i.seen = 1; }).act == Do::kNotSeen &&
+                  with('D', [](auto& i) { i.seen = -1; }).act == Do::kNotSeen,
+              "47e that hand not seen, the other hand's, or the rifle drawn nowhere: never");
+        Check(with('A', [](auto& i) { i.seen = -1; }).act == Do::kFire && with('B', [](auto& i) { i.seen = -1; }).act == Do::kFire,
+              "47f a hand on the pistol grip: seen never asked, as before");
+        const auto off = [](auto& i) { i.alone = false; };
+        Check(with('C', off).act == Do::kNoPistolGrip && with('D', off).act == Do::kNoPistolGrip && with('A', off).act == Do::kFire &&
+                  with('B', off).act == Do::kFire,
+              "47g \"m320alone 0\": the launcher's grip alone refused as before, the others fire");
+        const auto dry = [](auto& i) { i.dry = true; };
+        Check(with('A', dry).act == Do::kDry && with('B', dry).act == Do::kDry && with('C', dry).act == Do::kDry && with('D', dry).act == Do::kDry,
+              "47h \"m320dry 1\": never the game's grenade, in any hold");
+        Check(with('C', [](auto& i) { i.dry = true, i.seen = -1; }).act == Do::kNotSeen, "47i dry too, a lost hand gives nothing");
+        bool none = true, release = true;
+        for (char h : {'A', 'B', 'C', 'D'}) {
+            none = none && with(h, [](auto& i) { i.fresh = false; }).act == Do::kNone;
+            for (int bits = 0; bits < 8; ++bits)
+                release = release && with(h, [&](auto& i) {
+                                         i.fireReady = false, i.dry = (bits & 1) != 0, i.alone = (bits & 2) != 0;
+                                         if (bits & 4)
+                                             i.seen = -1;
+                                     }).act == Do::kRelease;
+        }
+        Check(none, "47j no fresh pull: nothing");
+        Check(with('A', [](auto& i) { i.onGrip = -1; }).act == Do::kNone && with('C', [](auto& i) { i.onGrip = -1; }).act == Do::kNone,
+              "47k no hand on the launcher's grip (the handguard): nothing");
+        Check(with('A', [](auto& i) { i.onGrip = 2; }).act == Do::kNone && with('A', [](auto& i) { i.onGrip = -2; }).act == Do::kNone &&
+                  with('A', [](auto& i) { i.carried = false; }).act == Do::kNone,
+              "47l a hand that isn't one, or no launcher: nothing");
+        Check(release, "47m fired, open or swinging: the release first, in every hold (32 cases)");
+        Check(with('A', [](auto& i) { i.byHand = false, i.fireReady = false; }).act == Do::kFire, "47n \"m320byhand 0\": as ready");
+        const auto empty = [](int spare) {
+            return [spare](auto& i) { i.loaded = 0, i.spare = spare; };
+        };
+        Check(with('A', empty(1)).act == Do::kGameReload && with('A', empty(0)).act == Do::kEmpty &&
+                  with('C', [](auto& i) { i.loaded = 0, i.spare = 1, i.seen = -1; }).act == Do::kGameReload &&
+                  with('C', [](auto& i) { i.loaded = 0, i.spare = 0, i.seen = -1; }).act == Do::kEmpty,
+              "47o none in it: the game's reload with rounds left, else empty, whatever the hold");
+        const auto regrip = [](bool alone) {
+            return [alone](auto& i) { i.gripHand = 1, i.alone = alone; };
+        };
+        Check(with('C', regrip(true)).act == Do::kFire && !with('C', regrip(true)).byGripAlone && with('C', regrip(false)).act == Do::kNoPistolGrip,
+              "47p a hand back on the pistol grip, its trigger not yet let go: fires (refused with the word off)");
+        int cases = 0, wrong = 0;
+        for (int bits = 0; bits < 256; ++bits)
+            for (int onGrip = -1; onGrip <= 2; ++onGrip)
+                for (int fire = -1; fire <= 1; ++fire)
+                    for (int grip = -1; grip <= 1; ++grip)
+                        for (int seen = -1; seen <= 1; ++seen) {
+                            m320pull::In in;
+                            in.fresh = (bits & 1) != 0, in.carried = (bits & 2) != 0, in.byHand = (bits & 4) != 0, in.fireReady = (bits & 8) != 0;
+                            in.loaded = bits & 16 ? 1 : 0, in.spare = bits & 32 ? 1 : 0, in.alone = (bits & 64) != 0, in.dry = (bits & 128) != 0;
+                            in.onGrip = onGrip, in.fireHand = fire, in.gripHand = grip, in.seen = seen;
+                            const Do act = Decide(in).act;
+                            const bool may = in.fresh && (onGrip == 0 || onGrip == 1) && in.carried && (in.fireReady || !in.byHand) && in.loaded &&
+                                             (fire >= 0 || (in.alone && seen == onGrip));
+                            wrong += (act == Do::kFire) != (may && !in.dry) || (act == Do::kDry) != (may && in.dry);
+                            ++cases;
+                        }
+        Check(wrong == 0, "47q the rule whole: %d cases, %d wrong", cases, wrong);
     }
 
     // ---- 20. The time a frame takes, mid-reload ----

@@ -18,7 +18,7 @@
 //       PC's own runtime, so SKIP), every implicit layer of this PC turned off in it, its std::cout and std::cerr caught (CaptureLoader):
 //       a runtime whose library is missing, 64-bit or needs a missing DLL gives -51 and the loader's own line with Windows' error; a
 //       runtime that loads with a 64-bit API layer gives -32, the runtime said loaded and the layer said skipped with error 193 (what
-//       -32 means: Luca72's report, 2026-12-03); with no layer the runtime's own refusal (-2)
+//       -32 means: a player's report, 2026-12-03); with no layer the runtime's own refusal (-2)
 //   x11 the mod's wiring read from src\xr_runtime.cpp (from the project's folder or a worktree; SKIP elsewhere): the check, the loader's lines, the
 //       fallbacks (VDXR to SteamVR's runtime once, a layer that can't load turned off)
 //   x12 an IMPLICIT 64-bit layer with the real loader, registered for a child alone (its HKEY_LOCAL_MACHINE and HKEY_CURRENT_USER pointed at a private
@@ -668,7 +668,7 @@ int Checks(const std::wstring& dir, const std::wstring& here) {
                 CopyFileW(lib64.c_str(), (layers + L"\\layer64.dll").c_str(), FALSE);
                 Write(layers + L"\\broken.json", LayerJson("XR_APILAYER_XRCHECKTEST_broken", ".\\\\layer64.dll", ""));
                 const Ran layer = RunChild(self, m, m + L"\\runtime.json", layers, L"XR_APILAYER_XRCHECKTEST_broken");
-                Report("x10d", "the loader, a runtime that loads with a 64-bit API layer: -32 (what Luca72's -32 was), the runtime loaded and the layer skipped with error 193",
+                Report("x10d", "the loader, a runtime that loads with a 64-bit API layer: -32 (what a player's -32 was), the runtime loaded and the layer skipped with error 193",
                        layer.code == -32 && AnyLine(layer.lines, "succeeded loading runtime defined in manifest file") &&
                            AnyLine(layer.lines, "skipping layer XR_APILAYER_XRCHECKTEST_broken", "error 193") && AnyLine(layer.lines, "Failed loading layer information"),
                        "%d (%s): %s", layer.code, ResultName(layer.code) ? ResultName(layer.code) : "?", Joined(layer.lines, 16).c_str());

@@ -2,9 +2,9 @@
 // hands and reloads in its recordings, its zoomed eye, its waves' cuts, and the places in the sources that carry it (docs/research/as-val.md). Each
 // check prints PASS or FAIL, or SKIP with the command that makes what it reads; then the totals. The exit code is the number failed. Reads only.
 //   A0  the rows themselves: its magazine's block every named place (top, grab, release, hook, mouth, knob, travel, rock-in, back edges, its fitted
-//       hands); an AK's (no button, the knock on, no bolt catch, rocked in, not straight, no kick of its lever); the sights' line along z (up 0 and
-//       right 0 till the runbook's R3) at the muzzle's distance and the eye's height; the eye's row (its rear past the eye); the palms and the eye
-//       measured, the kick not; the clips' windows in order inside the long wave; the handle's moments in order; spread row 20, 333 m/s, "asval"
+//       hands); an AK's (no button, the knock on, no bolt catch, rocked in, not straight, its lever 8 cm back and home with each shot, the RPK's); the
+//       sights' line along z (up 0 and right 0: A5) at the muzzle's distance and the eye's height; the eye's row (its rear past the eye); the palms, the
+//       eye and the kick measured; the clips' windows in order inside the long wave; the handle's moments in order; spread row 20, 333 m/s, "asval"
 //   A1  draws and palettes: the game files' dumps (build\gamemesh\asval_1p_mesh\, gamesounds --mesh: their "skeleton" lines) give the body Wep_Slide,
 //       Wep_Root, Wep_Trigger, Wep_Mag, the rounds Wep_Mag_Ammo, the irons Wep_Root, the depth pass the body's four and the rounds'; in its recordings
 //       (build\survey\ASVal_partial.bin, ASVal_empty.bin) each frame's depth pass is the body's bones and the rounds', its irons' bone the frame, the
@@ -23,9 +23,11 @@
 //       kPullTo till kLetGo, home by kHome; in ASVal_partial never off its rest
 //   A4  the palms: Dima's gloves' right hand's root (entry 7, bone 122) and left palm (entry 4, bone 50) with skin.cpp's palm points, on the frame, over
 //       the still stretches of both recordings: each stretch's mean the rows' to 0.5 mm
-//   A5  the eye: ASVal_zoom_all.txt's zoomed line in bone 1 the rows' (eye and forward to 0.001), in bones 0, 2 and 3 the same line less their rests
-//       (to 1 mm); the Kobra's glass (build\gamemesh\kobra_1p_mesh\, at its socket) at kKobraGlassZ and kKobraGlassY to 0.5 mm, the eye within 0.5 mm
-//       of its middle's height
+//   A5  the eye: the zoomed step's lines (ASVal_zoom2.txt, the runbook's R3: "15012: the view on its frame" once a second, FOV 40), their mean the rows'
+//       (the eye to 0.5 mm, the forward to 0.0002) and within 0.04 degrees of the rows' up and right; each scan's line in bone 1 (that file's and the
+//       first survey's, ASVal_zoom_all.txt) the rows' eye, its forward one of the sway's (0.0025 of the mean), in bones 0, 2 and 3 the same line less
+//       their rests (to 1 mm); the Kobra's glass (build\gamemesh\kobra_1p_mesh\, at its socket) at kKobraGlassZ and kKobraGlassY to 0.5 mm, the eye
+//       within 0.5 mm of its middle's height
 //   A6  the muzzle the suppressor's front face (the frame's furthest vertices, their middle height), the data's flash inside it; the port on the
 //       slide's span, on the gun's right
 //   A7  skin.cpp: the row, its HeldMagBones, the word's default in its three places (the flag, its reset with no weapon.txt, a read with no line) all
@@ -33,16 +35,25 @@
 //       in OptInRowsOneEach, its spread row and the rows' chain, 333 in IsBulletSpeed, kHeldParts' three rows, kHeldEyes' row and its static_assert, the
 //       palm points A4 copies, the held bullets' dropped place said (the runbook's R4 reads it)
 //   A8  the other tables: gunprofile's name (the row after the M98B's), shaperecipes::Find("asval") (its counts the buffer's), gunbodies::For("asval")
-//       (20 rounds of 23 g, its hull the knob to the muzzle), loose.cpp's and casings.cpp's rows, kick.tsv's and recoilguns.h's (body 15012),
-//       gamesounds' alias, its wave and its four cuts at asvalrows.h's times, bulletspeedtest's 333
+//       (20 rounds of 23 g, its hull the knob to the muzzle), loose.cpp's and casings.cpp's rows, kick.tsv's line (recorded, asvalrows.h's numbers) and
+//       recoilguns.h's row made from it (body 15012, its back, its held fire's share), gamesounds' alias, its wave and its four cuts at asvalrows.h's
+//       times, bulletspeedtest's 333
 //   A9  tools/dimagloves.h on both recordings: a Marines' gloves' record (45 bones) after every one of Dima's gloves' records, none missing; its right
 //       root (entry 37) and left palm (entry 1) give the palms Dima's own entries 7 and 4 give, to 0.01 mm; the two records of each frame the same in
 //       every entry a vertex uses (his gloves' 0 to 41 less 21, his fingers' 0 to 28: one cache for both, as skin.cpp's)
-//   A10 the fitted hand on the bolt handle from below (magfit "under ... palm 7") against the gun's mesh (build\mesh_15012_0_* and the gloves'
+//   A10 the fitted hand on the bolt handle from below (fitted again 2026-12-16) against the gun's mesh (build\mesh_15012_0_* and the gloves'
 //       build\mesh_13755_15051_*), as tools/magfit.cpp measures its lever fits (the gun less its slide bone, what lies between its two sides in it,
 //       and the slide bone alone; 2 mm cells, as tools/m249test.cpp's w4 its M249's): its palm within 8 mm of the gun or its knob (the review of
 //       2026-12-09: its first fit's palm stood 29.7 mm off, a fist hovering by the gun), the index's tip on the knob (3 mm), none of the hand more
-//       than 4 mm in
+//       than 2.5 mm in
+//   A11 the kick, read by tools/streetrec.h's KickOf as the street guns' (their tests' R3). In ASVal_partial.bin and ASVal_empty.bin, the game's own
+//       fire with nothing of the mod's on the gun but the AKS-74u's count followed: its rounds the steps the game's camera gives both of the soldier's
+//       collar bones (0.15 degrees up or more in one frame: 9, and 21, the magazine and one; no other frame that much), a round's count the frame after
+//       its step, the last before the gun first moves; the first round the rows' 1.73 cm at 47 ms and 1.95 degrees at 62 ms to 0.05 and 16 ms, the
+//       second 78 ms on; held fire 2.64 cm to 0.05, that recording's own first round 1.73 cm and 1.84 degrees at 62 ms. In the runbook's R4 recordings
+//       (ASVal_kick1.bin, ASVal_dry.bin: their own counts, 3 and 21 rounds, the gun's first move the frame after the first's too), what the mod's own
+//       look turned the camera in one frame, so their rise is said and never taken; against each collar bone the same fire as the first two's, back and
+//       held fire to 0.05 cm, rise to 0.2 degrees. And the slide on its rest to 0.1 mm through the fire of all four: the game never cycles it (kickLever)
 // The heldmagtest, otherhandtest, leverfingerstest and stretchtest rows run its magazine and handle by either hand through the very module hands.cpp
 // runs; seatresttest replays its recordings' seats; loosetest drops its magazine.
 // Usage: asvaltest [build folder [src folder]]   (the dumps' and recordings' folder: build by default; the sources: this program's ..\src by default)
@@ -65,9 +76,11 @@
 #include "../src/gunbodies.h"
 #include "../src/gunprofile.h"
 #include "../src/handpose.h"
+#include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
 #include "dimagloves.h"
 #include "meshdump.h"
+#include "streetrec.h"
 
 namespace {
 
@@ -185,13 +198,14 @@ void A0() {
     const bool hands = g.hold == magposes::kAsValHold && g.fingers == magposes::kAsValFingers && g.leverHold == magposes::kAsValLeverHold &&
                        g.leverFingers == magposes::kAsValLeverFingers && g.leverUnderHold == magposes::kAsValLeverUnderHold &&
                        g.leverUnderFingers == magposes::kAsValLeverUnderFingers && kReloadMeasured;
-    const bool ak = !g.button && !g.noKnock && !g.boltCatch && !g.straight && g.kickLever == 0.0f && g.belt == nullptr && g.way == nullptr &&
+    // (Its lever 8 cm back and home with each shot, the RPK's: the game never moves the slide as it fires, A11.)
+    const bool ak = !g.button && !g.noKnock && !g.boltCatch && !g.straight && g.kickLever == 0.08f && g.belt == nullptr && g.way == nullptr &&
                     g.leverNotch == 0.0f && g.leverSwing == 0.0f && !g.wide && g.rockIn > 0.5f;
-    // Its sights: along z for now (up and right 0: one sample, inside the sway), at the muzzle's distance, at the eye's height; the eye's row's rear past
-    // the eye; the zoomed eye at kEyeZ.
+    // Its sights: along z (up and right 0: the zoomed step's mean is no turn of theirs, A5), at the muzzle's distance, at the eye's height; the eye's
+    // row's rear past the eye; the zoomed eye at kEyeZ.
     const bool sights = kUp == 0.0f && kRight == 0.0f && kSights[0] == 0.0f && kSights[2] == kMuzzle[2] && kSights[1] == kZoomedEye[1] &&
                         kZoomedEye[2] == kEyeZ && kRearZ > kEyeZ && kRearZ < kKobraGlassZ && kEyeZ < kKobraGlassZ;
-    const bool measured = kPalmsMeasured && kEyeMeasured && !kKickMeasured;
+    const bool measured = kPalmsMeasured && kEyeMeasured && kKickMeasured;
     const bool waves = kMagOutFrom < kMagOutTo && kMagOutTo < kMagInFrom && kMagInFrom < kMagInTo && kMagInTo < kLeverFrom && kLeverFrom < kLeverTo &&
                        kLeverTo < kBoltFrom && kBoltFrom < kBoltTo && kBoltTo < kLongWave && kShortWave < kLongWave && kMagOutFrom > 0.0;
     const bool handle = kPullFrom < kPullTo && kPullTo < kLetGo && kLetGo < kHome;
@@ -199,8 +213,8 @@ void A0() {
                       kRoundsStart == kBody && kIronsStart == kRoundsStart + kRoundsCount && kIndexBytes == 2 * (kBody + kRoundsCount + kIronsCount + kDepth) &&
                       kFrameBone == 1 && kMagBone == 3 && kSlideBone == 0 && kTriggerBone == 2 && kDepthRounds == 4 && same(kRoundsRest, kMagRest);
     char what[600];
-    std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, an AK's block %d; "
-                                      "its sights along z at the eye's height %d; palms and eye measured, kick not %d; the clips in order in the %.3f s wave %d; "
+    std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, an AK's block, its lever "
+                                      "8 cm back with each shot, %d; its sights along z at the eye's height %d; palms, eye and kick measured %d; the clips in order in the %.3f s wave %d; "
                                       "the handle's moments in order %d; its draws, bones, spread row 20, 333 m/s, \"asval\" %d",
                   places, back, hands, ak, sights, measured, kLongWave, waves, handle, rows);
     Check(places && back && hands && ak && sights && measured && waves && handle && rows, "A0", what);
@@ -729,17 +743,68 @@ bool ViewLine(const std::string& text, int bone, float* eye, float* forward, flo
                        &forward[1], &forward[2], &fov) == 7;
 }
 
+// The zoomed step's own lines, once a second ("Held gun: 15012: the view on its frame: eye (x y z), forward (x y z), the aim on it (x y z), FOV source
+// f"; those at the Kobra's FOV 40): how many, the eye's and the forward's means, and the forward's least and most.
+struct ZoomLines {
+    int n = 0;
+    float eye[3] = {}, forward[3] = {};
+    float least[3] = {1e9f, 1e9f, 1e9f}, most[3] = {-1e9f, -1e9f, -1e9f};
+};
+ZoomLines ReadZoom(const std::string& text) {
+    ZoomLines z;
+    double eye[3] = {}, forward[3] = {};
+    const char* const head = "Held gun: 15012: the view on its frame: eye (";
+    for (size_t at = text.find(head); at != std::string::npos; at = text.find(head, at + 1)) {
+        float e[3], f[3], aim[3], fov = 0.0f;
+        if (std::sscanf(text.c_str() + at + std::strlen(head), "%f %f %f), forward (%f %f %f), the aim on it (%f %f %f), FOV source %f", &e[0], &e[1], &e[2], &f[0],
+                        &f[1], &f[2], &aim[0], &aim[1], &aim[2], &fov) != 10 ||
+            !Near(fov, 40.0f, 0.01f))
+            continue;
+        ++z.n;
+        for (int i = 0; i < 3; ++i) {
+            eye[i] += e[i], forward[i] += f[i];
+            z.least[i] = std::min(z.least[i], f[i]), z.most[i] = std::max(z.most[i], f[i]);
+        }
+    }
+    for (int i = 0; i < 3 && z.n; ++i)
+        z.eye[i] = static_cast<float>(eye[i] / z.n), z.forward[i] = static_cast<float>(forward[i] / z.n);
+    return z;
+}
+
 void A5(const std::string& dir) {
     using namespace asvalrows;
-    const std::string text = ReadFile(dir + "\\survey\\ASVal_zoom_all.txt");
-    float eye[3], forward[3], fov = 0.0f;
-    if (text.empty() || !ViewLine(text, kFrameBone, eye, forward, fov)) {
-        Skip("A5", std::string("no zoomed line in build\\survey\\ASVal_zoom_all.txt (the main session's drawscan 40, zoomed, in Comrades)"));
+    // The zoomed step's mean: the rows' eye and forward, and no turn of the sights' own in it.
+    const ZoomLines zoom = ReadZoom(ReadFile(dir + "\\survey\\ASVal_zoom2.txt"));
+    if (!zoom.n) {
+        Skip("A5", "no zoomed lines in build\\survey\\ASVal_zoom2.txt (the runbook's R3 in Comrades, 2026-12-12: zoom 1, held 11 s or more: docs/research/as-val.md)");
     } else {
-        bool line = Near(eye[0], kZoomedEye[0], 0.0005f) && Near(eye[1], kZoomedEye[1], 0.0005f) && Near(eye[2], kZoomedEye[2], 0.0005f) &&
-                    Near(fov, 40.0f, 0.01f);
+        bool mean = zoom.n >= 11;
         for (int i = 0; i < 3; ++i)
-            line = line && Near(forward[i], kZoomedForward[i], 0.0005f);
+            mean = mean && Near(zoom.eye[i], kZoomedEye[i], 0.0005f) && Near(zoom.forward[i], kZoomedForward[i], 0.0002f);
+        const float down = std::atan2(-zoom.forward[1], zoom.forward[2]) / kDegree, right = std::atan2(-zoom.forward[0], zoom.forward[2]) / kDegree;
+        const bool straight = Near(down, kUp, 0.04f) && Near(right, kRight, 0.04f);
+        char what[500];
+        std::snprintf(what, sizeof(what), "ASVal_zoom2.txt: %d zoomed lines (11 or more), the mean eye (%.4f %.4f %.4f), forward (%.5f %.5f %.5f): the rows' %d; %.3f degrees "
+                                          "down and %.3f right (the sway's %.2f right to %.2f left, %.2f down to %.2f up), the rows' up %.2f and right %.2f to 0.04 %d",
+                      zoom.n, zoom.eye[0], zoom.eye[1], zoom.eye[2], zoom.forward[0], zoom.forward[1], zoom.forward[2], mean, down, right, -zoom.least[0] / kDegree,
+                      zoom.most[0] / kDegree, -zoom.least[1] / kDegree, zoom.most[1] / kDegree, kUp, kRight, straight);
+        Check(mean && straight, "A5", what);
+    }
+    // The scans' lines: the first survey's one sample, and the zoomed step's own.
+    const struct {
+        const char* name;
+        const char* made;
+    } scans[] = {{"ASVal_zoom_all.txt", "the main session's drawscan 40, zoomed, in Comrades, 2026-12-09"}, {"ASVal_zoom2.txt", "the runbook's R3's drawscan 60, 2026-12-12"}};
+    for (const auto& scan : scans) {
+        const std::string text = ReadFile(dir + "\\survey\\" + scan.name);
+        float eye[3], forward[3], fov = 0.0f;
+        if (text.empty() || !ViewLine(text, kFrameBone, eye, forward, fov)) {
+            Skip("A5", std::string("no scan's zoomed line in build\\survey\\") + scan.name + " (" + scan.made + ")");
+            continue;
+        }
+        bool line = Near(fov, 40.0f, 0.01f);
+        for (int i = 0; i < 3; ++i)
+            line = line && Near(eye[i], kZoomedEye[i], 0.0005f) && Near(forward[i], kZoomedForward[i], 0.0025f);
         // The same line in the slide's, the trigger's and the magazine's bones: the frame's less each one's rest.
         float worst = 0.0f;
         bool others = true;
@@ -751,9 +816,9 @@ void A5(const std::string& dir) {
                 worst = std::max(worst, std::fabs(e[i] - (kZoomedEye[i] - at[i])));
         }
         char what[400];
-        std::snprintf(what, sizeof(what), "the zoomed line in bone 1: eye (%.3f %.3f %.3f), forward (%.4f %.4f %.4f), FOV %.2f: the rows' %d; in bones 0, 2 and 3 the "
-                                          "frame's less their rests, %.2f mm at most %d",
-                      eye[0], eye[1], eye[2], forward[0], forward[1], forward[2], fov, line, worst * 1000.0f, others && worst < 0.001f);
+        std::snprintf(what, sizeof(what), "%s: the zoomed line in bone 1: eye (%.3f %.3f %.3f), forward (%.4f %.4f %.4f), FOV %.2f: the rows' eye, one of the sway's "
+                                          "lines %d; in bones 0, 2 and 3 the frame's less their rests, %.2f mm at most %d",
+                      scan.name, eye[0], eye[1], eye[2], forward[0], forward[1], forward[2], fov, line, worst * 1000.0f, others && worst < 0.001f);
         Check(line && others && worst < 0.001f, "A5", what);
     }
     // The Kobra's glass at its socket.
@@ -860,8 +925,8 @@ void A8(const std::string& src) {
                         Near(body->hullMin[0], kKnob[0] - 0.0023f, 0.0005f) && Near(body->hullMax[2], kMuzzle[2], 0.0005f) && body->spec->hullPoints > 8;
     // loose.cpp's magazine, casings.cpp's casing, the kick's rows.
     const std::string loose = ReadText(src + "\\loose.cpp"), casings = ReadText(src + "\\casings.cpp"), kick = ReadText(tools + "\\recoil\\kick.tsv"),
-                      recoil = ReadText(src + "\\recoilguns.h"), sounds = ReadText(tools + "\\gamesounds.cpp"), speeds = ReadText(tools + "\\bulletspeedtest.cpp");
-    if (loose.empty() || casings.empty() || kick.empty() || recoil.empty() || sounds.empty() || speeds.empty()) {
+                      recoils = ReadText(src + "\\recoilguns.h"), sounds = ReadText(tools + "\\gamesounds.cpp"), speeds = ReadText(tools + "\\bulletspeedtest.cpp");
+    if (loose.empty() || casings.empty() || kick.empty() || recoils.empty() || sounds.empty() || speeds.empty()) {
         Skip("A8", "the sources not all there (" + src + ", " + tools + ")");
         return;
     }
@@ -870,8 +935,12 @@ void A8(const std::string& src) {
                   kBoxMin[2], kBoxMax[0], kBoxMax[1], kBoxMax[2]);
     const bool magazine = Has(loose, want);
     const bool casing = Has(casings, "{\"asval\", casings::k545, {-0.008f, 0.028f, 0.40f},");
-    const bool kicks = Has(kick, "AS Val\tweapons/asval/asval\tsmg\t15012\tasval\tphysics\t") &&
-                       Has(recoil, "{\"AS Val\", \"weapons/asval/asval\", \"asval\", recoil::Kind::kSmg, 15012, 900.0f, 333.0f, 21, 1,");
+    std::snprintf(want, sizeof(want), "AS Val\tweapons/asval/asval\tsmg\t%u\tasval\trecorded\t%.2f\t%d\t%.2f\t%d\t-\t0\tauto\t0.9\t0.25\t0.1\t1\t0\t%.2f\t-\t", kBody,
+                  kKickBackCm, kKickBackMs, kKickRiseDeg, kKickRiseMs, kHeldBackCm);
+    const recoilguns::Row* row = recoilguns::ByBody(kBody);
+    const bool kicks = Has(kick, want) && Has(recoils, "{\"AS Val\", \"weapons/asval/asval\", \"asval\", recoil::Kind::kSmg, 15012, 900.0f, 333.0f, 21, 1,") && row &&
+                       row->shape && std::strcmp(row->shape, kShape) == 0 && row->kind == recoil::Kind::kSmg && row->magazine == 21 && row->speed == kSpeed &&
+                       Near(row->kick.back.peak, kKickBackCm / 100.0f, 1e-6f) && Near(row->kick.heldShare, kHeldBackCm / kKickBackCm, 0.01f);
     // gamesounds: its alias, its long wave, and its four cuts at asvalrows.h's times.
     bool cuts = Has(sounds, "{\"AS Val\", {\"asval\", \"as_val\"}},") && Has(sounds, "static const char* const kAsValLong = \"asval/asval_reload_long_wave\";");
     const struct {
@@ -886,7 +955,8 @@ void A8(const std::string& src) {
     char what[500];
     std::snprintf(what, sizeof(what), "its name \"AS Val\" after the M98B's %d; its shape's recipe (frame 1, the slide and the magazine left out, the buffer's sizes, its trigger's "
                                       "rest) %d; its body (20 rounds of 23 g, 2.5 kg, its hull the knob to the muzzle) %d; loose.cpp's magazine %d; casings.cpp's casing "
-                                      "%d; kick.tsv's and recoilguns.h's rows %d; gamesounds' alias, wave and four cuts %d; bulletspeedtest's 333 %d",
+                                      "%d; kick.tsv's line the rows' recorded kick and recoilguns.h's row made from it %d; gamesounds' alias, wave and four cuts %d; "
+                                      "bulletspeedtest's 333 %d",
                   name, shape, fitted, magazine, casing, kicks, cuts, speed);
     Check(name && shape && fitted && magazine && casing && kicks && cuts && speed, "A8", what);
 }
@@ -1074,8 +1144,7 @@ void A10(const std::string& dir) {
         Skip("A10", "no body's dump in " + dir + " (mesh_15012_0_*: weapon.txt \"dump 15012 0\" with the AS Val in hand)");
         return;
     }
-    // Round the knob, 2 mm cells (tools/m249test.cpp's w4 likewise): magfit's own 1 mm give the fit from below palm 3.0 mm; thumb -1.0 -1.0 31.4;
-    // index 10.5 7.0 -0.5 (its table's first line).
+    // Round the knob, 2 mm cells (tools/m249test.cpp's w4 likewise).
     const float lo[3] = {kKnob[0] - 0.12f, kKnob[1] - 0.12f, kKnob[2] - 0.14f}, hi[3] = {kKnob[0] + 0.10f, kKnob[1] + 0.10f, kKnob[2] + 0.14f};
     const LeverGun gun{FieldOf(rest, lo, hi, 0.002f, true), FieldOf(slide, lo, hi, 0.002f, false)};
     float toGun[12];
@@ -1097,12 +1166,224 @@ void A10(const std::string& dir) {
     }
     const bool onIt = part[1][2] <= 3.0f && toKnob <= 0.02f;
     char what[700];
-    std::snprintf(what, sizeof(what), "the hand on the bolt handle from below (magfit under ... palm 7), against the gun and its knob (2 mm cells): palm %.1f mm (8 at "
+    std::snprintf(what, sizeof(what), "the hand on the bolt handle from below (fitted again 2026-12-16), against the gun and its knob (2 mm cells): palm %.1f mm (8 at "
                                       "most); thumb %.1f %.1f %.1f; index %.1f %.1f %.1f; middle %.1f %.1f %.1f; ring %.1f %.1f %.1f; little %.1f %.1f %.1f (- in it); "
-                                      "the index's tip on the knob %d (%.1f mm from its middle); the deepest %.1f mm in (4 at most)",
+                                      "the index's tip on the knob %d (%.1f mm from its middle); the deepest %.1f mm in (2.5 at most)",
                   palm, part[0][0], part[0][1], part[0][2], part[1][0], part[1][1], part[1][2], part[2][0], part[2][1], part[2][2], part[3][0], part[3][1],
                   part[3][2], part[4][0], part[4][1], part[4][2], onIt, toKnob * 1000.0f, -deepest);
-    Check(palm <= 8.0f && palm >= -2.0f && onIt && deepest >= -4.0f, "A10", what);
+    Check(palm <= 8.0f && palm >= -2.0f && onIt && deepest >= -2.5f, "A10", what);
+}
+
+// ---------------------------------------------------------------- A11: the kick
+
+// The fire in its recordings, read by tools/streetrec.h's KickOf as the street guns' (their tests' R3), and the soldier's two collar bones beside it
+// (skeleton bones 44 and 117, in Dima's sleeves' draw), which the game's camera turns as it turns the gun (tools/m249test.cpp reads the M249's held
+// fire against the Marines'). A collar bone's numbers aren't the view's, the table's: the recordings are held to each other by them, never to the rows.
+constexpr int kSleeves = 4;  // their row in dimaarms::kDraws
+static_assert(dimaarms::kDraws[kSleeves].count == 3882 && dimaarms::kDraws[kSleeves].start == 27372, "Dima's sleeves as dimaarms.h has them");
+constexpr int SleevesEntry(int bone) {
+    for (int i = 0; i < dimaarms::kDraws[kSleeves].boneCount; ++i)
+        if (dimaarms::kDraws[kSleeves].bones[i] == bone)
+            return i;
+    return -1;
+}
+constexpr int kCollars[2] = {SleevesEntry(44), SleevesEntry(117)};  // the left's, the right's
+static_assert(kCollars[0] >= 0 && kCollars[1] >= 0, "both collar bones in Dima's sleeves' draw");
+
+constexpr float kStepLeast = 0.15f;  // degrees: a round's step of the game's camera, both collar bones turned up this much in one frame
+constexpr float kMoved = 0.0005f;    // m: the gun moved from where it was the frame before a round's count: its fire clip has begun
+constexpr int kSecondRoundMs = 78;   // the second round's count this long after the first's, in both (900 a minute, at 64 ticks a second)
+// ASVal_empty.bin's own first round, not the rows' (ASVal_partial.bin's): held to its own, as p90test holds P90_empty.bin's.
+constexpr float kEmptyBackCm = 1.73f, kEmptyRiseDeg = 1.84f;
+constexpr int kEmptyBackMs = 62, kEmptyRiseMs = 62;
+constexpr int kPartialRounds = 9, kKick1Rounds = 3;
+const char* kMakeFire = "the runbook's R4 in Comrades, 2026-12-12: copy build\\survey\\ASVal_kick1.bin and ASVal_dry.bin from the main checkout's "
+                        "build\\survey (docs/research/as-val.md)";
+
+struct Fire {
+    bool read = false;
+    int bare = 0;                          // frames with the gun but not the sleeves
+    std::vector<streetrec::Frame> frames;  // the gun's draw, then the sleeves', of each frame that has both
+    std::vector<size_t> all;               // their numbers (KickOf's body)
+    std::vector<size_t> shots;             // the frames its rounds are counted on
+    float stepFrom = 0.0f, stepTo = 0.0f;  // degrees: its rounds' steps of the camera, the least and the most (by steps)
+    float other = 0.0f;                    // degrees: the most any other frame turned both collar bones up (by steps)
+    float look = 0.0f;                     // degrees: the most one frame turned both up from the first round to the last
+    streetrec::Kick view, collar[2];       // the kick as recorded, and against each collar bone
+    float atCount = 0.0f, after = 0.0f;    // m: the gun back from the frame before the first round, on its count's frame and on the next
+    float secondBack = 0.0f, secondRise = 0.0f;  // m, radians: the first round's kick on the second's count's frame, before the second's clip begins
+    float slide = 0.0f;                    // m: the slide's furthest from its rest, from the frame before the first round to 0.5 s after the last
+};
+const float* GunOf(const streetrec::Frame& f) {
+    return BoneOf(f.records[0], asvalrows::kFrameBone);
+}
+const float* CollarOf(const streetrec::Frame& f, int side) {
+    return BoneOf(f.records[1], kCollars[side]);
+}
+// How far a bone was turned up from one frame to the next, about the gun's own x where it rested (as KickOf's rise): degrees.
+float TurnedUp(const float* before, const float* now, const float* gunRest) {
+    float inverse[12], turned[12], gun[12], on[12];
+    streetrec::Invert(before, inverse);
+    streetrec::Compose(now, inverse, turned);
+    streetrec::Compose(turned, gunRest, gun);
+    streetrec::Invert(gunRest, inverse);
+    streetrec::Compose(inverse, gun, on);
+    return std::atan2(on[6], on[10]) / kDegree;
+}
+// A recording's fire. byCount: its rounds where the recorded count drops (the AS Val's own followed). Else (the AKS-74u's count in it) by the camera's
+// steps, each round's count the frame after its step: the last before the gun moves, where the count drops in the P90's, the G36C's, the SG 553's and
+// the F2000's recordings of the same day, and in the two of this gun's own with its count followed (atCount and after, held below in all four).
+Fire ReadFire(const std::string& path, bool byCount) {
+    using namespace asvalrows;
+    const dimaarms::Draw& sleeves = dimaarms::kDraws[kSleeves];
+    streetrec::GunSpec g{};
+    g.name = "AS Val", g.body = kBody, g.bodyStart = kBodyStart, g.bodyEntries = 4, g.frame = kFrameBone;
+    Fire f;
+    f.read = ForFrames(path, [&](const std::vector<dimagloves::Record>& frame) {
+        const dimagloves::Record* b = First(frame, kBody, kBodyStart, 4);
+        const dimagloves::Record* s = First(frame, static_cast<int>(sleeves.count), static_cast<int>(sleeves.start), sleeves.boneCount);
+        if (b && s)
+            f.frames.push_back(streetrec::Frame{frame.front().head[1], frame.front().head[6], {*b, *s}});
+        else if (b)
+            ++f.bare;
+    });
+    if (f.frames.empty())
+        return f;
+    size_t still = 0;  // the gun at rest, before any round
+    while (still + 1 < f.frames.size() && f.frames[still].ms < 500)
+        ++still;
+    std::vector<float> up(f.frames.size(), 0.0f);
+    for (size_t i = 0; i < f.frames.size(); ++i) {
+        f.all.push_back(i);
+        if (i)
+            up[i] = std::min(TurnedUp(CollarOf(f.frames[i - 1], 0), CollarOf(f.frames[i], 0), GunOf(f.frames[still])),
+                             TurnedUp(CollarOf(f.frames[i - 1], 1), CollarOf(f.frames[i], 1), GunOf(f.frames[still])));
+    }
+    if (byCount) {
+        f.shots = streetrec::Shots(f.frames, f.all, g);
+    } else {
+        f.stepFrom = 1e9f;
+        for (size_t i = 1; i < f.frames.size(); ++i)
+            if (up[i] < kStepLeast)
+                f.other = std::max(f.other, up[i]);
+            else if (i + 1 < f.frames.size())
+                f.shots.push_back(i + 1), f.stepFrom = std::min(f.stepFrom, up[i]), f.stepTo = std::max(f.stepTo, up[i]);
+    }
+    if (f.shots.size() < 2)
+        return f;
+    const size_t first = f.shots.front(), second = f.shots[1], last = f.shots.back();
+    f.view = streetrec::KickOf(f.frames, f.all, f.shots, g);
+    for (int side = 0; side < 2; ++side) {
+        // What the camera gave the collar bone since the frame before the first round, taken out of the gun.
+        std::vector<streetrec::Frame> against = f.frames;
+        for (streetrec::Frame& one : against) {
+            float inverse[12], back[12], gun[12];
+            streetrec::Invert(CollarOf(one, side), inverse);
+            streetrec::Compose(CollarOf(f.frames[first - 1], side), inverse, back);
+            streetrec::Compose(back, GunOf(one), gun);
+            std::copy(gun, gun + 12, one.records[0].bones.begin() + kFrameBone * 12);
+        }
+        f.collar[side] = streetrec::KickOf(against, f.all, f.shots, g);
+    }
+    float inverse[12], on[12];
+    streetrec::Invert(GunOf(f.frames[first - 1]), inverse);
+    streetrec::Compose(inverse, GunOf(f.frames[first]), on);
+    f.atCount = -on[11];
+    streetrec::Compose(inverse, GunOf(f.frames[first + 1]), on);
+    f.after = -on[11];
+    streetrec::Compose(inverse, GunOf(f.frames[second]), on);
+    f.secondBack = -on[11], f.secondRise = std::atan2(on[6], on[10]);
+    for (size_t i = first; i <= last; ++i)
+        f.look = std::max(f.look, up[i]);
+    for (size_t i = first - 1; i < f.frames.size() && f.frames[i].ms <= f.frames[last].ms + 500; ++i) {
+        Relative(GunOf(f.frames[i]), BoneOf(f.frames[i].records[0], kSlideBone), on);
+        const float at[3] = {on[3], on[7], on[11]};
+        f.slide = std::max(f.slide, Distance(at, kSlideRest));
+    }
+    return f;
+}
+
+void A11(const std::string& dir) {
+    using namespace asvalrows;
+    const recoilguns::Row* row = recoilguns::ByBody(kBody);
+    const int magazine = row ? row->magazine : -1;
+    const struct {
+        const char* name;
+        bool byCount;
+        int rounds;
+        const char* made;
+    } recordings[] = {{"ASVal_partial", false, kPartialRounds, kMakeRecordings},
+                      {"ASVal_empty", false, magazine, kMakeRecordings},
+                      {"ASVal_kick1", true, kKick1Rounds, kMakeFire},
+                      {"ASVal_dry", true, magazine, kMakeFire}};
+    Fire fires[4];
+    for (int r = 0; r < 4; ++r) {
+        const auto& rec = recordings[r];
+        Fire& f = fires[r];
+        f = ReadFire(dir + "\\survey\\" + rec.name + ".bin", rec.byCount);
+        if (!f.read) {
+            Skip("A11", std::string("no build\\survey\\") + rec.name + ".bin (" + rec.made + ")");
+            continue;
+        }
+        // In all four: its rounds, the gun's first move the frame after the first's count, the slide on its rest through the fire.
+        const bool fire = f.view.ok && f.bare == 0 && static_cast<int>(f.shots.size()) == rec.rounds && std::fabs(f.atCount) < kMoved && f.after >= kMoved &&
+                          f.slide < 0.0001f;
+        const float back = f.view.back * 100.0f, rise = f.view.rise / kDegree, held = f.view.held * 100.0f;
+        char what[1000];
+        if (!rec.byCount) {
+            // Whole, not cut by the second round (the MP7's is: mp7rows.h): on the second's count's frame, its clip not begun, the back is coming home
+            // already and the rise all but flat.
+            const bool whole = f.secondBack < f.view.back && f.secondRise - f.view.rise < 0.1f * kDegree;
+            const bool gap = std::abs(f.view.secondMs - f.view.firstMs - kSecondRoundMs) <= 1;
+            char rounds[400];
+            std::snprintf(rounds, sizeof(rounds), "%s: %d rounds (%d) by the camera's steps on both collar bones (%.2f to %.2f degrees up in a frame, no other frame over "
+                                                  "%.2f), the gun %.2f cm back on the first's count's frame (the one after its step), %.2f on the next",
+                          rec.name, static_cast<int>(f.shots.size()), rec.rounds, f.stepFrom, f.stepTo, f.other, f.atCount * 100.0f, f.after * 100.0f);
+            if (r == 0) {
+                const bool kick = Near(back, kKickBackCm, 0.05f) && std::abs(f.view.backMs - kKickBackMs) <= 16 && Near(rise, kKickRiseDeg, 0.05f) &&
+                                  std::abs(f.view.riseMs - kKickRiseMs) <= 16;
+                std::snprintf(what, sizeof(what), "%s; the first round (the second's count %d ms on) %.3f cm back at %d ms, %.3f degrees up at %d ms: the rows' (kick.tsv's) "
+                                                  "%.2f at %d, %.2f at %d to 0.05 and 16 ms %d; whole (on the second's count's frame %.2f cm, %.2f degrees) %d; the slide "
+                                                  "%.3f mm off its rest at most",
+                              rounds, f.view.secondMs - f.view.firstMs, back, f.view.backMs, rise, f.view.riseMs, kKickBackCm, kKickBackMs, kKickRiseDeg, kKickRiseMs,
+                              kick, f.secondBack * 100.0f, f.secondRise / kDegree, whole, f.slide * 1000.0f);
+                Check(fire && gap && kick && whole, "A11", what);
+            } else {
+                const bool loop = Near(held, kHeldBackCm, 0.05f);
+                const bool own = Near(back, kEmptyBackCm, 0.05f) && std::abs(f.view.backMs - kEmptyBackMs) <= 16 && Near(rise, kEmptyRiseDeg, 0.05f) &&
+                                 std::abs(f.view.riseMs - kEmptyRiseMs) <= 16;
+                std::snprintf(what, sizeof(what), "%s; held fire %.3f cm back on average over %d frames (the rows' %.2f to 0.05 %d); its own first round %.3f cm at %d ms, "
+                                                  "%.3f degrees at %d ms (%.2f at %d, %.2f at %d to 0.05 and 16 ms %d); whole (on the second's count's frame %.2f cm, %.2f "
+                                                  "degrees) %d; the slide %.3f mm off its rest at most",
+                              rounds, held, f.view.heldFrames, kHeldBackCm, loop, back, f.view.backMs, rise, f.view.riseMs, kEmptyBackCm, kEmptyBackMs, kEmptyRiseDeg,
+                              kEmptyRiseMs, own, f.secondBack * 100.0f, f.secondRise / kDegree, whole, f.slide * 1000.0f);
+                Check(fire && gap && loop && own && whole, "A11", what);
+            }
+            continue;
+        }
+        const Fire& was = fires[r - 2];  // the same fire without the mod's recoil: ASVal_partial.bin's, ASVal_empty.bin's
+        if (!was.view.ok) {
+            Skip("A11", std::string(rec.name) + ".bin has no " + recordings[r - 2].name + ".bin to be held to (" + recordings[r - 2].made + ")");
+            continue;
+        }
+        const bool string = f.view.heldFrames > 0;  // (held fire from 150 ms after the first round: ASVal_kick1.bin's three are over by then)
+        bool same = true;
+        for (int side = 0; side < 2; ++side)
+            same = same && Near(f.collar[side].back, was.collar[side].back, 0.0005f) && Near(f.collar[side].rise, was.collar[side].rise, 0.2f * kDegree) &&
+                   (!string || Near(f.collar[side].held, was.collar[side].held, 0.0005f));
+        char loop[160] = "";
+        if (string)
+            std::snprintf(loop, sizeof(loop), ", held fire %.3f and %.3f cm (%.3f, %.3f)", f.collar[0].held * 100.0f, f.collar[1].held * 100.0f,
+                          was.collar[0].held * 100.0f, was.collar[1].held * 100.0f);
+        std::snprintf(what, sizeof(what), "%s: %d rounds (%d) by its own count, the gun %.2f cm back on the first's count's frame, %.2f on the next; %.3f cm back and %.3f "
+                                          "degrees up as read, the camera turned up %.2f degrees in one frame (%s); against the left and the right collar bone %.3f and "
+                                          "%.3f cm, %.2f and %.2f degrees%s: %s's (%.3f, %.3f; %.2f, %.2f) to 0.05 cm and 0.2 degrees %d; the slide %.3f mm off its rest at most",
+                      rec.name, static_cast<int>(f.shots.size()), rec.rounds, f.atCount * 100.0f, f.after * 100.0f, back, rise, f.look,
+                      f.look > 1.0f ? "the mod's look, its recoil on: not the game's kick, not taken" : "the game's own", f.collar[0].back * 100.0f,
+                      f.collar[1].back * 100.0f, f.collar[0].rise / kDegree, f.collar[1].rise / kDegree, loop, recordings[r - 2].name, was.collar[0].back * 100.0f,
+                      was.collar[1].back * 100.0f, was.collar[0].rise / kDegree, was.collar[1].rise / kDegree, same, f.slide * 1000.0f);
+        Check(fire && same, "A11", what);
+    }
 }
 
 std::string OwnSources() {
@@ -1136,6 +1417,7 @@ int main(int argc, char** argv) {
     A8(src);
     A9(dir);
     A10(dir);
+    A11(dir);
     std::printf("asvaltest: %d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

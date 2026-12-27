@@ -30,8 +30,8 @@
 
 namespace scopeglare {
 
-// The built-in mode, with no "scopeglare" line: 0 until the main session's in-game films pass (then 2, or 1: docs/research/scope-glare.md, its verdict).
-inline constexpr int kBuiltIn = 0;
+// The built-in mode, with no "scopeglare" line: 1 since 2026-12-23, as the owner played Night Shift with it on 2026-12-22 (docs/research/scope-glare.md, its verdict).
+inline constexpr int kBuiltIn = 1;
 
 // The eyes' private stencil bits: never in a reference the game draws with (its own are 0, 1, 2 and 32 in every logged frame).
 inline constexpr UINT8 kLeftBit = 0x80, kRightBit = 0x40, kOurBits = 0xC0;

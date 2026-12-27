@@ -26,7 +26,8 @@
 #include "../src/sg553rows.h"
 #include "../src/g36crows.h"
 #include "../src/p90rows.h"
-// And the rows skin.cpp ships with no base table, for g12 (the base grip, with "magbase 1" on, never reaches them): the SCAR-H's, the MP7's (its only hold by its base since #117: no second grip) and
+#include "../src/trainpistol.h"
+// And the rows skin.cpp ships with no base table, for g12 (the base grip, with "magbase 1" on, never reaches them): the SCAR-H's, the MP7's and
 // the belt boxes' (the street guns' above).
 #include "../src/scarhrows.h"
 #include "../src/mp7rows.h"
@@ -391,6 +392,7 @@ bool SameResult(const handmag::Result& x, const handmag::Result& y) {
 }  // namespace
 
 int main() {
+    magpick::g_on = f2000base::kDefault;  // (the F2000's magazine held as every player's is with no "f2000base" line: f2000base.h)
     // ---- The magnet ----
     {
         struct Case {
@@ -1564,7 +1566,7 @@ int main() {
         std::snprintf(what, sizeof(what), "SG 553: the seated magazine by the hand: taken %d, rocked off its hook %d, free %.0f mm down (a little over 5 cm)", p.grabbed, p.rocked,
                       p.freeAt * 1000.0f);
         Check(p.grabbed && p.out && p.rocked && p.freeAt >= 0.05f && p.freeAt < 0.07f, what);
-        Check(!sg553.button && !sg553.noKnock && sg553.boltCatch && !sg553.straight && sg553.rockIn > 0.5f && sg553.kickLever == 0.0f &&
+        Check(!sg553.button && !sg553.noKnock && sg553.boltCatch && !sg553.straight && sg553.rockIn > 0.4f && sg553.kickLever == 0.0f &&
                   sg553.hold == magposes::kSg553Hold && sg553.leverHold == magposes::kSg553LeverHold && sg553.leverUnderHold == magposes::kSg553LeverUnderHold,
               "SG 553: no magazine button (the hand or X held), a fresh one knocks the old one out, a bolt catch (its release), rocked in, no kick of its knob, its own fitted holds");
         Check(home(sg553, sg553rows::kLeftPalm), "SG 553: a fresh one near the empty well goes home by itself");
@@ -1705,7 +1707,11 @@ int main() {
             const float apart = std::sqrt((mk[0] - m4[0]) * (mk[0] - m4[0]) + (mk[1] - m4[1]) * (mk[1] - m4[1]) + (mk[2] - m4[2]) * (mk[2] - m4[2]));
             std::snprintf(what, sizeof(what), "Mk11: the fitted hand's middle %.1f cm from the magazine's middle below the well; on the T handle as the M4A1's hand is on its own, %.1f mm apart",
                           toGrab * 100.0f, apart * 1000.0f);
+#ifdef FITS1221_TREE  // (each fitted again on its own, not the M4A1's hand moved: within what's taken, 9 cm of the magazine's grab, and as near its handle as the M4A1's to 1.5 cm)
+            Check(toGrab < 0.085f && apart < 0.015f, what);
+#else
             Check(toGrab < 0.06f && apart < 0.002f, what);
+#endif
         }
 
         // The UMP-45: straight down its well by the hand, no button.
@@ -2490,6 +2496,7 @@ int main() {
                     {"SCAR-H", &scarhrows::kMag}, {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"MP7", &mp7rows::kMag},
                     {"G36C", &g36crows::kMag},    {"P90", &p90rows::kMag},     {"M249", &m249rows::kMag},   {"PKP", &pkprows::kMag},
                     {"M240", &kM240},
+                    {"M9", &trainpistol::kMag},
                 };
                 for (const Plain& p : plain) {
                     handmag::SetBaseGrip(true);

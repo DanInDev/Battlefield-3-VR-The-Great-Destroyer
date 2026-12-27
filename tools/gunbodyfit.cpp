@@ -40,6 +40,7 @@
 
 #include "../src/bodyfit.h"
 #include "../src/gunbody.h"
+#include "../src/m320alone.h"
 #include "../src/magposes.h"
 #include "../src/type88rows.h"
 #include "../src/usas12rows.h"
@@ -253,7 +254,7 @@ const Gun kGuns[] = {
     // The M39 EMR (dumped live 2026-12-20, build\m39live, m39rows.h): frame bone 3, its trigger 2 moving, its handle 0 and magazine 1 kept.
     // Its weight gunweights.h's, 6.6 kg; a 7.62x51 round 25.4 g; 10 in its magazine as the game counts it (11 with the chambered one).
     {"m39", "M39 EMR", "M39", 25074, 312, 3, 3, 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
-    // The M40A5 and the SV-98 (dumped live 2026-12-22, build\m40a5live and build\sv98live; m40a5rows.h, sv98rows.h): frame bones 3 and 2; the trigger 0,
+    // The M40A5 and the SV-98 (dumped live 2026-12-22, build\m40a5live and build\sv98live; m40a5mprows.h, sv98rows.h): frame bones 3 and 2; the trigger 0,
     // the bolt 1 and the magazine (2; 3) move. 6.6 kg (the M40A5's figure without its scope, gunweights.h's before) and 5.8 kg (the SV-98's, empty);
     // ten rounds as the game counts them.
     {"m40a5", "M40A5", "M40a5", 14127, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0198f, -0.0031f, 0.8100f}},
@@ -341,7 +342,7 @@ const Gun kGuns[] = {
     {"javelin", "Javelin", "Javelin", 22698, 72, 0, 0, 0u, 10.5f, 11.8f, 1, 0.8f, kHeavy, false, {}, {}, {}, 0.0f, 0.0f, bodyfit::kMostHullLauncher, true},
     // The standalone M320 (src/m320alone.h: from the game's own files, never dumped in play; Operation Guillotine's pickup): frame bone 0 (skeleton 1);
     // the piece under its barrel (1), its barrel (2) and its leaf sight (3) move; its round drawn apart lies inside its barrel. Its dump is the mesh as
-    // gamesounds --mesh writes it, its palette the skeleton at rest (m320alonetest --rest). 1.5 kg (the M320's public figure, the stock folded on); a
+    // gamesounds --mesh writes it, its palette the skeleton at rest (m320alonetest --rest), those two turned as the game holds them. 1.5 kg (the M320's public figure, the stock folded on); a
     // 40 mm HE round about 230 g; 1 as the game counts it. A polymer frame: its knocks the plastic's. No research box.
     {"m320alone", "M320 (standalone)", "M320Alone", 12450, 0, 0, 0, 1u << 1 | 1u << 2 | 1u << 3, 1.5f, 0.23f, 1, 1.0f, kPolymer, false, {}, {}, {}},
     // The M98B (src/m98brows.h: from the game's own files, never dumped in play): frame bone 3; its magazine 0 and its bolt 2 (with its handle out of the
@@ -379,6 +380,15 @@ const Gun kGuns[] = {
     // move; its irons are two sights drawn apart (kSights: the shared back and front sights). 2.6 kg (the P90's public figure, empty); a 5.7x28 round
     // 6.2 g; 50 as its magazine holds them. A polymer gun: its knocks the plastic's. No research box.
     {"p90", "P90", "P90", 16398, 0, 3, 3, 1u << 0 | 1u << 1, 2.6f, 0.0062f, 50, 1.0f, kPolymer, false, {}, {}, {}},
+    // The M9 (src/trainpistol.h: the trains', its mesh and its palette at rest from the game's own files 2026-12-21): frame bone 3; its magazine 0, its
+    // hammer 1 and its slide 4 (with both sights) move, its slide its hull all the same (half the gun: home but on an empty magazine), so only the magazine
+    // and the hammer are left out. 0.95 kg (the M9's public figure, empty); a 9 mm round 12 g; 15 as its magazine holds them. No research box.
+    {"m9", "M9", "M9", 11970, 0, 3, 3, 1u << 0 | 1u << 1, 0.95f, 0.012f, 15, 1.0f, kMetal, false, {}, {}, {}},
+    // The M40A5 (src/m40a5rows.h: Night Shift's, its mesh from the game's own files, its palette at rest m40a5rows.h's and turnbolts.h's): frame bone 3; its
+    // bolt 1 and its magazine 2 move; the piece round its fore-end (1332/14679) and its silencer aren't in it. 6.6 kg (the M40A5's public figure, empty,
+    // without its scope); a 7.62 round 24 g; 10 as its magazine holds them. No research box. Merged at 8 mm: at 1.5 cm one of
+    // bodytest's 200 throws lay rocking on its left side 4.3 s, at 1.2 its grip's corner lay 10.1 mm in the ground two times in 195; at 0.8 2.6 s and 7.2 mm.
+    {"m40a5", "M40A5", "M40a5", 14127, 0, 3, 3, 1u << 1 | 1u << 2, 6.6f, 0.024f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.008f},
     {"smaw", "SMAW (its case on)", "Smaw", 21756, 21756, 0, 2, 0u, 13.6f, 0.0f, 1, 0.8f, kHeavy, false, {}, {}, {}},
     {"smaw_bare", "SMAW (bare)", "SmawBare", 21756, 21756, 0, 2, 0u, 7.7f, 0.0f, 1, 0.8f, kHeavy, true, {},
      {-0.112f, -0.179f, -0.193f}, {0.083f, 0.181f, 0.641f}},
@@ -498,6 +508,11 @@ bool Read(const std::string& dir, int count, int start, Dump& d, std::string& wh
     d.vb = ReadAll(dir + "\\" + d.name + "vb0.bin");
     d.ib = ReadAll(dir + "\\" + d.name + "ib.bin");
     d.bones = ReadAll(dir + "\\" + d.name + "bones.bin");
+    // (The standalone M320's dump has its files' rest: the gun as the game holds it has its front grip down and its leaf sight up.)
+    if (count == static_cast<int>(m320alone::kBody) && start == static_cast<int>(m320alone::kBodyStart) && d.bones.size() >= 4 * 48) {
+        std::memcpy(&d.bones[m320alone::kLatchBone * 48], m320alone::kLatchInPlay, 48);
+        std::memcpy(&d.bones[m320alone::kSightBone * 48], m320alone::kSightInPlay, 48);
+    }
     const size_t width = d.indexFormat == 57 ? 2 : d.indexFormat == 42 ? 4 : 0;
     if (!width) {
         why = d.name + ": its indices are neither 16 nor 32 bits (format " + std::to_string(d.indexFormat) + ")";

@@ -194,9 +194,9 @@ void RowWord() {
     const bool reach = early == 2 && cut == -1 && past == -1;
     const bool none = scopeglare::WordIn(nullptr) == -1;
     const bool modes = scopeglare::ModeOf(-1) == scopeglare::kBuiltIn && scopeglare::ModeOf(0) == 0 && scopeglare::ModeOf(1) == 1 &&
-                       scopeglare::ModeOf(2) == 2 && scopeglare::ModeOf(5) == 2 && scopeglare::kBuiltIn == 0;
+                       scopeglare::ModeOf(2) == 2 && scopeglare::ModeOf(5) == 2 && scopeglare::kBuiltIn == 1;
     Report("g1", "the word: \"scopeglare 2\" 2, alone 1, clamped to 0..2, the last line wins, never inside another word nor glued on by an underscore, "
-                 "CRLF; the first kTextMost bytes only; no line the built-in (0)",
+                 "CRLF; the first kTextMost bytes only; no line the built-in (1)",
            wrong == 0 && reach && none && modes, "%d of %d lines read wrong%s%s; a line at byte 2000 %d, cut at the limit %d, past it %d; null %s; modes %s",
            wrong, static_cast<int>(sizeof(cases) / sizeof(cases[0])), list.empty() ? "" : ": ", list.c_str(), early, cut, past,
            none ? "none" : "READ", modes ? "as said" : "WRONG");

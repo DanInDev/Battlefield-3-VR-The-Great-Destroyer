@@ -35,7 +35,6 @@
 
 #include <share.h>
 
-#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -44,6 +43,7 @@
 
 #include "../src/keybind.h"
 #include "../src/qtefight.h"
+#include "owntime.h"
 
 namespace {
 
@@ -96,6 +96,14 @@ const char kDefaultFile[] =
     "GstKeyBinding.infantry.ConceptCrouchOnHold.0.button 29\r\n"
     "GstKeyBinding.infantry.ConceptCrouchOnHold.0.negate 0\r\n"
     "GstKeyBinding.infantry.ConceptCrouchOnHold.0.type 0\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.0.axis 0\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.0.button 47\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.0.negate 0\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.0.type 0\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.1.axis 24\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.1.button 1\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.1.negate 0\r\n"
+    "GstKeyBinding.infantry.ConceptCycleFireMode.1.type 2\r\n"
     "GstKeyBinding.infantry.ConceptFire.0.axis 24\r\n"
     "GstKeyBinding.infantry.ConceptFire.0.button 15\r\n"
     "GstKeyBinding.infantry.ConceptFire.0.negate 0\r\n"
@@ -112,6 +120,10 @@ const char kDefaultFile[] =
     "GstKeyBinding.infantry.ConceptInteract.0.button 18\r\n"
     "GstKeyBinding.infantry.ConceptInteract.0.negate 0\r\n"
     "GstKeyBinding.infantry.ConceptInteract.0.type 0\r\n"
+    "GstKeyBinding.infantry.ConceptChangeVehicle.0.axis 0\r\n"
+    "GstKeyBinding.infantry.ConceptChangeVehicle.0.button 18\r\n"
+    "GstKeyBinding.infantry.ConceptChangeVehicle.0.negate 0\r\n"
+    "GstKeyBinding.infantry.ConceptChangeVehicle.0.type 0\r\n"
     "GstKeyBinding.infantry.ConceptInteract.1.axis 24\r\n"
     "GstKeyBinding.infantry.ConceptInteract.1.button 7\r\n"
     "GstKeyBinding.infantry.ConceptInteract.1.negate 0\r\n"
@@ -234,6 +246,9 @@ constexpr uint8_t kToday[keybind::kKeyCount] = {
     0x02, 0x03, 0x05,        // 1, 2, 4
     0x04, 0x07,              // 3, 6: B's claymore and knife (slotkeys.h)
     0x0F, 0x10, 0x21,        // Tab, Q, F (#41: the scoreboard, spot, the quick knife)
+    0x2F,                    // V: B's fire mode (fireselect.h)
+    0x14,                    // T: the gun's light and laser (lightbutton.h)
+    0x12,                    // E: into a vehicle (seatuse.h WithVehicle)
     0x12, 0x21, 0x39, 0x2C,  // the quick-time E, F, Space, Z
 };
 
@@ -250,6 +265,12 @@ std::string Edited(const std::vector<std::pair<std::string, std::string>>& chang
         text.replace(valueAt, end - valueAt, c.second);
     }
     return text + added;
+}
+
+// The game's lines for its light and laser key (the default file here has none): its type (0 a key, 1 the mouse) and its button.
+std::string LightLines(const char* type, const char* button) {
+    const std::string one = "GstKeyBinding.infantry.ConceptToggleWeaponLight.0.";
+    return one + "axis 0\r\n" + one + "button " + button + "\r\n" + one + "negate 0\r\n" + one + "type " + type + "\r\n";
 }
 
 keybind::Table TableOf(const std::string& text, bool read = true) {
@@ -284,7 +305,7 @@ void Defaults() {
         int same = 0;
         for (int k = 0; k < keybind::kKeyCount; ++k)
             same += keybind::kKeys[k].dik == kToday[k];
-        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4, B's 3 and 6; E F Space Z)",
+        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4, B's 3, 6 and V; E F Space Z)",
                same == keybind::kKeyCount, "%d of %d", same, keybind::kKeyCount);
     }
     const keybind::Table t = TableOf(kDefaultFile);
@@ -295,8 +316,8 @@ void Defaults() {
         (t.key[k].source == keybind::Source::kPlayer ? players : defaults) += t.key[k].source != keybind::Source::kNone;
     Report("1a", "the game's default bindings (the settings file as the game writes it): every key today's", DiffersFromToday(t) == 0,
            "%d differ; keys: %s", DiffersFromToday(t), Keys(t).c_str());
-    // (The file as this test has it holds the claymore's slot-4 key and not the knife's slot-7 one: the knife's the game's own.)
-    Report("1b", "... the play actions' from the file, the quick-time actions', the scoreboard's and spot's the game's own (no lines for them)", players == 17 && defaults == 7,
+    // (The file as this test has it holds the claymore's slot-4 key and the fire mode's, and not the knife's slot-7 one or the light's: those two the game's own.)
+    Report("1b", "... the play actions' from the file, the quick-time actions', the scoreboard's and spot's the game's own (no lines for them)", players == 19 && defaults == 8,
            "%d from the file, %d the game's own; %d lines read, %d not understood", players, defaults, t.bindings.lines, t.bindings.bad);
     Report("1c", "... nothing for the log to say (no key moved, Fire and Zoom on their mouse buttons), no line not understood",
            n == 0 && t.bindings.bad == 0 && keybind::OnMouseButton(t.bindings, keybind::kFire, 0) && keybind::OnMouseButton(t.bindings, keybind::kZoom, 1),
@@ -430,6 +451,19 @@ void NoKey() {
                                                  "GstKeyBinding.infantry.ConceptInteract.3.negate 0\r\nGstKeyBinding.infantry.ConceptInteract.3.type 0\r\n"));
     Report("5c", "use's first key Insert (refused), a later slot's G: G", second.key[keybind::kInteract].dik == 0x22 &&
            second.key[keybind::kInteract].source == keybind::Source::kPlayer, "use %02X", second.key[keybind::kInteract].dik);
+    // Getting into a vehicle is an action of its own beside use (a player on 0.2.1 with use on the Up arrow never got onto Swordbreaker's pickup).
+    const char* const kVehicle = "GstKeyBinding.infantry.ConceptChangeVehicle.0.button";
+    const keybind::Table both = TableOf(Edited({})), up = TableOf(Edited({{"GstKeyBinding.infantry.ConceptInteract.0.button", "200"}}));
+    const keybind::Table mine = TableOf(Edited({{"GstKeyBinding.infantry.ConceptInteract.0.button", "200"}, {kVehicle, "200"}})), onReload = TableOf(Edited({{kVehicle, "19"}}));
+    char said[2048], shared[2048];
+    keybind::Describe(both, said, sizeof(said));
+    keybind::Describe(onReload, shared, sizeof(shared));
+    Report("5d", "the key for vehicles: E beside use's E with nothing said of the two; still E with use on Up; on Up too when he says so; on reload's R known as another action's too",
+           both.key[keybind::kChangeVehicle].dik == 0x12 && !std::strstr(said, "both on") && !keybind::VehicleKeyShared(both) && up.key[keybind::kInteract].dik == 0xC8 &&
+               up.key[keybind::kChangeVehicle].dik == 0x12 && !keybind::VehicleKeyShared(up) && mine.key[keybind::kChangeVehicle].dik == 0xC8 && !keybind::VehicleKeyShared(mine) &&
+               keybind::VehicleKeyShared(onReload) && std::strstr(shared, "reload and get into a vehicle are both on R"),
+           "%02X, use %02X vehicles %02X, %02X; \"%s\"", both.key[keybind::kChangeVehicle].dik, up.key[keybind::kInteract].dik, up.key[keybind::kChangeVehicle].dik,
+           mine.key[keybind::kChangeVehicle].dik, shared);
     // 6: a line for a quick-time action followed (the game's options never write one; a player's own file might).
     const keybind::Table qte = TableOf(Edited({}, "GstKeyBinding.infantry.ConceptQuicktimeInteractDrag.0.axis 0\r\n"
                                                   "GstKeyBinding.infantry.ConceptQuicktimeInteractDrag.0.button 20\r\n"
@@ -525,11 +559,31 @@ void Words() {
            !std::strcmp(keybind::KeyName(0x43, c, sizeof(c)), "F9") && !std::strcmp(keybind::KeyName(0x58, d, sizeof(d)), "F12") &&
            !std::strcmp(keybind::KeyName(0x99, e, sizeof(e)), "the key 0x99"),
            "%s, %s, %s, %s, %s", a, b, c, d, e);
+    // The light's key (weapon.txt "lightbutton"): moved onto reload's, then unbound; said only with the light button on, as the mod sends it only then.
+    const keybind::Table moved = TableOf(Edited({}, LightLines("0", "19"))), unbound = TableOf(Edited({}, LightLines("1", "7")));
+    char off[2048], on[2048], gone[2048];
+    const int nOff = keybind::Describe(moved, off, sizeof(off)) + keybind::Describe(unbound, off, sizeof(off)), nOn = keybind::Describe(moved, on, sizeof(on), 0u, true),
+              nGone = keybind::Describe(unbound, gone, sizeof(gone), 0u, true);
+    Report("9d", "the gun's light moved onto R, or left with no key: nothing said with the light button off, both said with it on",
+           !nOff && nOn == 2 && std::strstr(on, "the gun's light and laser R (was T)") && std::strstr(on, "reload and the gun's light and laser are both on R") && nGone == 1 &&
+               std::strstr(gone, "the gun's light and laser: nothing pressed"),
+           "off %d; on %d: %s; %d: %s", nOff, nOn, on, nGone, gone);
     // A buffer too small for it all: cut, ended, never past it.
     char tiny[24];
     std::memset(tiny, 'x', sizeof(tiny));
     keybind::Describe(t, tiny, sizeof(tiny));
     Report("9c", "a buffer too small: cut and ended inside it", std::memchr(tiny, 0, sizeof(tiny)) != nullptr, "\"%s\"", tiny);
+    // The fire mode's key, pressed with weapon.txt "fireselect 1" alone: without it nothing said of it (on the mouse alone, on another of the mod's keys).
+    constexpr uint32_t kQuiet = 1u << keybind::kFireMode;
+    char loud[2048], quiet[2048], both[2048];
+    const keybind::Table mouse = TableOf(Edited({{"GstKeyBinding.infantry.ConceptCycleFireMode.0.type", "1"}}));
+    const keybind::Table shared = TableOf(Edited({{"GstKeyBinding.infantry.ConceptProne.0.button", "47"}}));
+    const int loudly = keybind::Describe(mouse, loud, sizeof(loud)), quietly = keybind::Describe(mouse, quiet, sizeof(quiet), kQuiet);
+    const int sharedAll = keybind::Describe(shared, both, sizeof(both)), sharedQuiet = keybind::Describe(shared, quiet, sizeof(quiet), kQuiet);
+    Report("9e", "the fire mode's key: said while the mod presses it; with its feature off nothing of it, the other keys' words as ever",
+           loudly == 1 && std::strstr(loud, "change the fire mode: nothing pressed") && quietly == 0 && sharedAll == 2 && std::strstr(both, "are both on V") &&
+               sharedQuiet == 1 && std::strstr(quiet, "prone V (was Z)"),
+           "%d and %d said, %d and %d; %s", loudly, quietly, sharedAll, sharedQuiet, quiet);
 }
 
 // ------------------------------------------------------------------ 10, 11 ------------------------------------------------------------------
@@ -583,13 +637,13 @@ void Time() {
     std::string big;
     for (int i = 0; i < 4; ++i)
         big += kDefaultFile;
-    const auto start = std::chrono::steady_clock::now();
+    // (The quickest of 40 fives, by the thread's own time: a busy PC's other programs aren't in it.)
     int lines = 0;
-    for (int i = 0; i < 200; ++i) {
-        keybind::Table t = TableOf(big);
-        lines += t.bindings.lines;
-    }
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 200.0;
+    const double ms = owntime::Quickest(40, 5, [&](int) {
+                          keybind::Table t = TableOf(big);
+                          lines += t.bindings.lines;
+                      }) /
+                      1000.0;
     Report("11", "the time a file of the game's size takes to read and make a table of (a thread of its own, once a change)", ms < 5.0 && lines > 0,
            "%.3f ms for %zu bytes", ms, big.size());
 }
@@ -610,7 +664,7 @@ void Guard() {
     const keybind::Table d = TableOf(kDefaultFile);
     unsigned was[keybind::kKeyCount] = {};
     was[keybind::kJump] = was[keybind::kQteJumpClimb] = qte::kKeySpace;
-    was[keybind::kInteract] = was[keybind::kQteInteractDrag] = qte::kKeyE;
+    was[keybind::kInteract] = was[keybind::kChangeVehicle] = was[keybind::kQteInteractDrag] = qte::kKeyE;
     was[keybind::kProne] = was[keybind::kQteCrouchDuck] = qte::kKeyZ;
     was[keybind::kQteFastMelee] = qte::kKeyF;
     was[keybind::kMelee] = qte::kKeyF;  // (#41: the quick knife is F, the quick-time F's key: guarded as F, as F always was)

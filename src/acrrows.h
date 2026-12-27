@@ -28,7 +28,7 @@ inline constexpr int kFrameBone = 3, kTriggerBone = 0, kHandleBone = 1, kMagBone
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata: tools/recoil/stances.tsv, its jumping 7 and sprinting 5; its vaults its base, as every
 // census row's), at its bullets' 500 m/s (the G36C's too: IsBulletSpeed has it). Its name in the held guns' (gunprofile.h kNames
 // "acr"); its collision shape made on the player's PC once it's held (shapemake.h), its loose body in gunbodies.h (gunbodyfit, from build\acrlive).
-inline constexpr size_t kSpreadRow = 27;  // after multiplayer's M1911's (26): skin.cpp asserts it is the table's last
+inline constexpr size_t kSpreadRow = 29;  // after multiplayer's M1911's (28): skin.cpp asserts it is the table's last
 inline constexpr const char* kShape = "acr";
 
 // Its sights: a flat top with no irons drawn (its optics are attachments): the learner's line along the rail's top (y 0.0570) at the muzzle's z, level.

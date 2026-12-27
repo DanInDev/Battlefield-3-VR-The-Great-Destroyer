@@ -163,6 +163,7 @@ struct Output {
     bool active = false;          // anything off the hands' own line
     bool hipSpread = false;       // the game's own hip spread wanted (Tune::oneHandSpread): one hand on a long gun, not a launcher, settled here (a hold
                                   // taken afresh at once, a change of hold once it has lasted kSpreadSettle; nothing holding it, as it was last held)
+    bool aimHeld = false;         // the look held on the hands' own line (a tube launcher's kick: launchkick.h, recoilrun.cpp's); never set by Step
 };
 
 // A struck spring: v0 = peak x Omega / Gain puts its peak at `at`.

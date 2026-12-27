@@ -29,6 +29,8 @@ struct Lens {
     bool magnified = false;
     // A night sight's glass (togethersights.h, the IRNV): what's seen through it amplified and green.
     bool night = false;
+    // A thermal sight's (irnvsight.h, by its mesh): weapon.txt "thermal" gives its glass the thermal look (thermalview.h). False: nothing of it.
+    bool thermal = false;
 };
 
 // weapon.txt "scopesharpen 0.35": how much the view through a lens has its edges steepened; 0: only its edge-following filter.

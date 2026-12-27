@@ -16,9 +16,10 @@
 // 16 x 16 BC3 sheet's first mip as the game makes it and marks it on the texture itself (its private data, kMarkGuid: freed with it, so a pointer used
 // again for another texture carries no old mark). A sheet whose making wasn't seen with its data (none given to CreateTexture2D) has no mark, and a
 // 6-index quad on it is taken as the hit indicator by its size alone, as in play no other 16 x 16 BC3 sheet is on the soldier's HUD.
-// (The damage indicator, the red arcs round the middle pointing where a hit came from, is its own movie, ui/assets/damageindicator: an 80 x 49 arc off its
-// own sheet, damageindicator_i1, 128 x 64 BC3 like the crosshair's, each half a 6-index quad: the crosshair's rule of 2026-10-31 most likely takes it too.
-// Not changed here.)
+// The damage indicator, the red arcs round the middle pointing where a hit came from, is its own movie, ui/assets/damageindicator: an 80 x 49 arc off its
+// own sheet, damageindicator_i1, 128 x 64 BC3 like the crosshair's, each half a 6-index quad. The crosshair's rule of 2026-10-31 (its size alone) takes it
+// too. Its sheet is marked by its data as well (2026-12-22), so it can be left out or shown by a word of its own ("huddamage", "gamehud": hudplace.h)
+// whatever the crosshair's says; a sheet with no mark goes by the crosshair's rule, as before.
 // Header only, no game memory: tools\overlaytest.cpp runs it.
 
 #include <guiddef.h>
@@ -36,6 +37,7 @@ enum Mark : uint8_t {
     kNone = 0,          // not marked: not a 16 x 16 BC3 sheet, or its making not seen with its data
     kHitIndicator = 1,  // the hit indicator's own sheet, by its data
     kOther = 2,         // another 16 x 16 BC3 sheet (a vehicle's HUD art, a menu's icon)
+    kDamageArcs = 3,    // the damage indicator's own sheet (128 x 64), by its data
 };
 
 // FNV-1a 64 over the sheet's first mip as the game's own file has it (ui/assets/hitindicator/hitindicator_i1's chunk: its 256 bytes, four rows of four
@@ -55,13 +57,25 @@ inline bool Sheet16(uint32_t width, uint32_t height, int format, uint32_t mips, 
 }
 
 // The hash of a 16 x 16 BC3 sheet's first mip as CreateTexture2D is given it (its rows of blocks pitch bytes apart): kRowBytes of each row.
-inline uint64_t HashSheet(const void* data, size_t pitch) {
+inline uint64_t HashSheet(const void* data, size_t pitch, unsigned rows = kBlockRows, unsigned rowBytes = kRowBytes) {
     uint64_t c = 1469598103934665603ull;
     const auto* p = static_cast<const uint8_t*>(data);
-    for (unsigned row = 0; row < kBlockRows; ++row)
-        for (unsigned i = 0; i < kRowBytes; ++i)
+    for (unsigned row = 0; row < rows; ++row)
+        for (unsigned i = 0; i < rowBytes; ++i)
             c = (c ^ p[row * pitch + i]) * 1099511628211ull;
     return c;
+}
+
+// The damage indicator's sheet (ui/assets/damageindicator/damageindicator_i1's chunk, 8192 bytes, read from the game's files 2026-12-22). The crosshair's,
+// of the same size and kind, hashes to 0x0a97c3d02d0a5cc0.
+constexpr uint64_t kDamageArcsHash = 0xf6d89d01e97ab0b4ull;
+constexpr unsigned kArcsWide = 128, kArcsHigh = 64, kArcsRowBytes = kArcsWide / 4 * 16;
+inline bool ArcsSheet(uint32_t width, uint32_t height, int format, uint32_t mips, uint32_t slices = 1) {
+    return width == kArcsWide && height == kArcsHigh && Bc3(format) && mips == 1 && slices == 1;
+}
+inline Mark ArcsMarkOf(uint32_t width, uint32_t height, int format, uint32_t mips, uint32_t slices, const void* data, size_t pitch) {
+    return ArcsSheet(width, height, format, mips, slices) && data && pitch >= kArcsRowBytes && HashSheet(data, pitch, kArcsHigh / 4, kArcsRowBytes) == kDamageArcsHash ? kDamageArcs
+                                                                                                                                                                      : kNone;
 }
 
 // What a texture just made is (shaders.cpp's hook): kNone unless a 16 x 16 BC3 sheet made with its data (and a pitch that holds a row of blocks).

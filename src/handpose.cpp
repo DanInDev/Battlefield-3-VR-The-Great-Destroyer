@@ -1,4 +1,5 @@
 #include "handpose.h"
+#include "thumbsup.h"
 
 #include <cmath>
 #include <cstdint>
@@ -76,6 +77,7 @@ struct Bend {
     float knuckle, middle, last;
 };
 constexpr Bend kRelaxed[4] = {{10, 14, 8}, {12, 18, 10}, {14, 22, 12}, {16, 26, 14}};
+constexpr Bend kStraight[4] = {{0, 5, 3}, {3, 8, 5}, {5, 11, 6}, {6, 13, 7}};  // Fingers::open at 1: a hand held open, never bent back
 // (The index curls tighter at its middle joint: rolled like the others, its middle bone lay where
 // the folded thumb goes.)
 Bend g_fist[4] = {{75, 115, 65}, {90, 102, 62}, {92, 104, 62}, {94, 104, 62}};  // handpose::Tune
@@ -230,10 +232,11 @@ void Pose(const Fingers& fingers, float width, float out[kBones][12]) {
         const float spread = kSpread[k] * Clamp01(fingers.spread) * (1 - c) + g_curlSpread[k] * c + fingers.apart[k];
         float apart[12], bent[12], knuckle[12], middle[12], last[12];
         TurnAbout(kPalm, spread, joint[f][0], apart);
-        TurnAbout(axis, Lerp(kRelaxed[k].knuckle, g_fist[k].knuckle, c), joint[f][0], bent);
+        const float o = fingers.open[k] > 0.0f ? Clamp01(fingers.open[k]) * (1.0f - Clamp01(8.0f * c)) : 0.0f;  // (0: as it always was; never open and curled at once)
+        TurnAbout(axis, Lerp(Lerp(kRelaxed[k].knuckle, g_fist[k].knuckle, c), kStraight[k].knuckle, o), joint[f][0], bent);
         Compose(apart, bent, knuckle);
-        TurnAbout(axis, Lerp(kRelaxed[k].middle, g_fist[k].middle, c), joint[f][1], middle);
-        TurnAbout(axis, Lerp(kRelaxed[k].last, g_fist[k].last, c), joint[f][2], last);
+        TurnAbout(axis, Lerp(Lerp(kRelaxed[k].middle, g_fist[k].middle, c), kStraight[k].middle, o), joint[f][1], middle);
+        TurnAbout(axis, Lerp(Lerp(kRelaxed[k].last, g_fist[k].last, c), kStraight[k].last, o), joint[f][2], last);
         std::memcpy(chain[f][0], knuckle, sizeof(knuckle));
         Compose(chain[f][0], middle, chain[f][1]);
         Compose(chain[f][1], last, chain[f][2]);
@@ -270,6 +273,10 @@ void Pose(const Fingers& fingers, float width, float out[kBones][12]) {
         Compose(chain[0][0], knuckle, chain[0][1]);
         Compose(chain[0][1], last, chain[0][2]);
     }
+    if (fingers.up > 0.0f)
+        thumbsup::Onto(chain, joint, kJoint, fingers.upWho, fingers.up);  // (a thumbs up: thumbsup.h)
+    if (fingers.held && fingers.heldBy > 0.0f)
+        thumbsup::Onto(chain, joint, kJoint, fingers.held, fingers.heldBy);  // (round a thing with a pose of its own: jetgrips.h)
     for (int b = 0; b < kBones; ++b) {
         const int f = kFinger[b], depth = kDepth[b];
         if (f < 0 || depth == 0)

@@ -1535,7 +1535,8 @@ Comrades is played as Dima, his kit slot 0 the AS Val, 1 the AKS-74u, 6 the M67,
 now works as the knife does: in either hand, placed on the glove by knifehand with its **own** hold fitted offline, drawn in both eyes, drawn, taken and
 put back at the same left rib cage (section 8), its swing and its hits the knife's (the trigger is the game's own attack; `knifestrike`'s casts from its
 own tip and guard). **Off for players until the owner approves its pictures** (one constant, 9.4); weapon.txt `machetehand 1` shows it for the films.
-Built and checked offline only; nothing of this section has been run in the game.
+In the game on 2026-12-16 all of that passed (9.6, steps 1 to 5) with the hand it had then: the game's own hold, the thick handle inside the palm. The same
+day it got a fist of its own round the handle (9.2), **which hasn't been in the game yet**.
 
 ### 9.1 What the game does with it, measured [game] [files]
 
@@ -1556,58 +1557,141 @@ From the main session's run of 2026-12-09 08:08 at `og_Save_IntroStart_2026-12-0
 - **Its mesh** (`build\machete`, `gamesounds --mesh weapons/machete/machete_1p_mesh`): the tip at y -0.3257, the pommel +0.0913, the guard -0.0651 to
   -0.0594, the grip -0.0594 to +0.0913; its tip 32.9 cm from the palm's middle (the knife's 25.3).
 
-### 9.2 The fit: its own hold on Dima's own hand (`tools/knifegrip.cpp --machete`) [files]
+### 9.2 The fist: the handle in the curl of the fingers, on the palm's skin (2026-12-16) [files]
 
-`build\knifegrip.exe --machete --rows --bmp build\machetegrip.bmp` (from the project folder) reads the recording above, **Dima's own right hand**
-(`build\gamemesh\arms1p_rus_mesh`: his gloves' draw 9684 from 6759 and his fingers' 4890 from 16443, at **their own width, the fingers whole**: the new
-left hand's rule, never the old 1.15 palm and 0.88 fingers) and the machete's mesh, and prints every row of 9.3. The rule is the knife's (7.2): each
-finger's middle and last segments on the handle within 1.5 mm, its first segment never deeper than the game's own less 1 mm, the knuckles turned -10
-to 15 degrees, the other joints -30 to 60; for the machete the thumb's base may turn too, up to 40 degrees (`kMacheteThumbBase`: with it fixed the thumb
-stood out of the fist, its middle segment 11 mm through the pommel's end).
+The owner's rule (2026-12-12, a finger 6.5 mm inside a magazine in a fit's picture): **no part of a hand deeper than the glove's give, 1.5 mm, in what it
+holds**, what holds it really on it, and a hand as a person's. The machete's first hand (2026-12-09) broke it. The game plays the knife's animation on a
+handle 40 to 44 mm by 32, and by the meshes that handle lies **inside** the hand: the palm's and the knuckles' skin up to 16 mm in it, the handle's own
+points up to 26 mm in the hand, the thumb's end 4 mm in the pommel's cap. The first grip kept that palm and only bent the fingers' ends onto the handle.
 
-| mm (first, middle, last segment; negative: into the machete) | thumb | index | middle | ring | little | palm |
-|---|---|---|---|---|---|---|
-| the game's own idle hold | -5.4 -11.0 -3.4 | -14.1 -4.6 +1.5 | -10.4 -0.5 +0.6 | -9.6 +3.1 +4.5 | -13.8 -2.5 +5.6 | -15.6 |
-| made firmer (`kMacheteGrip`) | -4.5 -0.9 -0.0 | -11.9 -0.9 -0.0 | -10.4 -0.9 -0.0 | -10.1 -0.6 -0.0 | -13.9 -0.9 -0.0 | -15.2 |
-| its bends, degrees towards the palm at the three joints | -36 13.75 26.25 | -7.5 3.5 1.25 | 0 1 0.5 | 1.25 8.5 0 | -6.25 10 23.75 | |
+What's drawn now is `kMacheteFist` with `kMacheteFistHand`: the game's own hold with the hand moved back off the handle till its palm lies on it, and opened
+till the fingers go round it. Nothing is another gun's or made up: it's the game's rest moved and turned, and the game's idle hand turned at its own joints
+(knifehandtest MA7 makes it again from them). The machete is never touched. One hold for rest, for the slash and for the draw at the rib cage (held still
+through them, 7.3), and for the wire cut where the game forces slot 7; the right hand's, and its mirror image in the left.
 
-- **No finger through the handle:** every finger's middle and last segments touch it (0.0 to 0.95 mm into its surface); the first segments (the
-  knuckles' skin) stay as deep as the game's own animation has them (4.5 to 13.9 mm; the knife's 0.2 to 9.4), never deeper than the game's own less 1 mm
-  (the little finger's 0.14 mm deeper); the palm 15.2 mm into the handle where the game's own has it 15.6 (no deeper; the knife's 10).
-- **The guard clear:** the nearest skin 21.2 mm from it, no vertex of the hand inside it, before and after.
-- **The thumb's base turned 36 degrees** (with 50 allowed it turns 36 too: a free optimum, not a bound).
-- **The picture:** `build\machetegrip.bmp` in this lane's worktree (top: the game's own hold; below: made firmer; three sides each: along the blade's
-  back, across its flat, from its edge). Not committed (build\ is the build's); the command above makes it again.
+**Two fists the same day.** The first (30cd05a, turned 13 degrees about the blade's own line) kept the rule to the letter: nothing of it deeper than 1.41 mm,
+everything on the handle. The check after it looked at it from along the handle and saw an open hook: the handle lay only in the crooks of the fingers, each
+touching it at its last joint's crease alone, their ends standing off into the air. Measured: the last bone of each finger to the handle's far side (0 lying
+along it), by the glove's own joints, from the index to the little finger:
+
+| | index | middle | ring | little |
+|---|---|---|---|---|
+| the game's own hold | 35 | 26 | 22 | 50 |
+| the first fist, turned 13 | 50 | 43 | 44 | 85 |
+| **now, turned 26** | **24** | **14** | **12** | **61** |
+
+So the fist was fitted again from the game's hold with that asked for too, and knifehandtest MA7 holds it (the first fist's turns stand there as the one it
+must refuse).
+
+**Measured exactly** (`tools/fistcheck.h`: the skin's points in the machete and the machete's points in the hand, inside by the winding number, a point each
+millimetre and four times closer where it's deepest) on the four hands that can hold it: Dima's right and left (his own gloves and bare fingers) and the
+Marines' right and left gloves. Millimetres; below 0 in the machete (the deeper of the two ways), above 0 off it; each finger first, middle, last part:
+
+| | Dima's right | Dima's left | the Marines' right | the Marines' left |
+|---|---|---|---|---|
+| **the deepest, before** (2026-12-09's) | **-23.1** | **-25.2** | **-23.7** | **-21.8** |
+| palm | -23.1 | -25.2 | -23.7 | -21.8 |
+| thumb | -20.9 -2.2 -1.1 | -24.1 -1.7 -0.1 | -22.4 -1.6 -2.0 | -20.5 -1.6 -0.6 |
+| index | -13.7 -9.1 -0.2 | -13.3 -7.8 -1.6 | -14.1 -8.6 -5.0 | -12.3 -7.9 -5.7 |
+| middle | -12.1 -0.9 -0.1 | -13.0 -0.2 +0.8 | -11.5 -1.5 -1.6 | -12.2 -6.4 -2.0 |
+| ring | -22.6 -7.4 -0.4 | -12.1 -1.8 -1.0 | -23.6 -1.8 -2.5 | -18.8 -7.0 -2.3 |
+| little | -20.1 -2.6 -0.7 | -25.1 -9.3 -1.7 | -23.7 -0.2 +0.8 | -21.8 -0.2 +1.1 |
+| **the deepest, now** | **-1.22** | **-1.44** | **-1.22** | **-1.33** |
+| palm | +1.8 | -1.2 | +2.3 | +4.0 |
+| thumb (the ball, the middle, the last over the cap) | +0.4 -1.1 -0.1 | -0.3 +0.9 0.0 | +1.0 -0.85 -1.0 | +0.6 -0.4 -1.2 |
+| index | +0.2 +3.7 +0.1 | +0.5 +3.2 +0.2 | -1.1 +0.4 -0.7 | +0.3 -0.6 -1.3 |
+| middle | -0.6 +1.6 -0.3 | -0.4 +2.2 +0.1 | +0.1 +0.6 -0.7 | -0.1 -0.1 -1.3 |
+| ring | -0.1 -0.2 +0.4 | -1.0 -0.9 -0.5 | +0.2 +0.4 -1.2 | -0.85 -0.4 -0.6 |
+| little | -0.4 +0.1 -1.2 | -1.1 -1.2 -1.4 | +0.6 +2.5 +0.9 | -0.8 +2.4 +1.2 |
+| the cuff; the guard; the blade, now | 54; 17; 25 off | 47; 18; 26 off | 38; 14; 23 off | 36; 14; 23 off |
+
+- **On it:** on all four the palm or the ball of the thumb, the thumb's last part and every finger's last part are within the 1.5 mm, on it or in it. (The
+  palm alone lies on it on Dima's left hand; on the other three the ball of the thumb does, the palm's middle 1.8, 2.3 and 4.0 mm off.) A second measure,
+  written from nothing for the check (its own reading of the files, its own nearest distance, the winding number and rays both, every half millimetre), says
+  the same within 0.05 mm: 1.17, 1.40, 1.20 and 1.32. What little is in shows magenta in the cross-sections at the handle's chamfered edges.
+- **Held as the game holds it:** the blade down out of the fist, its line 3.9 degrees from the game's; the hand 2.8 mm from the game's place along the
+  handle, 25.7 mm further out of it and 10.5 to the knuckles' side; in the hand the handle's middle 22 mm and the tip 34 mm from where the game has them.
+- **The fingers** go round the handle's front edge, each on it at both its corners, with their ends along its far side. Their pads aren't flat on it: they
+  touch at the corner and lean off it towards the tips. 10 to 12 mm round from the front edge the index's stands 3.0 to 3.8 mm off the far side, the
+  middle's 0.4 to 1.5, the ring's 0.8 to 2.2 (the game's own, on Dima's hands: 3.2 to 3.4, 3.0 to 3.6, 7.3 to 8.3; the first fist had nothing of the index
+  there at all, the middle's 6.0 to 7.9, the ring's 8.5 to 13.2); 16 to 18 mm round, where the index comes to its end, the middle's 3.4 to 4.6, the ring's
+  4.1 to 6.0. The little finger, which is short for the handle, touches with its end alone. Knuckle, middle, last joint: the index 56 41 46 degrees, the
+  middle 63 41 46, the ring 63 42 43, the little 55 26 23 (the game's: 55 77 26, 53 84 26, 54 74 35, 60 30 49). Side by side: nothing of one in another
+  past what the glove has as made and the 1 mm the mod allows (0.4 and 0.3 mm on the Marines' gloves, where the game's own hand has 1.9 and 1.5). On
+  Dima's the repository doesn't measure it; the check did, with what his gloves have as made still in it, each finger from the index to the little one in its
+  neighbours: 4.0, 4.4, 2.1 and 1.6 mm on his right and 1.7, 5.2, 1.0 and 3.9 on his left, the game's own hand 3.5, 4.9, 2.4, 0.2 and 4.8, 5.6, 3.5, 4.9.
+- **The thumb** lies over the pommel's cap with its pad on it, as the game's does: its base 12 degrees further out than the game's and swung 14, its end bent
+  32 more, its knuckle 3. Its turn about its own length is the game's within 8 degrees.
+- **Why turned 26 degrees** about the blade's own line: the game's palm lies 33 degrees across the handle's flat, not along it. The less of that is turned
+  away, the further round the fingers must reach: with the same search the last bones of the index, the middle and the ring finger stand at 35 23 24 degrees
+  turned 16, 29 16 17 turned 20, 22 10 10 turned 26 (by the check's own joints, 2 to 4 degrees under the table's). And closed like that, none of the fits
+  turned 18 to 25 kept the rule on all four hands: the little finger's end was 1.51 to 1.76 mm in the handle on Dima's left (up to 20 degrees 1.56 to 1.71
+  off it on the Marines' left besides), and one had a cuff in it. The five that did are turned 25.5 to 27; this is the one nearest the game's line. The
+  hand's way (its palm to the middle finger's knuckle) stands 8 degrees off the blade's flat to the one side now, the game's 18 to the other: a slash leads
+  with the blade at least as well as the game's own.
+- **Why leaned 4 degrees:** at the game's own line Dima's right sleeve touched the blade's root with the wrist bent in as far as the arm solver lets it go (70
+  degrees, the forearm twisted 30).
+- **The cuff and the sleeve** (`--wrist`: the wrist all over the solver's range, 343 bends and twists, each arm drawn as skin.cpp draws it; and once over
+  1729, closer together): never in the machete on any of the four. The nearest of the two sweeps: Dima's cuffs 1.5 and 0.8 mm, his sleeves 1.7 and 8.9 mm,
+  the Marines' cuffs 5.9 and 1.5 mm, their bare forearms 13.8 and 13.5 mm. (With the game's own hold the Marines' left cuff is in it at every wrist,
+  Dima's right sleeve at one.)
+- **The left** is the right's mirror image. The machete is its own mirror image in its thickness (the handle within 0.001 mm, the cap's neck 0.4, the blade
+  0.05), but Dima's two gloves aren't each other's, nor the Marines': the one set of turns was fitted on all four at once, so each lies on it a little
+  differently.
+
+**How it was made.** By a search of its own over the 27 numbers in `kMacheteFist` (the hand moved and turned, the thumb's five turns, each finger's four) on
+the four hands' meshes at once, the first fist its start: nothing deeper than the give, each finger's last part on the handle along its length, the hollow
+behind the handle small, the fingers side by side, the cuffs a millimetre clear, the blade's line and the hand's place near the game's; last a finger at a
+time. It isn't in this repository (its source lies in `build\handover\restart_1216\macheterefit\closer_fist`). What's in the repository makes the rows
+again from the numbers and measures them:
+
+```
+build\knifegrip.exe --machete                       the recording's numbers, the fist measured on the four hands; exit 0 "the fist holds"
+build\knifegrip.exe --machete --rows                ... and kniferows.h's rows, printed from the 27 turns
+build\knifegrip.exe --machete --wrist               ... and the cuffs, the sleeves and the forearms over the wrist's range (minutes)
+build\knifegrip.exe --machete --turns "27 numbers"  another fist in its place, measured the same way (exit 2: it doesn't hold)
+build\knifegrip.exe --machete --bmp fist.bmp        ... and a picture: Dima's right hand from three sides, the game's own hold above, the fist below
+```
+
+(from the project folder, with `build\gamemesh\arms1p_rus_mesh`, the gloves' dump `build\mesh_13755_15051_*`, `build\machete` and the recording there).
 
 ### 9.3 Built
 
-- `src/kniferows.h`: the machete's points (`kMacheteTip`, `kMachetePommel`, `kMacheteGripMiddle`, `kMacheteGuard`), its rows `kMacheteHold` (its rest
-  on the palm, the palm on it, its tip in the hand, its slash), `kMacheteSlashPath`, `kMacheteHoldHand` (the 22 bones), `kMacheteGrip`, the one switch
-  `kMacheteApproval`, `MacheteHoldReady()`, and `HoldOf`, `HandOf`, `GripOf` (each blade's own rows by a flag); static_asserts: its grip holds by the
-  knife's rule, approved only with an approval, its tables the knife's shape.
-- `src/knifehand.h`: the machete's two draws measured, its frame bone 0, marked `machete`; `FirmHand`, `HeldRel`, `HeldHand`, `GloveHand` by the
-  blade; `MacheteOn(word)` (`machetehand` 1, 0, or no line: `kMacheteFollow`); the gate's new refusal `kMacheteOff` ("the machete in the hand is off
-  (not approved yet: ...; weapon.txt machetehand 1 films it)"): with it nothing hidden, nothing waited for, free hands never put to sleep for it.
+- `src/kniferows.h`: the machete's points (`kMacheteTip`, `kMachetePommel`, `kMacheteGripMiddle`, `kMacheteGuard`); the game's own hold on it, measured:
+  `kMacheteHold` (its rest on the palm, the palm on it, its tip in the hand, its slash), `kMacheteSlashPath`, `kMacheteHoldHand` (the 22 bones); the fist
+  that's drawn: `kMacheteFist` (its rest, the 27 turns, the numbers measured) and `kMacheteFistHand` (the 22 bones), since 2026-12-16 in the place of
+  2026-12-09's `kMacheteGrip`; the one switch `kMacheteApproval`, `MacheteHoldReady()`, and `HoldOf`, `HandOf` (each blade's own rows by a flag);
+  static_asserts: the fist holds (`MacheteFistHolds`: nothing past `kFistGive` on any of the four hands, the palm, the thumb and the fingers on it),
+  approved only with an approval, its tables the knife's shape. The knife's rows are as they were.
+- `src/knifehand.h`: the machete's two draws measured, its frame bone 0, marked `machete`; `RestOf` (the rest a blade is drawn at: the machete's the
+  fist's, or the game's own with `knifehand loose`), `HeldRel`, `HeldHand`, `GloveHand` by the blade, so the hand and the machete are always one hold's
+  (`FirmHand`, the knife's grip, is the knife's alone); `MacheteOn(word)` (`machetehand` 1, 0, or no line: `kMacheteFollow`); the gate's new refusal
+  `kMacheteOff` ("the machete in the hand is off (not approved yet: ...; weapon.txt machetehand 1 films it)"): with it nothing hidden, nothing waited
+  for, free hands never put to sleep for it.
 - `src/skin.cpp`, `src/skin.h`: weapon.txt `machetehand`; `MacheteInHand()` (its switch on and `knifehand` not 0); `DrawKnifePart`: the machete's
   draws placed the knife's way only with it on and Dima's arms drawn lately, at its own rest; otherwise `MacheteOnDima` as before (his own empty hands,
   the game's machete unseen); its frame noted only on his levels.
 - `src/hands.cpp`: the blade up remembered (`g_knifeMachete`: the game's weapon while up, the last one's while it goes); the gate fed its row and its
-  switch; the glove by its own hand and grip; free hands asleep for it only with it on; the rib cage's `In::machete`; the switch's bridge left out for
+  switch; the glove by its own fist; free hands asleep for it only with it on; the rib cage's `In::machete`; the switch's bridge left out for
   it as for the knife whatever its switch (`KnifeBridgeOff`, as before: with it off his own empty hands take its frames straight); `KnifeStrikeStep`
-  with its own rest, guard and tip and its tip's arm. hands.cpp's line names it (`Knife: the machete in the right hand ...`).
+  with the rest it's drawn at, its guard and tip and its tip's arm. hands.cpp's line names it (`Knife: the machete in the right hand ...`).
 - `src/knifehip.h`: with its switch on the rib cage draws, takes and puts back the machete as the knife (key 6, slot 7; key 1 back); off: refused as
   before (`kMachete`, said).
-- `src/knifestrike.h`: `kMacheteTipArm` 0.33 m (its tip 32.9 cm from the palm's middle): a slash's path cast allows its longer arc (`JumpLimit`).
-- `src/input.cpp`: the first `Knife:` line with the machete up says which way it is; `src/emptyhands.h` its comment.
-- `tools/knifegrip.cpp`, `tools/knifegripfit.h`: `--machete` (the recording read and frame-paired, Dima's right hand from his gloves' and fingers'
-  dumps, the machete's mesh), `--thumbbase`, the first slash alone.
+- `src/knifestrike.h`: `kMacheteTipArm` 0.33 m (its tip 33.2 cm from the palm's middle in the fist, 32.9 in the game's own hold): a slash's path cast allows
+  its longer arc (`JumpLimit`).
+- `src/input.cpp`: the first `Knife:` line with the machete up says which way it is, and which hold is drawn (the fist, or with `knifehand loose` or
+  `path` the game's own hand), as hands.cpp's does; `src/emptyhands.h` its comment.
+- `tools/knifegrip.cpp`, `tools/knifegripfit.h`: `--machete` (the recording read and frame-paired, the first slash alone; the fist made from its turns,
+  measured and drawn); `tools/fistcheck.h`: the exact measure of a fist on the four hands, the turns, how the fingers go round the handle, and the wrist's
+  sweep (knifehandtest reads it too).
 
 ### 9.4 The switch: off for players till the owner's look
 
 | weapon.txt | What |
 |---|---|
 | no `machetehand` line (every player) | follows `kniferows::kMacheteApproval` in `src/kniferows.h`. Today `nullptr`: the machete as before this work (the game's own ways: his own empty hands at the controllers, the game's machete unseen; refused at the rib cage, said) |
-| `machetehand 1` | the machete in the hand, for the films (the log says "not approved for players yet") |
+| `machetehand 1` | the machete in the hand, for the films (the log says "not approved for players yet"): the fist of 9.2 |
+| `machetehand 1` with `knifehand loose` | the game's own hold on it, its fingers and its place on the palm both (the handle inside the hand: 9.2), to compare |
 | `machetehand 0` | never in the hand, even once approved |
 | `knifehand 0` | neither the knife nor the machete in the hand |
 
@@ -1617,31 +1701,47 @@ stood out of the fist, its middle segment 11 mm through the pommel's end).
 
 ### 9.5 Tests
 
-Every `build\*test.exe` but xrtest and playtest, run from the worktree's root: **98 programs, 0 failed**.
+Every `build\*test.exe` but xrtest and playtest, run from the worktree's root on 2026-12-16 with the fist of 9.2: **111 programs, 109 of them 0 failed**. The
+other two fail by the same lines without this work (5a1b310): `bodytest` 6 (its points' dump isn't here, the M249's and the Javelin's rests) and
+`g3a3sighttest` g2. (`grasptest` 26 and 26m have a 50 ms limit, others theirs: with the PC full of other work they can miss it, with or without this work;
+all passed in this run.)
 
-- `knifehandtest` 52 checks, 0 failed (the recording and the dumps present): D1 the machete's draws measured and marked; **MA1** its rows (a proper
-  turn, the palm on its grip, its numbers as its rest gives them, the slash its path's farthest, the knife's own rest within 0.5 mm; the switch: no line
-  follows `kMacheteApproval`, 1 films, 0 never); **MA2** its slash path's shape; **MA3** the gate with it up (off: refused, said, in the knife's test
-  too, nothing hidden nor waited for, free hands never asleep for it; on: either hand, hidden while coming, kept while going; the knife's gate as before;
-  `knifehand 0` neither); **MA4** its hold as drawn (its draws at its rest, its glove made firmer exactly as the fitting tool bends it, the bends within
-  the fit's bounds; the knife's glove as before); **MA5** the recording: 860 of 860 paired; its idle rest 0.062 mm and 0.000 degrees and its hand 0.001
-  mm and 0.028 degrees from the rows; its slash's 102 frames within 0.05 mm and 0.005 degrees of `kMacheteSlashPath`; **drawn as the code draws it on
-  the game's own palm, at idle within 0.13 mm of the game's own machete** (its tip, grip and pommel; held still through the slash as the knife is, 7.3:
-  up to 163 mm off the game's own swing), the left a proper turn (determinant 1.0001) and exactly the right's mirror image; **MA6** the grip on Dima's
-  own hand (9.2's numbers again; `kMacheteGrip`'s rows within 0.07 mm); **MS** its wiring in skin.cpp, hands.cpp and input.cpp; S1's older lines read
-  with the blade's flag.
-- `knifetest` 150 checks, 0 failed: H10 the machete refused at the rib cage with its switch off (as before); **H10b** with it on, Comrades' kit (the
-  AS Val, the AKS-74u, the M67, the machete): drawn at the left rib cage by the left hand (key 6, slot 7) into that hand, taken by the right reaching
-  across, put back by the right (key 1, slot 0), drawn by the right across into the right, and with its switch off refused again (no key).
+- `knifehandtest` 57 checks, 0 failed (the recording and the dumps present): D1 the machete's draws measured and marked; **MA1** its rows (a proper
+  turn, the palm on its grip, its numbers as its rest gives them, the slash its path's farthest, the knife's own rest within 0.5 mm; the fist's rest the
+  same way; the switch: no line follows `kMacheteApproval`, 1 films, 0 never); **MA2** its slash path's shape; **MA3** the gate with it up (off: refused,
+  said, in the knife's test too, nothing hidden nor waited for, free hands never asleep for it; on: either hand, hidden while coming, kept while going;
+  the knife's gate as before; `knifehand 0` neither); **MA4** its hold as drawn: held still the fist's rest and the fist's hand together, `knifehand
+  loose` the game's rest and the game's hand together, `knifehand path` the pair's own; the knife's exactly as it was, with the flag and without it;
+  **MA5** the recording: 860 of 860 paired; its idle rest 0.062 mm and 0.000 degrees and its hand 0.001 mm and 0.028 degrees from the rows; its slash's
+  102 frames within 0.05 mm and 0.005 degrees of `kMacheteSlashPath`; drawn with `knifehand loose` on the game's own palm, at idle within 0.13 mm of the
+  game's own machete (its tip, grip and pommel); the fist's place in the hand 22 mm (its grip) and 34 mm (its tip) from it; the left a proper turn
+  (determinant 1.0001) and exactly the right's mirror image; **MA6** the fist measured on the four hands, each drawn as the code draws it (9.2's
+  numbers: nothing deeper than 1.5 mm, the guard and the blade clear, the palm, the thumb and every finger on it, no finger in another; and the game's
+  own hold measured the same way, more than 20 mm deep, so the measure does see it); **MA7** the fist made again from the game's own hold by its turns
+  alone (within 0.002 mm of the rows), its blade's line and its place by 9.2's numbers, its fingers closed onto the handle's far side (the day's first
+  fist, the open hook, refused); **MA8** the cuffs, the sleeves and the forearms on both hands with the wrist straight and bent as far as it goes: none in
+  the machete; **MS** its wiring in skin.cpp, hands.cpp and input.cpp, the strike's blade at the rest it's drawn at, both log lines naming the hold that's
+  drawn; S1's older lines read with the blade's flag.
+- `knifetest` 152 checks, 0 failed (1 skipped: no dump here): H10 the machete refused at the rib cage with its switch off (as before); **H10b** with it
+  on, Comrades' kit (the AS Val, the AKS-74u, the M67, the machete): drawn at the left rib cage by the left hand (key 6, slot 7) into that hand, taken by
+  the right reaching across, put back by the right (key 1, slot 0), drawn by the right across into the right, and with its switch off refused again (no
+  key).
 - `knifestriketest` 27 checks, 0 failed: S1 reads the machete's strike lines; **K21b** its longer tip allows its longer arc, the knife's arm the default.
-- `dimaarmstest` 15 checks, 0 failed (d10 skipped without `--meshsets`): **d9** Dima's machete in his hand (its draws the knife's way only on his
-  levels with its switch on, paired with his gloves' fresh row, his glove by the machete's own hand and grip).
+- `dimaarmstest` 13 checks, 0 failed, 2 skipped (d10 without `--meshsets`): **d9** Dima's machete in his hand (its draws the knife's way only on his
+  levels with its switch on, paired with his gloves' fresh row, his glove by the machete's own hand).
 - `emptyhandstest` 30 checks, 0 failed: with its switch off still his own empty hands (`MacheteOnDima`), with it on the knife's way.
-- `holstertest` 297 checks, 0 failed; every other test as before.
-- `leftliketest` (the new left hand, lane-lefthand-1209) isn't on this work's base (77bcbca): its l9 runs when the two meet. The machete's tables are
-  rigid turns on the game's right palm, fitted on Dima's own hand at its own width with the fingers whole, the left its mirror image (MA5).
+- `leftliketest` 37 checks, 0 failed (the new left hand: `leftlike.h`): the fist's table rigid, through the left layout and back bit for bit, so both
+  hands are drawn exactly by it. `handednesstest` 35 checks, 0 failed: the fist's table a right hand's, drawn on the left only mirrored.
+- `holstertest` 299 checks, 0 failed.
 
-### 9.6 In-game runbook (the main session, nobody in the headset; not run yet)
+### 9.6 In-game runbook (the main session, nobody in the headset)
+
+**Run on 2026-12-16 with the build of 5a1b310, the hand as it was then: steps 1 to 5 passed** (drawn by the key into the right hand, slashed, drawn and put
+back at the rib cage by either hand, taken from one hand by the other), step 6 not run. Pictures in `build\survey\machete_1216\`: `mach_right_both.png`
+(step 2), `mach_slash.png` (3), `mach_rib_all.png` (4 and 5), `mach_neutral.png`. **The fist of 9.2 was filmed in the game the same evening (21:18,
+`build\survey\r5_mach_fist_*`, `r5_mach_slash`, `r5_mach_rib1` to `3`, `r5_mach_loose_*`), looked at in both eyes: closed round the handle from every
+side, nothing through it, the slash and the rib cage as before.** Step 6 (`machetehand 0`, off again) not run; the wire cut at the parking entrance with
+the line on filmed 2026-12-17 (below).
 
 One game; never while the owner plays. With the game closed: the live save backed up, then `build\saves\og_Save_IntroStart_2026-12-09` (its four
 files: PROF_SAVE_body, PROF_SAVE_header, PROF_SAVE_profile, meta.xml) put in as the live save (the owner's own; every load rewrites the live one);
@@ -1653,13 +1753,17 @@ men wake on either).
 1. **The switch.** Add `machetehand 1` on a line of its own. Within 1 s: `Knife: Dima's machete in the hand that holds it, weapon.txt machetehand 1:
    FOR THE FILMS (its hold not approved for players yet: kniferows.h kMacheteApproval)`.
 2. **The right hand, by the game's own switch.** Key 6 (a key press sent with `-Vk 0x36 -Scan 0x07`). Expect: the game's weapon slot 7 (was 0);
-   `Knife: the machete up: in the hand that holds it, the game's own hand on it by its own rows (kniferows.h kMacheteHold, kMacheteGrip) (weapon.txt
-   machetehand 1, for the films: not approved for players yet); ...`; a `Knife: ... up the game's way (B, a script or a kit: slot 7), in the right hand;
-   back to a gun: let go of it at the left rib cage, ...` line; and `Knife: the machete in the right hand (weapon.txt machetehand 1, for the films: its
-   hold not approved for players yet): the game's own hand on it, taken on its palm, the glove at the right controller (the machete's, by kniferows.h
-   kMacheteHold and kMacheteGrip, draws on it: knifehand.h); the palms in the view: ...`. Pictures: `burstnow 4 9` (build\eye_burst_0-3.bmp, both
-   eyes) copied to `build\survey\machete_right_<n>\`; then with the head moving (build\headtest.txt `shake both 40 15 0.8`, `seconds 25`, `log 2`) two
-   more sets. Each pair judged with `tools\disparity.ps1` (the blade and the glove: within 24 px and never 0 px).
+   `Knife: the machete up: in the hand that holds it, a fist round its handle by its own rows (kniferows.h kMacheteFist) (weapon.txt machetehand 1, for
+   the films: not approved for players yet); ...`; a `Knife: ... up the game's way (B, a script or a kit: slot 7), in the right hand; back to a gun: let
+   go of it at the left rib cage, ...` line; and `Knife: the machete in the right hand (weapon.txt machetehand 1, for the films: its hold not approved for
+   players yet): a fist round its handle, taken on its palm, the glove at the right controller (the machete's, by kniferows.h kMacheteFist, draws on it:
+   knifehand.h); the palms in the view: ...`. Pictures: `burstnow 4 9` (build\eye_burst_0-3.bmp, both eyes) copied to
+   `build\survey\machete_right_<n>\`; then with the head moving (build\headtest.txt `shake both 40 15 0.8`, `seconds 25`, `log 2`) two more sets. Each
+   pair judged with `tools\disparity.ps1` (the blade and the glove: within 24 px and never 0 px). Then the fist from its two sides, the stand-in's hand
+   turned right and left of the head by `standin`'s second number (`standin 1 0 60`, then `standin 1 0 -60`; `standin 1 0 0` after): no handle through
+   the palm or the back of the hand from either (9.2's whole reason). To compare, `knifehand loose` on a line of its own for one more set (at once
+   `Knife: the fingers on it as the game has them, not made firmer (weapon.txt knifehand loose)`; drawn again with it there, the hand's line says `the
+   game's own hand on it, not the fist (weapon.txt knifehand loose or path)`), and out again.
 3. **The slash** (the trigger is the game's own attack): the stand-in looking 45 degrees down (as for firing), `filmtrigger 1 1 1` (one pull of the
    right trigger, 1 s; never the mouse) with `burstnow 16 2 0` in the same write: the machete stays in the glove through the game's slash (held still,
    as the knife: 7.3), the fingers unmoved on the handle; no `Knife: drawn nowhere ...` line. Key 1 after (the AS Val back).
@@ -1670,7 +1774,7 @@ men wake on either).
    the slot's name is the machete's); `Input: key 6 held ...`; `Knife: the knife up, in the left hand (drawn at the left rib cage): ...`; `Knife: the
    machete in the left hand ...`; then `Knife: the left hand let go of the knife at the left rib cage (...): key 1 held for the ... (slot 0), the game's
    own switch back` and `Knife: the ... is the game's weapon again (slot 0): the knife at the left rib cage`. The pictures: the machete in the LEFT
-   glove, the right's mirror image (the blade the same way along the hand, the thumb on the handle), both eyes alike.
+   glove, the right's mirror image (the blade the same way along the hand, the thumb over the pommel's cap), both eyes alike.
 5. **Rounds 2 and 3.** `kniferibtest 2` (the right hand across the body draws it and puts it back), then `kniferibtest 3` (the right draws, the left
    takes it: `Knife: the left hand took the knife at the left rib cage ...`; the left puts it back), a burst in each while it's in a hand.
 6. **Off again.** `machetehand 0`: `Knife: Dima's machete not in the hand (weapon.txt machetehand 0): the game's own ways with it up, as before`; key 6:
@@ -1678,10 +1782,11 @@ men wake on either).
    gun in hand: ...` (his own hands, no machete drawn: as this morning); key 1; `kniferibtest 1`: `Knife: the left hand's squeeze at the left rib cage
    (...) did nothing: the machete in the hand is off (Dima's levels: not approved yet, weapon.txt machetehand 1 films it): the game's own ways`, no key.
    Then the line out: no line says the same ("till the owner approves its pictures").
-7. **Pass:** every line above; the machete in the hand in every picture of 2 to 5, both eyes alike; no finger through the handle, the thumb on it (not
-   through the pommel), the guard clear of the index finger; the blade along the hand as the knife's; no game arm and no second machete anywhere; 72
-   frames a second when quiet. **Fail:** a `Knife: drawn nowhere ...` or `Knife: not in the hand: ...` line that stays with `machetehand 1`, or `Empty
-   hands: on: the knife up` with no `Knife: the machete in the ... hand` after it.
+7. **Pass:** every line above; the machete in the hand in every picture of 2 to 5, both eyes alike; the handle inside the ring of the fingers and on the
+   palm, nowhere through the hand; the four fingers round its front edge with their ends along its far side (no open hook), the thumb over the pommel's cap
+   (not through it), the guard clear of the little finger; the blade down out of the fist; no game arm and no second machete anywhere; 72 frames a second
+   when quiet. **Fail:** a `Knife: drawn nowhere ...` or `Knife: not in the hand: ...` line that stays with `machetehand 1`, or `Empty hands: on: the
+   knife up` with no `Knife: the machete in the ... hand` after it.
 8. **Cleanup:** weapon.txt back (`standin 0`, `forceheadless 0`, the `kniferibtest`, `filmtrigger` and `machetehand` lines out), build\headtest.txt
    deleted, the live save put back (the owner's `og_Save_IntroStart_2026-12-09`).
 9. **The owner** (the pictures first; then in the headset with `machetehand 1`): draws it at the left rib cage with either hand, swings it, slashes
@@ -1690,17 +1795,231 @@ men wake on either).
 
 ### 9.7 Not done, and the risks
 
-- **Not run in the game.** Every number is offline: the recording, the dumps, the tests. Its pairing in play is the knife's on Dima's levels (his
-  gloves' row read before the machete's draw: 860 of 860 in the recording).
+- **The fist hasn't been seen in the game.** Its numbers are the meshes' and the code's that draws it (knifehandtest draws each hand as skin.cpp does); its
+  functions passed in the game with the hand before it (9.6), and nothing of them changed: which hand, when, the pairing (860 of 860 in the recording, in
+  play as the knife's), the lines' order.
 - **Off for players** till the owner approves its pictures (9.4).
-- **The palm 15 mm into the handle** and the knuckles' skin 4.5 to 13.9 mm into it, as the game's own animation holds it (the knife's 10, and 0.2 to
-  9.4): the pictures will show whether the handle shows through the fist from some side.
-- **The thumb's base turned 36 degrees** (the knife's not at all): the thumb wraps the handle instead of standing through the pommel; whether it looks
-  natural is the pictures' to say.
-- **Its longer blade:** its tip 33 cm from the palm (the knife's 25): it reaches further into walls and bodies; the strike's path cast allows its longer
+- **A hollow behind the handle** at the fingers' roots, 5 to 10 mm deep: the game's palm is a stiff mesh that doesn't fold round a thick handle as a real
+  palm's flesh does, so the handle lies on the ball of the thumb and in the fingers with a gap between them there. Seen only from along the handle (past the
+  thumb, or from the blade's side).
+- **The Marines' left glove** shows two marks in this pose, seen from the knuckles' side: a dark fold a centimetre long at the web of the thumb and a chink
+  half that at the little finger's root (its own mesh, turned further there than it was made for; the first fist had both, and daylight through the chink).
+  Dima's two gloves and the Marines' right have none. The machete is drawn in the hand with Dima's arms alone (`DimaArmsLately`), never with the Marines'.
+- **His right sleeve** comes within 1.7 mm of the blade's root with the wrist bent in as far as the arm solver lets it go and the forearm twisted 40 degrees.
+  With the hand turned further on the forearm than a wrist can be (out to 150 degrees, which a controller held oddly can give) it does reach it: 8 of 1155
+  wrists tried, the game's own hold 4.
+- **Its longer blade:** its tip 33.2 cm from the palm (the knife's 25): it reaches further into walls and bodies; the strike's path cast allows its longer
   arc (`kMacheteTipArm`), a tracking jump still not.
 - **Kaffarov** (Dima's other level with it) neither recorded nor checked; the same rows (the game's same animation) are expected to hold there.
-- **The wire cut** (Comrades' parking entrance: slot 7 forced for 4.6 s, no scene camera): with it on, the machete is in the right hand there; not
-  filmed.
+- **The wire cut** (Comrades' parking entrance: slot 7 forced for 4.6 s, no scene camera): with it on, the machete is in the right hand there,
+  filmed 2026-12-17 00:35 (the wire cut by the left grip's click, `machetehand 1`, the scratchpad's `pics\wire_machete`, 5 pictures a second, looked at
+  brightened in both eyes): the fist round the handle, the blade at the wire where the sparks fly, both eyes alike; the arm sweeps close past the
+  eyes in the middle of it (the game's own cut).
 - **The rib cage's lines** call any blade "the knife" (the slot's name says the machete); hands.cpp's and input.cpp's lines name it.
-- **leftliketest l9** (the new left hand) runs only once this work meets lane-lefthand-1209.
+
+## 10. The real swings, whole (2026-12-21; built, off by default, not run in the game yet)
+
+The owner's words: the knife stays in the hand; the attack is the controller's own swing; a swing that reaches an enemy hurts him, he flinches and his body
+goes the way of the swing, blood where it touches; on a wall the game's own spark and sound; from behind the game's own takedown.
+
+**One word: `weapon.txt` `knifeswing 1`** (off with no line: `src/knifehit.h` `kOnByDefault`, the one constant to flip). It turns on what sections 5-7 built
+(the prompts by a stab, `knifestrike 1`) and the four parts below, each with a word of its own to take it out alone: `knifebody 0`, `knifewall 0`,
+`knifebones 0`, `knifepush 0` (or a factor, to 3), `knifefast 0`. A `knifestrike` line of its own still rules that part. `knifeswing 1 prompts` is what `knifeswing 1` was
+(the stab prompts alone); `knifeswing 2` and `knifestrike 1` alone are as they were.
+
+What was there before this (section 7; never run in the game): the blade's cast through the game's world, one strike a swing at 2 m/s or more, the game's own
+Fire aimed at the contact (its damage, blood, spark and sound, its takedown), either hand, the takedown's watch.
+
+| Part | What | Where |
+| --- | --- | --- |
+| `knifebody` | the blade's sweep against each soldier within 4 m where the game's server has him. One contact asked at a time, the next once it's answered: one that struck nothing (too soon after the last strike, outside the aim's limit, a wall before him) doesn't end the swing. Of several men the one the sweep comes to first, one behind a wall last | `knifehit.h` Meets, Before; `knifereact.cpp` Blade |
+| `knifebones` | ... against his own bones: the capsules the game's server tests every shot against, on the bones where his animation has them (an enemy's 8: upper arms, spine, head, thighs, shins; 4 cm added round each). Not read, or not where he is: one capsule for the whole man, standing, crouched or prone | `knifebones.h`; BodyOf |
+| `knifewall` | a soldier met, by this or by the game's cast, is struck only once a cast from the game's own eye to that point, the world alone (flags 0xB5), meets nothing over 10 cm before it. A cast lost: the strike goes on (the game's own hit starts at that eye too) but he's moved only if it hurt him | `knifereact.cpp` Answer |
+| `knifepush` | his body moved 0.2 m (2 m/s) to 0.45 m (5 m/s), never over 0.6, the swing's way, never toward the player, once the game's hit took health of him. `knifepush 1 early`: an enemy in front of the player from the press (it goes by his side's field, not proved in the game) | `knifehit.h` PushStep |
+| `knifefast` | the hit let go 0.06 s after the press in place of 0.3 s, the game's own value again 0.6 s later; never where the game may play its takedown: more than 70 degrees off his front (the game's own limit is 75), or his facing not known | `knifereact.cpp` DelayFast |
+| `knifeimpulse N` | 10 with `knifeswing 1` and no line of its own (since 2026-12-22; the game's own, 1, let a man struck from the front fall to the player's feet; 5 sent one 1 m back, 10 some 1.5 m, on his feet, then down): a strike on a soldier from his front hits with N times (to 20) the shot's own impulse, given back as the delay is. The knife's shot has ImpactImpulse 20 of its own (`Weapons/Knife/Knife`, its BulletEntityData +0xD0), along the shot (from the eye to the contact); that it is what moves a killed man's body is taken from its name, to be filmed | `knifereact.cpp` ImpulseMore |
+| `knifetakedown 1` | not in the whole set, to try: a strike from behind or the side presses the game's melee key (F) in place of its Fire | `input.cpp` KnifeFireOf |
+
+And a stab at a chest from close (30 degrees and more under a level look, past the aim's 27) is aimed at the nearest point of the same man within the limit in
+place of being refused (`AimPoint`).
+
+**The push is the game's own.** CharacterPhysicsEntity +0x100 is a velocity added to its next step and then cleared (add 0x00587260; its update 0x00592592
+adds it to the state's velocity, hands the sum to the Havok proxy, clears it at 0x005925CA). The mod writes one step's worth when it reads empty, till he has
+moved as far as asked or 0.45 s: his collisions stay the game's, nothing is left behind. The server's soldier +0x194 is his physics, +0x20 his health; +0xA4
+is his side (its setter, slot 72 0x00AB7DA0; his player's +0x31C put there as he gets one, 0x00AC4CBA; the game's own friendly fire, 0x0081878E, compares
+the two; from his data's +0x74 at his making, 0x011BB2F0; till 2026-12-22 the mod read +0xA0, another thing of his data's): its values not seen in the
+game yet. All of it is found through the two vtables gamebuild.h knows and borne out by its bytes in both builds before anything is read or written (`knifehittest` X1, X2); not as read: that part off, said.
+
+**His bones in the game's memory** (read in both images; `knifebones.h` has the whole): the server's soldier's component list (+0x1C) has a
+ServerBoneCollisionComponent (vtable 0x020E0398). Its +0x40 is an array of 0x50 bytes a capsule: a transform with the capsule's axis as its second row and
+its start as the place, then a byte whose bit 0 says it holds; length and radius in the data (`Characters/Soldiers/AISoldierBoneCollision`: 0x90 bytes each,
++0x30 and +0x34). 0x011C91F0 fills them, 0x011C32D0 is the game's ray against them, 0x00AC0780 the component's update (a man nearly still: brought up only
+as a shot comes near). **Till then they hold no body at all** (read in the running game on 2026-12-22: 2.17e21 and the like, bit 0 set or not; of the 16
+men the stab looked at that night none had bones that could be used, so every one was struck by the posed body). **The client's soldiers have the same
+class** (ClientBoneCollisionComponent, vtable 0x02144AF0), and its update (slot 43, 0x0104B490) fills it every step from the pose the man is DRAWN in:
+measured on three men in Comrades' garage: hips 0.98 m, knees 0.55, head 1.65 over their place on the floor, each part's end at the next one's start. So
+the blade goes by those first (`knifebones.h` Drawn). Which client's soldier a server's one is: his player's number, the same on both sides (server's
+player +0x3B8, client's +0x3EC, its index in the client's players' table, context +0x30, +0xC0; that player's soldier at +0x3D8); both places agree to the
+centimetre standing. A man with no player (the ones the level keeps ready 2 to 4 km under the ground) has none, and one in a vehicle hasn't either: the
+server's bones, then the posed body, as before. **The flinch is in the game's data too:** each of those capsules names the
+hit reaction of its part (HRT_RightArm, HRT_Body, ...) and the knife's shot its weapon's (AntHitReactionWeaponType_AssaultRifle), so a man the hit doesn't
+kill has a reaction of the game's own to play; nothing of the mod's own is built.
+
+**Not known till it runs:** whether an AI soldier's server takes the push as the player's would; whether the flinch the game plays for 100 damage is seen (the
+knife kills most men in one hit: then the ragdoll, and whether it keeps the push); whether the shorter delay takes; whether Fire from behind starts the
+takedown (else `knifetakedown 1`); whether the client's cast meets soldiers (the log says "met by the game's cast" or "met by
+the blade against his body").
+
+**Runbook.** `knifeswing 1` in `weapon.txt`, the knife in the hand (rib cage, or B with `slotkeys 1`), a street with soldiers.
+1. Swing at a wall: "Knife strike: ... met the world", the spark and sound at the blade.
+2. Swing at a man from the front: "Knife hit: a soldier (..., an enemy, health .., side .. and yours ..", then "the game's hit took .. of his health .. ms
+   after the press" (about 60-130 ms) and "moved .. m the way of the swing".
+3. Reach round a corner or poke the hand through a thin wall at a man: "is behind a wall", nothing pressed.
+4. From behind, unseen by him: "from behind or his side: he faces N degrees off you" (N near 180: his facing reads right), then "the game's own takedown: its scene began". Not, but "the game's slash alone": Fire does not start it there: again with `knifetakedown 1`.
+5. `knifeswing 0`: everything as before, no "Knife hit" line but the "off".
+
+### Men who lie, kneel or bend (2026-12-22)
+
+In the game that morning (build 47) a swing killed three of three such men WITHOUT touching them: one lay on the floor, the blade a metre over him; one knelt, the tip 0.2 m from his head; one bent, the blade 5
+to 10 cm beside his arm. Their stance reads "standing" all the while. Two causes, both gone: the game's own cast goes by a soldier's physics, a round upright shape that never bends, and its word was a strike
+(now, his bones there to be read, he's the blade's own test's alone: `knifereact.cpp` Answer); and one part farther than 0.8 m from his place threw all his bones away, for the one upright capsule (as he's
+drawn the bones are never old: their middle within 1.2 m of his place, any one within 2.2 m: `knifebones.h` kDrawnOffPlace, kDrawnPartOff). Test: knifehittest N3. Not yet seen in the game.
+
+### The hand drawn back after a stab (2026-12-22)
+Drawn back at 2 m/s past or through a man it struck three of them (the game, build 50), one into the game's own takedown, his view taken by a scene he hadn't asked for. What goes back within
+50 degrees of a thrust in the second after it strikes nothing now, nor what goes back to the body (`knifeswing.h` `Returns`; the blade's own way and the body's heading in the room): a thrust is
+the blade going point first (40 degrees, 0.4 m/s and more, 8 cm at least). A slash after a stab strikes, after a wind-up too, and 1.3 s later any way. knifestriketest K17. To see in the game: stabs
+from the front, low ones among them, drawn back slowly and fast: nobody struck by the way back, no takedown begun by it.
+
+## 11. The stab that kills (2026-12-22; ON with no line; seven enemies killed by it in the game that morning)
+
+The owner's words: "it's like a collision sort of situation where they can get stabbed by the knife as well ... if the player can sort of penetrate the knife
+into the enemy, it's an instant kill." So: the EDGE through a man is section 10's swing (it hurts and pushes); the POINT into him along the blade kills him at
+once, from any side, however slowly, by a thrust or because he runs onto it. In real time: no scene, no camera taken.
+
+`weapon.txt` (on with no line: `src/stabkill.h` `kOnByDefault`):
+
+| Word | What |
+| --- | --- |
+| `knifestab 1` / `0` | on / out, alone |
+| `knifestab look` | everything decided and said in the log, nothing of the game's called: each man near with his side, health, state, weapons, bones. **To be played first** |
+| `knifestab test` | with the stand-in: a thrust of its own at the nearest man within reach every 3 s, its own Fire pressed too (for a film with nobody in the headset) |
+| `knifestabwait N` | from his front: ms from the point being in to the game's damage, its own Fire given that long to do it (130) |
+| `knifestabfire 0/1/2` | the knife's own Fire for its blood and sound: never / from his front / also after his death from the side and behind, with no other man within 4 m (2) |
+| `knifestabunarmed 1` | a man with no weapon may be killed too |
+
+**When the point is in him** (`src/knifestab.h`): his joints as the game draws him (section 10's `knifebones.h` Drawn, each known by its bone's name) with a
+man's own flesh put on them (the game's capsules are 5 to 10 cm wider than he looks): torso, neck, head, thighs, shins, upper arms; so a man leaning, sitting,
+crouched behind something or hurt on the ground is stabbed where he's seen. None of those: the server's own joints (hardly ever a body's: section 10; his head's
+height must fit his stance), else the same flesh posed by his stance and facing (all of the seven of 2026-12-22 were struck that way).
+The tip must have been outside him, go in through that skin, and then go 5 cm along the blade, at most 0.7 of that sideways and never 5 cm (the blade lies in
+the hole it made). No speed asked (nor the runtime's word of one: the controller located is enough). A blade first found inside him, after a jump, a gap or
+a load, does nothing till it has been out; one the hand itself pushed less than 30% of the way in (the player walking, or the man walking or running onto it)
+counts only held out at him (0.35 m ahead of the eye, within 35 degrees: a knife at the hip kills nobody who walks into it); past 1.7 m from the game's eye, or with a wall between (a cast
+of the world from that eye, asked as the point nears him), never. After a stab nothing till the point is out of every body. The flesh's sizes are estimates.
+
+**How he dies** (`src/stabkill.h`, `src/stabkillrun.cpp`): the call the game's own takedown makes, on the server's thread, from pickups.cpp's hook. Nothing of
+the game's data is written for it (the Fire beside it has section 10's shorter shot time, the game's own again 0.6 s later; not with `knifefast 0`). Read in both images, borne out byte for byte before anything is called (`stabkilltest` X1, X2); one piece not as read, no stab kills.
+
+| What | bf3.exe 1.6.0.0 | the 2026-12-10 update |
+| --- | --- | --- |
+| the damage's way in: thiscall on the man, (DamageInfo*, DamageGiver*), ret 8: asks the listeners, reads his health (slot 53), calls slot 66, tells them | 0x00A74EC0 | 0x00E81CE0 |
+| its listeners asked / told | 0x00A74690 / 0x00A746E0 | 0x00E814B0 / 0x00E81500 |
+| the giver made / given its player / ended | 0x00A62D80 / 0x00A66020 / 0x00A5F730 | 0x00F3C700 / 0x00F3F6A0 / 0x00F392F0 |
+| the soldier's slot 66 (nothing while his +0x4CC is set) | 0x00AC1A30 | 0x00EBAD90 |
+| his health module's slot 0 (vtable 0x020B46C0 / 0x0211C268): friendly fire, immortality | 0x008186F0 | 0x008FA4C0 |
+| a living state's slot 28 (in the three living states and in no other) | 0x0081E260 | 0x008FFFA0 |
+| the takedown's own kill, which makes this call | 0x00816F60 | 0x008F8D30 |
+
+DamageInfo, 0x60 bytes: +0x00 the place, +0x10 the way, +0x40 the damage (his health + 100, the takedown's KillDamage), +0x54 -1, +0x58 the flags (8: neither the
+takedown's lock nor the damage's modifiers), +0x59 0xFF. DamageGiver, 0x2C bytes: +0x28 its type: 5, the takedown's. Never 1: that one gets past immortality.
++0x10, the data of the weapon he did it with, is 0 here. The player's own takedown puts the knife's there (0x008170E0, by 0x00A58780); a takedown by one of the
+computer's soldiers doesn't (0x00C62AF5, 0x00C690CC), nor do most of the 33 givers the game makes. So the kill may be booked as one with no weapon (0x0081C6FC):
+every reader of it looked at takes the 0; whether a mission counts knife kills by it only the game says.
+
+**In what order.** From behind, his side, or his facing not known: the call at once, no Fire before it (it might begin the takedown's scene); then, once he's dead
+of it, the knife's own Fire at the place, for blood and sound. That one can't begin a takedown on him: the way there from the knife's attack (0x008341E0; the
+update 0x00915E30) asks both men's health's state first, and only the three living states say yes (`stabkilltest` X1, X2). On another man it could, so with
+anybody else within 4 m there's none (said in the log), and then perhaps no blood. From his front: the knife's own
+Fire at the place it went in, for the game's blood and sound (a swing's just before does), and the call 130 ms after if he still lives; Fire not pressed, the
+call at once. That Fire is aimed at him within the aim's limit of where the head faces, at another point of him if need be; stabbed without looking his way:
+no Fire, the call at once. A fast thrust from behind is a swing's strike too: its Fire is held back 120 ms at most while the point is heading into him; the stab takes its
+place, or it's handed back as it was.
+
+**Who.** One of the server's soldiers, alive in a living state, his side known and not yours (+0xA4), the game taking damage for him, not Immortal nor FakeImmortal
+(his state's bytes +0x18, +0x19, +0x1A: the missions' scripts set them; both True on every civilian in the game's files), armed (+0x4EC; a guess at prisoners).
+Judged as the point goes in and again on the server's thread just before the call. Refused: nothing felt, said once a man and a reason. Never in a scene, a
+fight, a quick-time key, a seat, with a prompt on Fire up (Uprising's stab, Night Shift's guard: the game's own; with dropped guns off too), nor while the server's thread isn't heard
+of (the pause menu, a load).
+
+**Felt:** a firm short pulse as the point is in, a softer one as it comes out within 3 s. The knife stays in the hand.
+
+**Log:** `Knife stab: the right hand's knife 5.3 cm into an enemy's torso at 3.0 m/s (standing, his bones, from behind: he faces 180 degrees off you, health 75, side
+2 and yours 1): killed by the game's own takedown damage 14 ms after the point was in (...)`, or `killed by the knife's own hit (the game's Fire)`, `refused: ...`,
+`STILL ALIVE after ...`, `NOT killed: ...`.
+
+**Tests:** `tools/stabkilltest.cpp`, 31 checks: 286 thrusts at 0.05 to 6 m/s and 72, 90 and 120 pictures a second, each one stab; 4,500 slashes, none; men crouched,
+prone, running, turning, two in a line, walking onto a knife at the hip; walls and late answers; everything that may come between the contact and the call; both images. 0.8 us a frame with
+nobody near, 6 with three men at the blade (this PC).
+
+**Seen in the game** (Comrades' deck, 2026-12-22 05:35 to 05:43, pretend hands, build 40): seven enemies, each dead at once and falling with his blood on the
+ground: five from his front (2, 2, 2, 3 and 30 ms after the point was in), one from his side (6 ms), one from behind (147 ms), health 16 to 41; one behind a
+wall refused; a comrade struck six times unhurt ("he's on your side"); the sides 1 (yours) and 2; the bones' names as in the files. **The pictures showed that the log
+had front and back the wrong way round** (`CharacterPhysicsEntity` +0x120 points out of a man's back: turned in `knifehit.h` ReadPhysics that morning), so the five were
+struck the way meant for behind and the one from behind with the knife's Fire first; no takedown's scene began in it. The same film: a swing that met the comrade
+pressed the knife's Fire, and the game's own FRIENDLY FIRE WILL NOT BE TOLERATED! stood before both eyes for 5.5 s; since then a swing that meets a man of
+the player's own side presses nothing (`knifereact::OwnSide`).
+
+**Not known yet:** a man stabbed from behind who hasn't noticed the player, struck the way meant for it; the scripts hearing of it (a wave counted by its dead); what civilians and prisoners carry; a man crouched, leaning or running; whether the flesh
+is too fat or too thin by eye. A dead man's body is no soldier any more: nothing holds it on the blade. What to
+film: `questions_stabkill.md` of the night's notes; the short of it: `knifestab look` near friends and enemies, then one enemy from the front, one from the
+side, one from behind, a friend, a man behind a wall, the last man of a wave, a checkpoint, twenty in a row.
+
+## 12. The knife let go of, thrown, caught (2026-12-23; "knifefree 0/1", on with no line; seen in the game that evening, but for the blade sticking)
+
+Seen on 2026-12-23 in Night Shift's mall (build 115a, the mod's own thrown test, `knifefreetest 2`): two throws blade first, two enemies dead; handle first it only knocks; back in its sheath after
+5.0 s. Not seen yet: the blade sticking in wood or earth, a throw by a truly swung hand.
+
+`knifefree.h` (`kOnByDefault`, the one constant), `knifefreerun.inl` (in hands.cpp), `knifethrown.h`, `knifethrown.inl` (in stabkillrun.cpp). With the word off
+`knifehip.h`'s step runs alone, as before. The knife alone; the machete is as it was.
+
+**Let go.** A hand that has squeezed the knife since it has it lets go of it as it opens, anywhere but at the sheath. A rigid body (`loose.h`) with the hand's speed and
+turn about the release (the throw's own reading, as a magazine's) flies, bounces, slides, lies; its draws are the kept draws of the game's own knife
+(`gunhost.h`), so it can only go once they're kept (`the knife stays in it: ...` says else). On earth, grass, sand and wood it stays by its point when the point comes
+first, within 60 degrees of straight in, at 2 m/s or more. The knife stays the game's weapon while it's in the air, in no hand (both hands the player's own, no trigger
+the knife's): caught again it's in the hand that same picture. If a gun was put away for it, the gun is the game's again 1.2 s after the knife came to lie; if the player
+takes it up after that, key 6 is held for him. 5 s after the let-go it is in its sheath, at once when an empty hand reaches for the sheath: squeezed there, at any time; or, once the knife no longer flies, come
+there from elsewhere and under 1 m/s for 80 ms. (The free hand may rest at the ribs and a throw's swing end there: in the air an open hand there does nothing.) A ladder
+and a new life put it back at once. A scene, a fight, a key, a prompt on Fire, a seat: it's in the hand as the game has it while that goes on, and half a second after it's over
+in its sheath if the hand is open, his gun the game's again; a hand that squeezes then keeps it.
+A hand that opens while the knife can't go (its controller lost and the hand not drawn, its grip not read, its draws not kept yet) lets go of it as soon as it can, if it's
+open still; with the place only guessed by the runtime it lets go at once (at the sheath by that guess: into it). In a scene, a fight, a key, a seat, at a prompt, with
+"knifehip 0", and for 1.5 s after the game raised it by itself, it stays in the hand, and the log says which.
+With the knife in no hand a gun drawn at its place, or picked, is in the hand in that same picture, as with the knife in the hand (holsternow.inl).
+
+**Taken.** A squeeze within 15 cm of any of the knife, up to 0.15 s early, by either hand: out of the air, off the ground; within 12 cm out of the other hand.
+
+**The thrown blade.** Each picture its way since the last is met with the bodies near it, the stab's own flesh on their own joints (section 11). Any part of the
+blade first at 2.5 m/s or more and no wall known between: it's in him, the point 10 cm at the most, and he dies of the stab's own call (its judge, its rules, the server's
+thread). Its handle first, or slower, or a man the stab refuses (a friend, unarmed, immortal; "knifestab 0"): it knocks and falls. In him it goes where the part it's in
+goes; after his death only while that part's joints still move as a falling body's. A dead man's joints as the client draws them may be nobody's (section 11's
+last lines): then it falls beside him. A knife let go of with its point in the man it has just stabbed (within 3 s) stays in him the same way, and the stab's kill goes on
+though the hand is open (`ThrownLeft`, `Away`'s letGo): from the front the damage is called some 130 ms after the point is in. The knife's own hit (Fire) isn't pressed for a thrown one, so the game's blood of that hit isn't there; its sound is (`knife_body_loose`, cut out of
+Melee_Impact_Body).
+
+**Two holds.** As ever (the game's own: the blade down out of the fist at the little finger's side), and blade up, out at the thumb's side (`knifeup.h`). No button: as a hand
+takes the knife, the one whose blade points nearest the way the knife's does there (in the sheath, its point down; in the other hand; in the air); the one as ever is kept
+till the knife is 99 degrees round. Every draw, the glove, the swing, the stab and the let-go have it by `knifehand::RestOf` and `GloveHand`, so the blade's own line is what
+strikes. Only with the fingers firm (not "knifehand path" or "loose"), and not on Dima's arms.
+The rows were made by `tools/knifeup.cpp --fit`: the machete's fist (9.2) with the knife in it turned half round, the hand moved 20 mm back from the guard and its joints
+turned by a covariance search over the knife's distance field, on the Marines' and Dima's hands at once. Measured exactly, the palm, the thumb's end and the index's to the little finger's
+(mm, below 0 in): the Marines' right -0.5, +0.4, -0.4, 0.0, -1.5, +0.5, the deepest 1.49; the left +0.3, -0.5, -1.1, -1.4, -0.9, 0.0, the deepest 1.40; the fingers into each other
+0.6 at most (1.0 allowed). Dima's two thumbs aren't each other's mirror image there: one 1.1 off, the other 1.8 in, so he has none (his is the machete). `knifeup --bmp` draws both holds from four sides.
+(For comparison the game's own first hold has the handle some 10 mm in the palm: it's the game's, untouched.)
+
+**Words.** `knifefree 0|1`. `knifefreetest 1` (with `standin 1`): drawn, let go of, thrown, passed from hand to hand, caught, back in its sheath, by itself. `knifefreetest 2`:
+thrown at the nearest man within 12 m, whoever he is, by its point, its handle, its point.
+
+**Log.** `Knife free: ...` (let go, taken, caught, lies, stuck, back in its sheath and why), `Knife thrown: ...` (whom it met, how, killed or why not, how long it stayed in him).
+
+**Tests.** `tools/knifefreetest.cpp`, `tools/stabkilltest.cpp` TH1 to TH7, `tools/knifehandtest.cpp` UP, `tools/holsternowtest.cpp` N8t.

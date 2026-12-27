@@ -587,14 +587,22 @@ inline float ArmGrain(float x, float z) {
     return std::nextafter(most, 3.0e38f) - most;
 }
 
-// Whether a camera's rows as built (nine numbers: right, up, back) are the ones the mod left in it at the last build: each within 2e-4 of the other's (how a camera's rows are told alike
-// elsewhere: 0.01 degrees), or the yaw of their back rows alone the same to 0.02 degrees, which is all the logs show of such builds (the camera's yaw as built is the last picture's shown yaw
-// to the log's 0.01). The game's own rows taken for the mod's (a head looking exactly along the gun, both still) cost nothing: the written yaws tell the arm then.
+// Whether a camera's rows as built (nine numbers: right, up, back) are the ones the mod left in it at the last build number by number: each within 2e-4 of the other's (how a camera's rows are
+// told alike elsewhere: 0.01 degrees). A camera the game didn't build again holds the mod's rows so. (Going Hunting's jet reads its look gimbal from the game's rows unless they are these:
+// mountseat::JetBuild. ArmRowsStale's yaw alone took the game's own for the mod's whenever the gimbal's yaw stood within 0.02 degrees of the head's, whatever their pitches: the review of the
+// jet's first build, 2026-12-18.)
+inline bool ArmRowsAlike(const float* built, const float* left) {
+    for (int i = 0; i < 9; ++i)
+        if (!(std::fabs(built[i] - left[i]) < 2e-4f))
+            return false;
+    return true;
+}
+
+// Whether a camera's rows as built are the ones the mod left in it at the last build: alike number by number (ArmRowsAlike), or the yaw of their back rows alone the same to 0.02 degrees,
+// which is all the logs show of such builds (the camera's yaw as built is the last picture's shown yaw to the log's 0.01). The game's own rows taken for the mod's (a head looking exactly
+// along the gun, both still) cost nothing: the written yaws tell the arm then.
 inline bool ArmRowsStale(const float* built, const float* left) {
-    bool alike = true;
-    for (int i = 0; i < 9 && alike; ++i)
-        alike = std::fabs(built[i] - left[i]) < 2e-4f;
-    if (alike)
+    if (ArmRowsAlike(built, left))
         return true;
     const float level = std::sqrt(built[6] * built[6] + built[8] * built[8]), leftLevel = std::sqrt(left[6] * left[6] + left[8] * left[8]);
     return level > 0.03f && leftLevel > 0.03f && std::fabs(ArmWrap(std::atan2(built[6], -built[8]) - std::atan2(left[6], -left[8]))) < 0.02f * 0.01745329f;
@@ -820,6 +828,54 @@ inline void ArmGuessStep(ArmGuess& g, const float* eye, const float* back, bool 
     }
 }
 
+// ---- The eye's arm whole at once as a scene's camera hands play back (weapon.txt "armsnap 0/1", 1 the default and with no line; headmove.cpp's Build) ----
+// What was seen (Comrades as Dima, 2026-12-17): "when that scene finishes ... my hand slowly kind of [goes] from the cutscene to VR ... I want everything to
+// be instant". The arm (above: the game's camera sits 7.73 cm ahead of the soldier's middle, taken off in play) is none in a scripted camera's view, and it
+// was eased back in over 0.12 s (95% in 0.36 s) after every scene: his log has it at 0% through each scene, 30% 30 ms after a camera's end (08:55:42.141),
+// 94% and 99% a second on from others, whole a second later; the world slid 7.7 cm past his hands after the game's own cut, which jumps the eye in that
+// frame anyway (76 mm at the worst).
+// So, with the word at 1 (ArmSnapStep, each build the arm is worked out in): after a run of kArmSnapRun builds or more from a scripted camera, the first
+// build within kArmSnapWithin of its last that wants the arm whole (no scripted camera, nor the hint of one, told a picture late; no gun's seat) has it whole
+// at once, in the cut's own frame or the next. And should a scripted camera come back within kArmSnapWithin builds of that (play's camera in a scene's own
+// cut for a build or two, or a stray build of the scene's camera after its end), none at once, as a scene's camera has it, and whole at once again in the
+// next build that wants it: each build's arm its camera's, never a picture sliding 7.7 cm off and back. As before: the way into a scene, a gun's seat, the
+// game turning the look itself with no camera of a scene's, a run of a build or two. With the word at 0 eased as before.
+constexpr bool kArmSnapByDefault = true;
+constexpr int kArmSnapRun = 3;     // builds in a row from a scripted camera: a scene's (or a ride's)
+constexpr int kArmSnapWithin = 8;  // builds after its last within which the arm may still be made whole at once (the hint drops a build or two after it)
+struct ArmSnap {
+    int run = 0;            // builds in a row from a scripted camera, up to the last of them
+    int since = 1 << 20;    // builds since that last one (0: this one)
+    bool armed = false;     // a run long enough ended: the first whole build to come has the arm whole at once
+    int snapped = 1 << 20;  // builds since the arm was made whole at once (0: this one)
+};
+// What a build does with the arm's share: eases it as ever, has it whole at once, or none at once.
+enum class ArmSnapDo { kEase, kWhole, kNone };
+// scripted: this build's camera is a scripted one (camera::FrameBody's, before the hint is added to it); whole: the arm is wanted whole in this build.
+inline ArmSnapDo ArmSnapStep(ArmSnap& s, bool scripted, bool whole) {
+    if (scripted) {
+        const bool back = s.snapped <= kArmSnapWithin;  // (a scene's camera again right after the arm was made whole)
+        s.snapped = 1 << 20;
+        s.run = s.since == 0 ? std::min(s.run + 1, 1 << 20) : 1;
+        s.since = 0;
+        s.armed = back || s.run >= kArmSnapRun;  // (back: still the scene's, play's camera after it whole at once again)
+        return back ? ArmSnapDo::kNone : ArmSnapDo::kEase;
+    }
+    s.since = std::min(s.since + 1, 1 << 20);
+    s.snapped = std::min(s.snapped + 1, 1 << 20);
+    if (!s.armed)
+        return ArmSnapDo::kEase;
+    if (s.since > kArmSnapWithin) {
+        s.armed = false;  // (no whole build soon after: eased whenever it comes, as before)
+        return ArmSnapDo::kEase;
+    }
+    if (!whole)
+        return ArmSnapDo::kEase;
+    s.armed = false;
+    s.snapped = 0;
+    return ArmSnapDo::kWhole;
+}
+
 }
 
 #ifndef HEADMOVE_CORE_ONLY
@@ -834,6 +890,9 @@ void SetEyeArm(float metres);  // weapon.txt "eyearm": 0 leaves the game's eye s
 // weapon.txt "armby": along which yaw the eye's arm is taken off. 0: as it was, the look yaw written this build behind its guard (ArmGuessStep); 1: the game's rows at each of the eye's steps;
 // 2: the rule (ArmTell). Whichever is used, all three are worked out, and the log's "Arm:" line, once a second, has how rough the eye less its arm was by each.
 void SetArmBy(int rule);
+// weapon.txt "armsnap": 1 (the default, and with no line) the eye's arm whole at once as a scene's camera hands play back (ArmSnap); 0 eased in as before.
+// Logged once at start and on a change. Any thread.
+void SetArmSnap(bool on);
 
 // F9 or the right stick's hold: the room's origin was put at the head (xr_runtime.cpp Recenter).
 void NoteRecentered();

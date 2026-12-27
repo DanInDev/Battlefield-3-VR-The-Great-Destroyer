@@ -65,7 +65,7 @@ still to come for most of them.
 | M98B | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (m98brows.h); by hand on our server 2026-12-23 |
 | M39 EMR | Sniper rifle | yes, its own fit | by hand | its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22 |
 | SVD | Sniper rifle | yes, its own fit | by hand | rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22 |
-| M40A5 | Sniper rifle | yes, its own fit | by hand | rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22 |
+| M40A5 | Sniper rifle | yes, its own fit | by hand | rocked in, held by its floor plate, its bolt turnbolt's (m40a5mprows.h); by hand on our server 2026-12-22 |
 | SV-98 | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22 |
 | FAMAS | Assault rifle | yes, its own fit | by hand | by its own row (famasrows.h); by hand on our server 2026-12-23 |
 | SCAR-L | Assault rifle | yes, its own fit | by hand | by its own row (scarlrows.h); by hand on our server 2026-12-23 |

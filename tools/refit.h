@@ -118,10 +118,14 @@ struct Fit {
 //   hard  further in than 1 mm past where it was (the brief of 2026-12-09: no part more than 1 mm into what it holds), or a part that touched no
 //         longer touching
 //   soft  further in than where it was or the fitter's give, whichever is deeper: the least of it wanted (the grip as fitted)
+// With g_noSink (magfit's refit with MAGFIT_NOSINK set, 2026-12-12: no part in the mesh), a part as fitted deeper than the give counts as fitted at the
+// give: the refit takes it out to there, its touch kept.
+inline bool g_noSink = false;
 inline void Judge(float made, float now, float give, bool touch, float& hard, float& soft) {
     if (made >= kFar && now >= kFar)
         return;
-    const float inMade = std::max(0.0f, -made), inNow = std::max(0.0f, -now);
+    const float inNow = std::max(0.0f, -now);
+    const float inMade = g_noSink ? std::min(std::max(0.0f, -made), give) : std::max(0.0f, -made);
     hard += std::max(0.0f, inNow - inMade - kSinkMost - kNoise);
     soft += std::max(0.0f, inNow - std::max(inMade, give) - kNoise);
     if (touch && made <= kTouched)

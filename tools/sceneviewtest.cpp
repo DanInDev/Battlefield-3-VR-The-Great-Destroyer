@@ -34,7 +34,6 @@
 
 #include <windows.h>
 
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -45,6 +44,7 @@
 #include "loadscale.h"
 #include "../src/sceneview.h"
 #include "../src/viewturn.h"
+#include "owntime.h"
 
 namespace {
 
@@ -571,18 +571,14 @@ void RowTime() {
     sceneview::Latch latch;
     viewturn::Level level;
     float sink = 0.0f;
-    const int n = 200000;
-    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
-    const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < n; ++i) {
+    // (The quickest thousand of 200, by the thread's own time: a busy PC's other programs aren't in it.)
+    const double us = owntime::Quickest(200, 1000, [&](int i) {
         float m[16];
         std::memcpy(m, scene, sizeof(scene));
         sink += TurnScripted(m, TurnFor(Head(static_cast<float>(i % 360)), static_cast<unsigned>(i / 1000)), latch, level);
         sink += m[8];
-    }
-    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / n;
-    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
-    Report("10", "the time: a latch and a scripted camera's turn", us < 1.0 * slower, "%.3f us a call (< 1 x %.2f; %.1f)", us, slower, sink * 0.0f);
+    });
+    Report("10", "the time: a latch and a scripted camera's turn", us < 1.0, "%.3f us a call (%.1f)", us, sink * 0.0f);
 }
 
 }  // namespace

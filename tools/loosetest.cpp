@@ -19,7 +19,6 @@
 // Prints PASS or FAIL per check, with what was measured; the exit code is the failures.
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -34,6 +33,7 @@
 #include "../src/loose.h"
 #include "../src/stood.h"
 #include "../src/suppressors.h"
+#include "owntime.h"
 
 namespace {
 
@@ -1128,7 +1128,7 @@ int main() {
         CheckF(s.gone && s.goneAt > 4.9f && s.goneAt < 5.5f, "nothing under it at all: it falls and is gone after %.2f s (5 s), not falling forever", s.goneAt);
     }
 
-    // ---- Its time lying (kLieSeconds: 30 s since 2026-11-05, a minute before), then only unseen ----
+    // ---- Its time lying (kLieSeconds: 20 s since 2026-12-21, 30 s and a minute before): at once unseen, looked at into the ground ----
     {
         // Looked away the whole time: it goes its time after it came to rest, not before.
         loose::Clear();
@@ -1144,7 +1144,8 @@ int main() {
                "out of view from the start: it lies its %.0f s and goes %.2f s after it came to rest", loose::kLieSeconds, s.goneAt - s.restAt);
     }
     {
-        // Looked at past its minute: it stays; looked away: it goes within a second; never while looked at.
+        // Looked at at its time: it goes into the ground, never a pop: drawn lower each frame, slowly first, its top under the ground by its last frame,
+        // turned as it lay, its place across the ground as it was; a magazine beside it let go of 7 s later goes 7 s later, by its own clock.
         loose::Clear();
         g_ground = Ground{};
         const loose::Spec& spec = *loose::SpecFor("m4a1");
@@ -1154,22 +1155,90 @@ int main() {
         bone[7] = 0.9f;
         const int id = loose::Release(spec, 2, bone, 0, f);
         const float at[3] = {0.0f, 0.0f, 0.0f};
-        bool goneSeen = false;
-        float lastSeenAt = 0.0f;
-        const Seen s = Run(spec, id, 75.0f, [&](loose::Frame& g, float t) {
-            if (t < 70.0f)
-                LookAt(g, at), lastSeenAt = t;
-            else
-                LookUp(g);
-        }, [&](const loose::Pose&, float, const loose::Frame&) {});
-        goneSeen = s.gone && s.goneAt <= lastSeenAt + 1e-3f;
-        CheckF(!goneSeen && s.gone && s.goneAt > 70.0f && s.goneAt < 71.0f,
-               "looked at for 70 s: it stays past its time (never gone in view); looked away, it goes %.2f s later", s.goneAt - 70.0f);
+        const auto look = [&](loose::Frame& g, float) { LookAt(g, at); };
+        const auto topOf = [&](const float* b) {  // its highest box corner over the ground (at 0)
+            float top = -1e9f;
+            for (int c = 0; c < 8; ++c) {
+                const float v[3] = {c & 1 ? spec.boxMax[0] : spec.boxMin[0], c & 2 ? spec.boxMax[1] : spec.boxMin[1], c & 4 ? spec.boxMax[2] : spec.boxMin[2]};
+                top = std::fmax(top, b[4] * v[0] + b[5] * v[1] + b[6] * v[2] + b[7]);
+            }
+            return top;
+        };
+        Seen s = Run(spec, id, 7.0f, look);
+        Identity(bone);
+        bone[3] = 0.5f, bone[7] = 0.9f;
+        const int later = loose::Release(spec, 2, bone, 0, f);
+        const float restAt = s.restAt;
+        float rest[12], last[12], lastMove = 0.0f, firstMove = -1.0f, began = -1.0f, laterGone = -1.0f, laterRest = -1.0f;
+        std::memcpy(rest, s.bone, sizeof(rest));
+        std::memcpy(last, s.bone, sizeof(last));
+        bool downOnly = true, turned = false;
+        float gone = -1.0f, time = 7.0f;
+        for (int i = 0; i < static_cast<int>(25.0f / kDt); ++i) {
+            time += kDt;
+            loose::Frame g = Base();
+            look(g, time);
+            const loose::Result& r = loose::Step(g);
+            for (int k = 0; k < r.gone; ++k) {
+                if (r.goneId[k] == id)
+                    gone = time;
+                if (r.goneId[k] == later)
+                    laterGone = time;
+            }
+            for (int k = 0; k < r.poses; ++k) {
+                const loose::Pose& p = r.pose[k];
+                if (p.id == later && p.resting && laterRest < 0.0f)
+                    laterRest = time;
+                if (p.id != id)
+                    continue;
+                lastMove = last[7] - p.bone[7];
+                downOnly = downOnly && lastMove >= 0.0f;
+                if (lastMove > 0.0f && began < 0.0f)
+                    began = time, firstMove = lastMove;
+                for (int c = 0; c < 12; ++c)
+                    turned = turned || (c != 7 && std::fabs(p.bone[c] - rest[c]) > 1e-4f);
+                std::memcpy(last, p.bone, sizeof(last));
+            }
+        }
+        CheckF(restAt > 0.0f && began - restAt >= loose::kLieSeconds && began - restAt < loose::kLieSeconds + 0.1f && gone - began > loose::kSinkSeconds - 0.05f &&
+                   gone - began < loose::kSinkSeconds + 0.05f,
+               "looked at all the while: %.2f s after it came to rest it starts to go, over %.2f s", began - restAt, gone - began);
+        CheckF(downOnly && !turned && topOf(rest) > 0.01f && topOf(last) < 0.0f && firstMove < 0.003f && lastMove > firstMove,
+               "... into the ground it lies on: only down, turned as it lay, its top %.1f mm over the ground, %.1f mm under it in its last frame (%.2f mm in its first "
+               "frame of it, %.1f mm in its last)",
+               topOf(rest) * 1000.0f, -topOf(last) * 1000.0f, firstMove * 1000.0f, lastMove * 1000.0f);
+        CheckF(laterRest > 0.0f && laterGone - laterRest > loose::kLieSeconds && laterGone - laterRest < loose::kLieSeconds + 1.0f && laterGone > gone + 6.0f,
+               "... one let go of 7 s after it goes by its own clock, %.2f s after its own rest, %.1f s after the first", laterGone - laterRest, laterGone - gone);
+    }
+    {
+        // On a slope it goes into the slope, against its normal, not straight down; one made a gun that's kept (SetKeep) as it goes stays, where it lay.
+        loose::Clear();
+        g_ground = Ground{};
+        g_ground.slope = 15.0f * kDegree;
+        const loose::Spec& spec = *loose::SpecFor("m4a1");
+        loose::Frame f = Base();
+        float bone[12];
+        Identity(bone);
+        bone[7] = 0.8f;
+        const int id = loose::Release(spec, 2, bone, 0, f);
+        Seen s = Run(spec, id, 4.0f, Still);
+        const float restAt = s.restAt, rest[3] = {s.bone[3], s.bone[7], s.bone[11]};
+        const auto look = [&](loose::Frame& g, float) { LookAt(g, rest); };
+        float way[3] = {};
+        s = Run(spec, id, restAt + loose::kLieSeconds + 0.3f - 4.0f, look);
+        for (int i = 0; i < 3; ++i)
+            way[i] = s.bone[3 + i * 4] - rest[i];
+        const float l = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+        CheckF(l > 0.005f && std::fabs(way[1] / l + std::cos(g_ground.slope)) < 0.002f, "on 15 degrees of ground it goes into it against its normal (%.1f mm, %.1f degrees off "
+               "straight down)", l * 1000.0f, std::acos(std::fmin(1.0f, -way[1] / l)) / kDegree);
+        loose::SetKeep(id, true);
+        s = Run(spec, id, 5.0f, look);
+        CheckF(loose::Has(id) && std::fabs(s.bone[7] - rest[1]) < 1e-4f, "... made one that's kept as it goes: it stays, where it lay (%.2f mm off)", (s.bone[7] - rest[1]) * 1000.0f);
     }
     {
         // The never-break film's look away (loosefilm.ps1 -Away, 2026-11-12): the head pitched 70 degrees down at a magazine lying at the feet, turned 150
-        // degrees about the up for 2.5 s and back. Turning about the up hardly moves what's under the feet off the look: it stays in view and lies on
-        // (the film's magazine lay 123 s). Looking ahead, 8 degrees up, it goes half a second later.
+        // degrees about the up for 2.5 s and back. Turning about the up hardly moves what's under the feet off the look: it stays in view, so it goes into
+        // the ground at its time (till 2026-12-21 it lay on: the film's magazine lay 123 s). Looking ahead, 8 degrees up, it's out of view: gone at its time.
         loose::Clear();
         g_ground = Ground{};
         const loose::Spec& spec = *loose::SpecFor("m416");
@@ -1183,17 +1252,13 @@ int main() {
             g.look[1] = std::sin(pitch * kDegree);
             g.look[2] = std::cos(pitch * kDegree) * std::cos(yaw * kDegree);
         };
-        const Seen s = Run(spec, id, 82.0f, [&](loose::Frame& g, float t) {
-            if (t < 63.0f || (t >= 65.5f && t < 80.0f))
-                look(g, -70.0f, 45.0f);
-            else if (t < 65.5f)
-                look(g, -70.0f, 195.0f);
-            else
-                look(g, 8.0f, 45.0f);
-        });
-        const bool goneTurned = s.gone && s.goneAt < 80.0f;
-        CheckF(s.restAt > 0.0f && !goneTurned && s.gone && s.goneAt > 80.0f && s.goneAt < 81.0f,
-               "at the feet, the head 70 degrees down and turned 150 about the up: still in view, never gone; looked ahead it goes %.2f s later", s.goneAt - 80.0f);
+        const Seen s = Run(spec, id, 30.0f, [&](loose::Frame& g, float t) { look(g, -70.0f, t < 15.0f || t >= 17.5f ? 45.0f : 195.0f); });
+        const int ahead = loose::Release(spec, 1, bone, 0, Base());
+        const Seen a = Run(spec, ahead, 30.0f, [&](loose::Frame& g, float) { look(g, 8.0f, 45.0f); });
+        CheckF(s.restAt > 0.0f && s.gone && s.goneAt - s.restAt > loose::kLieSeconds + loose::kSinkSeconds - 0.05f && a.gone &&
+                   a.goneAt - a.restAt < loose::kLieSeconds + 0.05f,
+               "at the feet, the head 70 degrees down and turned 150 about the up: still in view, into the ground %.2f s after its rest; looked ahead over it, gone at %.2f s",
+               s.goneAt - s.restAt, a.goneAt - a.restAt);
     }
     {
         // Too many at once: the one at rest longest that nobody sees goes.
@@ -1250,9 +1315,9 @@ int main() {
         long long moving = 0;
         const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
         for (int i = 0; i < 4 * 72; ++i) {
-            const auto before = std::chrono::steady_clock::now();
+            const double before = owntime::Micros();
             const loose::Result& r = loose::Step(f);
-            const double took = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - before).count();
+            const double took = owntime::Micros() - before;
             int now = 0;
             for (int k = 0; k < r.poses; ++k)
                 now += !r.pose[k].resting;
@@ -1477,9 +1542,9 @@ int main() {
                 casings.push_back(c);
                 lastOut = time;
             }
-            const auto before = std::chrono::steady_clock::now();
+            const double before = owntime::Micros();
             const loose::Result& r = loose::Step(g);
-            const double micros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - before).count();
+            const double micros = owntime::Micros() - before;
             int moving = 0;
             for (int k = 0; k < r.poses; ++k)
                 moving += !r.pose[k].resting;
@@ -1635,9 +1700,9 @@ int main() {
                 float restAt = -1.0f, time = 0.0f, last[12] = {};
                 for (int i = 0; i < static_cast<int>(6.0f / kDt); ++i) {
                     time += kDt;
-                    const auto before = std::chrono::steady_clock::now();
+                    const double before = owntime::Micros();
                     const loose::Result& r = loose::Step(Base());
-                    const double took = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - before).count();
+                    const double took = owntime::Micros() - before;
                     for (int k = 0; k < r.poses; ++k)
                         if (r.pose[k].id == id) {
                             std::memcpy(last, r.pose[k].bone, sizeof(last));
@@ -2108,19 +2173,19 @@ int main() {
                    at09 * 1000.0f, -end);
         }
         // s2 with the soldier's floor: still 0.6 s, the ray down from his eye finds nothing within 3 m and the eight round him nothing at his feet, so the
-        // floor he stands on is kept; the same box lands on the deck, at rest, never 2 mm into it, and lies there 25 s with the embankment firm under it
-        // (asked again every 0.25 s at rest), the last 20 of them with nothing new kept.
+        // floor he stands on is kept; the same box lands on the deck, at rest, never 2 mm into it, and lies there 18 s (its 20 s not lain yet) with the
+        // embankment firm under it (asked again every 0.25 s at rest), with nothing new kept.
         {
             OverStart(true);
             const int verdict = OverSurvey();
             const int kept = g_over.watch.Prints();
             const int id = OverDrop(box, 2, 0.75f, 0.5f);
-            const Seen s = Run(box, id, 25.0f, OverFrame);
+            const Seen s = Run(box, id, 18.0f, OverFrame);
             const float end = OverLowest(box, s.bone);
             CheckF(verdict == 1 && kept == 1 && g_over.watch.verdict().atFeet == 0 && id && s.restAt > 0.0f && s.restAt < 2.0f && s.lowest > -0.002f &&
                        end > -0.002f && end < 0.003f && loose::Has(id),
                    "s2 the floor he stands on kept (the eye's ray found nothing, %d of 8 round him his floor): the M249's box lands on the deck, at rest at %.2f "
-                   "s, %.1f mm over it after 25 s (never %.1f mm into it), the embankment 6.85 m under it",
+                   "s, %.1f mm over it after 18 s (never %.1f mm into it), the embankment 6.85 m under it",
                    g_over.watch.verdict().atFeet, s.restAt, end * 1000.0f, std::fmax(0.0f, -s.lowest) * 1000.0f);
         }
         // s3 the first box on that deck: its far ray back in 4 frames (the embankment firm at once), the floor kept 6 frames after it's let go of (ground's
@@ -2184,7 +2249,7 @@ int main() {
                    "M249): with the old rule %d went through it, with the soldier's floor %d lie on it (at worst %.1f mm over it, %.1f mm into it)%s%s",
                    n, through, on, worstOver * 1000.0f, worstInto * 1000.0f, missed[0] ? "; not:" : "", missed);
         }
-        // s5 the box lying on the deck, the soldier walks 10 m off along it (his eye there): what was kept where he stood stays kept; it lies on 20 s on.
+        // s5 the box lying on the deck, the soldier walks 10 m off along it (his eye there): what was kept where he stood stays kept; it lies on 14 s on.
         {
             OverStart(true);
             OverSurvey();
@@ -2192,9 +2257,9 @@ int main() {
             Seen s = Run(box, id, 3.0f, OverFrame);
             const float before = s.bone[7];
             g_over.eye[0] += 10.0f;
-            s = Run(box, id, 20.0f, OverFrame);
+            s = Run(box, id, 14.0f, OverFrame);
             CheckF(loose::Has(id) && std::fabs(s.bone[7] - before) < 1e-4f && OverLowest(box, s.bone) > -0.002f,
-                   "s5 the soldier walked 10 m off: the box still lies on the deck 20 s on (%.3f mm moved)", std::fabs(s.bone[7] - before) * 1000.0f);
+                   "s5 the soldier walked 10 m off: the box still lies on the deck 14 s on (%.3f mm moved)", std::fabs(s.bone[7] - before) * 1000.0f);
         }
         // s6 as the log had it: the M249's, the M240's and the PKP's boxes let go of 1.5 s apart round him, then the M249 itself: with the old rule all four
         // go through (#17, #18, #19, #20); with the soldier's floor all four lie on the deck.
@@ -2774,6 +2839,92 @@ int main() {
                    "b2 ... thrown 200 ways with tipBack and without: %d of the %d that didn't come to rest on its back without it rest bit for bit where they did (%d "
                    "otherwise); %d came to rest on its back without it",
                    same, 200 - onBack, differ, onBack);
+        }
+    }
+
+    // ---- What the landing asks of it (landing.h): put on something, how deep it is, let go of elsewhere, a plane that ends ----
+    {
+        const loose::Spec& spec = *loose::SpecFor("m4a1");
+        const float still[3] = {}, up[3] = {0, 1, 0}, wall[3] = {0, 0, -1};
+        const auto flicked = [&](float height, const float* speed, loose::Frame& f) {
+            loose::Clear();
+            g_ground = Ground{};
+            f = Base();
+            float bone[12];
+            Turn(bone, x, 0.7f);
+            bone[7] = height;
+            return loose::Flick(spec, 1, bone, 5, speed, x, 0.0f, f);
+        };
+        const auto seen = [](const loose::Frame& f, loose::Mover& m) {
+            loose::Mover all[loose::kAll];
+            const int n = loose::Movers(f, all, loose::kAll);
+            m = n ? all[0] : loose::Mover{};
+            return n;
+        };
+        loose::Frame f;
+        loose::Mover m;
+        int id = flicked(1.0f, still, f);
+        Check(seen(f, m) == 1 && m.id == id && !m.inGun && !m.resting && !m.trusted && !m.casing && m.half > 0.05f && m.half < 0.2f && m.sinceTouch > 1e8f,
+              "p1 the watcher's list: one magazine, loose, nothing touched yet");
+        // Put on a crate's top 8 cm over its middle: just on it, still, there at once.
+        const float top[3] = {m.middle[0], m.middle[1] + 0.08f, m.middle[2]};
+        const float was = loose::Into(id, f, top, up);
+        const bool put = loose::PutOn(id, f, top, up, 0.5f, false, false);
+        const float now = loose::Into(id, f, top, up);
+        CheckF(put && was > 0.08f && std::fabs(now) < 0.002f && !loose::PutOn(id + 99, f, top, up, 0.5f, false, false),
+               "p2 a magazine %.1f cm into a crate's top put on it: %.1f mm in it after; none of another's number", was * 100.0f, now * 1000.0f);
+        // Thrown into a wall: put before it, its speed into it gone and half the rest left; or all of it kept, for the wall to bounce it.
+        const float thrown[3] = {1.0f, 0.0f, 3.0f};
+        for (const bool bounces : {false, true}) {
+            id = flicked(1.0f, thrown, f);
+            seen(f, m);
+            const float at[3] = {m.middle[0], m.middle[1], m.middle[2] - 0.10f};
+            loose::PutOn(id, f, at, wall, 0.5f, bounces, false);
+            seen(f, m);
+            CheckF(m.middle[2] < at[2] && std::fabs(loose::Into(id, f, at, wall)) < 0.002f &&
+                       (bounces ? std::fabs(m.velocity[2] - 3.0f) < 0.05f : std::fabs(m.velocity[2]) < 0.01f && std::fabs(m.velocity[0] - 0.5f) < 0.05f),
+                   "p3 put before a wall it went into at 3 m/s%s: %.1f cm before it, %.2f m/s into it and %.2f along it", bounces ? ", to bounce" : "", (at[2] - m.middle[2]) * 100.0f,
+                   m.velocity[2], m.velocity[0]);
+        }
+        // Eased: the thing's there, its picture comes to it within 50 ms.
+        id = flicked(1.0f, still, f);
+        const auto high = [&](const loose::Result& r) {  // (as drawn: its lowest point)
+            return r.poses ? Lowest(spec, r.pose[0].bone) : 0.0f;
+        };
+        const float before = high(loose::Step(f));
+        seen(f, m);
+        const float over[3] = {m.middle[0], m.middle[1] + 0.20f, m.middle[2]};
+        loose::PutOn(id, f, over, up, 0.0f, false, true);
+        float first = 0.0f, last = 0.0f;
+        for (int i = 0; i < 6; ++i) {
+            (i ? last : first) = high(loose::Step(f));
+        }
+        // (Its middle was to be 20 cm up, and its lowest point there on it: it has fallen 3 cm since.)
+        CheckF(first < before + 0.15f && last > over[1] - 0.05f && last < over[1] + 0.001f, "p4 eased 20 cm up: drawn %.1f cm up in the first frame, %.1f cm under the place %.0f ms later (it falls)",
+               (first - before) * 100.0f, (over[1] - last) * 100.0f, 5.0f * f.dt * 1000.0f);
+        // Let go of from elsewhere (the drop grid).
+        const float place[3] = {2.0f, 1.5f, -1.0f}, speed[3] = {0.0f, 1.0f, 2.0f};
+        const bool went = loose::LetGoAt(id, f, place, speed, 3.0f);
+        seen(f, m);
+        CheckF(went && !m.trusted && std::fabs(m.middle[0] - 2.0f) + std::fabs(m.middle[1] - 1.5f) + std::fabs(m.middle[2] + 1.0f) < 0.001f && std::fabs(m.velocity[2] - 2.0f) < 0.001f,
+               "p5 let go of from another place, at its own speed: there, at %.2f m/s", m.velocity[2]);
+        // A plane that ends (a crate's top): over it it lies, past its edge it falls to the ground.
+        for (const float off : {0.0f, 0.6f}) {
+            id = flicked(1.0f, still, f);
+            const float from[3] = {off, 1.0f, 0.0f};
+            loose::LetGoAt(id, f, from, still, 0.0f);
+            f.floor = [](void*, const float*, loose::Plane* planes, int) {
+                planes[0] = loose::Plane{{0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}};
+                planes[1] = loose::Plane{{0.0f, 0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}};
+                planes[1].reach = 0.3f;
+                planes[0].firm = planes[1].firm = true;
+                return 2;
+            };
+            for (int i = 0; i < 240; ++i)
+                loose::Step(f);
+            seen(f, m);
+            CheckF(m.resting && (off > 0.0f ? m.middle[1] < 0.1f : m.middle[1] > 0.5f && m.middle[1] < 0.6f), "p6 let go of %.0f cm from the middle of a top that ends 30 cm out: it lies %.2f m up",
+                   off * 100.0f, m.middle[1]);
         }
     }
 

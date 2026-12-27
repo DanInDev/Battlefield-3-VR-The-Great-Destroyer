@@ -42,7 +42,7 @@ struct Row {
 
 inline constexpr Row kRows[] = {
     // M9: given, a placeholder: 1.0 cm, 4.0 deg
-    {"M9", "weapons/m9/m9", "m9", recoil::Kind::kPistol, 1, 400.0f, 380.0f, 16, 1,
+    {"M9", "weapons/m9/m9", "m9", recoil::Kind::kPistol, 11970, 400.0f, 380.0f, 16, 1,
      {0.7f, -0.1f, 0.1f, 20.0f, 1.0f, 0.2f, 150.0f, 0.35f},
      {{0.7f, 0.7f}, {0.7f, 0.7f}, {0.7f, 0.7f}}, {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}},
      {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
@@ -77,14 +77,14 @@ inline constexpr Row kRows[] = {
      {.back = {0.0176f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.32f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // MP7: physics, a placeholder: 1.5 sqrt(0.5) = 1.1 cm, 1.8 sqrt(0.5 / 1.2) = 1.2 deg
+    // MP7: recorded: 1.75 cm; 2.27 deg (at 63 ms) drawn with the drift's 0.07 where they peak, 2.21; held fire 3.13 cm over 1.75, 1.79
     {"MP7", "weapons/mp7/mp7", "mp7", recoil::Kind::kSmg, 24186, 950.0f, 390.0f, 21, 1,
      {0.12f, -0.45f, 0.45f, 20.0f, 2.2f, 0.1f, 250.0f, 0.35f},
      {{0.12f, 0.12f}, {0.12f, 0.12f}, {0.12f, 0.12f}}, {{-0.45f, -0.45f}, {-0.45f, -0.45f}, {-0.45f, -0.45f}},
      {{0.45f, 0.45f}, {0.45f, 0.45f}, {0.45f, 0.45f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
      10.0f, 10.0f, {0.2f, 1.0f, 0.07f},
-     {.back = {0.011f, 0.03f, 0.75f}, .rise = {1.2f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0175f, 0.03f, 0.75f}, .rise = {2.21f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.79f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // P90: recorded: 1.81 cm; 1.78 deg (at 47 ms) drawn with the drift's 0.1 where they peak, 1.69; held fire 2.36 cm over 1.81, 1.3
     {"P90", "weapons/p90/p90", "p90", recoil::Kind::kSmg, 16398, 900.0f, 420.0f, 51, 1,
@@ -113,14 +113,14 @@ inline constexpr Row kRows[] = {
      {.back = {0.016f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // AS Val: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
+    // AS Val: recorded: 1.73 cm; 1.95 deg (at 62 ms) drawn with the drift's 0.05 where they peak, 1.9; held fire 2.64 cm over 1.73, 1.53
     {"AS Val", "weapons/asval/asval", "asval", recoil::Kind::kSmg, 15012, 900.0f, 333.0f, 21, 1,
      {0.4f, -0.3f, 0.2f, 18.0f, 0.5f, 0.1f, 250.0f, 0.35f},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
      10.0f, 10.0f, {1.0f, 0.4f, 0.1f},
-     {.back = {0.015f, 0.03f, 0.75f}, .rise = {1.9f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0173f, 0.03f, 0.75f}, .rise = {1.9f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.53f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.67f, 0.5f, 0.67f, 0.5f}},
     // AKS-74u: recorded: 1.91 cm; 2.17 deg (at 78 ms) drawn with the drift's 0.11 where they peak, 2.06; held fire 2.45 cm over 1.91, 1.28
     {"AKS-74u", "weapons/aks74u/aks74u", "aks74u", recoil::Kind::kRifle, 17991, 650.0f, 440.0f, 31, 1,
@@ -817,6 +817,11 @@ inline bool SameName(const char* a, const char* b) {
     }
 }
 
+// A second speed a gun's own shot flies at in another kit: Night Shift's M40A5, with its silencer, 550 m/s (its row's is the plain one's, 490).
+inline bool AlsoFlies(const Row& row, float speed) {
+    return row.speed == 490.0f && speed == 550.0f && std::strcmp(row.name, "M40A5") == 0;
+}
+
 // The row whose own numbers these are, as read from a gun's data (sig as Row::sig: a gun with no camera spring, the AT4, has 0 and 0 there), each
 // within 1e-4; of two that share them the first (the Stinger before the Javelin). Rows with no gun sway are never found this way. nullptr if none.
 inline const Row* BySignature(float rate, float speed, int magazine, int pellets, const float sig[8]) {
@@ -825,7 +830,7 @@ inline const Row* BySignature(float rate, float speed, int magazine, int pellets
     auto within = [](float a, float b) { return a - b <= 1e-4f && b - a <= 1e-4f; };
     for (const Row& row : kRows) {
         if (row.kind == recoil::Kind::kNone || row.magazine != magazine || row.pellets != pellets || !within(row.rate, rate) ||
-            !within(row.speed, speed))
+            (!within(row.speed, speed) && !AlsoFlies(row, speed)))
             continue;
         bool same = true;
         for (int i = 0; same && i < 8; ++i)
@@ -837,6 +842,8 @@ inline const Row* BySignature(float rate, float speed, int magazine, int pellets
 }
 // The row of the gun the mod draws with that body (its colour draw's index count; the train pistol's kTrainPistol), nullptr if none (0 is none).
 inline const Row* ByBody(uint32_t body) {
+    if (body == 1)
+        body = 11970;  // (recoilrun.h's kTrainPistol: the M9 in the train pistol's own rig)
     if (body)
         for (const Row& row : kRows)
             if (row.body == body)

@@ -17,6 +17,8 @@
 //      again; its kick in the hands still there
 //  11  the grenade launcher under the rifle: both kicks out, its round's 40 mm kick; its slot holding data whose sway isn't the 40 mm's: nothing
 //      written there, said, the launcher's drift off
+//      11e-11j  held by its own grip alone (no hand on the rifle's pistol grip): the left's and the right's one-hand kick, each the other's mirror, its
+//      buzz in that hand alone; recoil.txt's "m320one" its own one-hand rise, the rifle's and two hands' untouched; the M416's own hip scatter meanwhile
 //  12  test rounds; "log", a gun's own scale, a name not known
 //  13  the eye at the ACOG: eased in, 3 cm off the line still (4 cm to leave), 5 cm off out, 3 cm not again, the scope's picture on 3 cm in; the eye
 //      3 cm behind the ACOG's own glass (where its picture shows): at the eye; 1 cm in front of the glass, or at the hip: not
@@ -43,6 +45,10 @@
 //      and put back; no name known: the drawn gun's, as before
 //  23  (also before 18 and 19) the sight's own kick at the eye (EyeFactor's column), by which sight it is: the ACOG on a held gun (kHeldSights' row
 //      7, the bridge M249's) the ACOG's, as the M416's ACOG, its magnifying off too; every other row's as before; irons the gun's own
+//  24  (also before 18 and 19) a tube launcher's kick once its rocket has left (launchkick.h, recoil.txt "launchwait" and "launchaim", weapon.txt
+//      "launchers"): all off as before; on: nothing for 67 ms, the look held on the hands' line from the round's leaving till the kick has settled;
+//      the M416 and the grenade launcher never wait; a count down with the button up; let go of or switched while it waits; the Stinger; a gun scaled
+//      to 0; the words read; test rounds
 //  18  unload: every kick taken out back, bit for bit
 //  19  no log line the self-test would take for a failure
 // The clock recoilrun reads is the test's own, moved only where the test waits, and each recoil.txt it writes has a time of its own: the verdicts
@@ -198,7 +204,7 @@ bool M320Up() { return g_m320Up; }
 bool M320UpOrRecent() { return g_m320Up || g_m320Recent; }  // (never to be asked by recoil: the rifle's rounds right after a grenade kick)
 }  // namespace ammo
 namespace input {
-void Buzz(int side, float, float, float) { g_buzzSides.push_back(side); }
+void BuzzAs(buzzplan::Kind, int side, float, float, float) { g_buzzSides.push_back(side); }
 unsigned M320Fired() { return g_m320Fired; }
 }  // namespace input
 namespace skin {
@@ -225,7 +231,8 @@ bool LastWritten(float& yaw, float& pitch, float* held) {
 }
 }  // namespace aim
 namespace hands {
-int M320HeldBy() { return 0; }
+int g_m320HeldBy = 0;  // (the hand on the grenade launcher's own grip)
+int M320HeldBy() { return g_m320HeldBy; }
 bool g_testStowed = false;  // (a gun put away in a holster: the guard leaves its kick alone)
 bool GunStowed() { return g_testStowed; }
 }  // namespace hands
@@ -329,7 +336,7 @@ bool Same(const FakeSway& a, const FakeSway& b) { return std::memcmp(&a, &b, siz
 void Acog() {
     g_sight = skin::SightNow{};
     g_sight.line[0] = 0.0f, g_sight.line[1] = 0.109f, g_sight.line[2] = 0.78f;
-    g_sight.up = 0.29f, g_sight.eyeZ = 0.148f, g_sight.power = 3.44f, g_sight.sight = skin::kM416AcogSight;
+    g_sight.up = 0.29f, g_sight.eyeZ = 0.148f, g_sight.power = 3.44f, g_sight.sight = skin::kSightM416Acog;
     g_sight.glassZ = 0.349f, g_sight.haveGlass = true, g_sight.rearZ = 0.349f, g_sight.id = 12768;
 }
 // The sights' line's height at z (model).
@@ -636,6 +643,79 @@ int main() {
     g_slot[0] = &m416;
     Frames(in, 4);
     Expect(RowsAre(m320.sway, 0.0f, 0.0f, 0.0f) && recoilrun::DriftOn(recoilrun::g_m320), "11d the launcher again: out again");
+
+    // Held by its own grip alone, by either hand (hands.cpp's kBarrel hold on the launcher's grip).
+    {
+        const recoilrun::In twoHands = in;
+        const auto alone = [&](int side) {
+            recoilrun::In a = in;
+            a.hands = 0.0f, a.support = -1, a.frontGrip = false, a.leftTrigger = side == 0;
+            a.pivot[0] = 0.040f, a.pivot[1] = -0.117f, a.pivot[2] = 0.490f;  // (the game's palm on the launcher's grip: skin's learning test)
+            return a;
+        };
+        struct Fired {
+            float pitch = 0.0f, back = 0.0f, yaw = 0.0f, drift = 0.0f;
+            bool active = false;
+            int sides[2] = {};
+        };
+        const auto fire = [&](const recoilrun::In& a, int side, bool rifle = false) {
+            hands::g_m320HeldBy = side;
+            recoilrun::Clear();
+            Frames(a, 40);
+            Advance(60);
+            Frames(a, 1);
+            g_buzzSides.clear();
+            g_key = static_cast<SHORT>(0x8000);
+            if (rifle)
+                m416.SetCount(30), Frames(a, 1);
+            recoilrun::g_state.rng = 0x9E3779B9u;
+            if (rifle)
+                m416.SetCount(29);
+            else
+                ++g_m320Fired;
+            Fired r;
+            for (int i = 0; i < 20; ++i) {
+                const recoil::Output o = recoilrun::Step(a);
+                r.active = r.active || o.active;
+                if (o.pitch > r.pitch)
+                    r.pitch = o.pitch, r.yaw = o.yaw, r.drift = o.drift[1];
+                r.back = std::fmax(r.back, o.back);
+            }
+            g_key = 0;
+            for (int s : g_buzzSides)
+                if (s == 0 || s == 1)
+                    ++r.sides[s];
+            Frames(a, 90);
+            Advance(700);  // (its numbers step the kick for 0.6 s by the clock)
+            Frames(a, 2);
+            return r;
+        };
+        const Fired left = fire(alone(0), 0), right = fire(alone(1), 1);
+        Expect(left.active && left.pitch >= 10.0f && left.pitch <= 25.0f && left.back <= 0.061f && left.sides[0] > 0 && left.sides[1] == 0,
+               "11e the left on its grip alone: the one-hand kick, buzzed in the left alone", "%.2f degrees, %.1f cm, %d and %d buzzes", left.pitch,
+               left.back * 100.0f, left.sides[0], left.sides[1]);
+        Expect(std::fabs(right.pitch - left.pitch) < 1e-3f && std::fabs(right.yaw + left.yaw) < 1e-3f && std::fabs(right.drift + left.drift) < 1e-3f &&
+                   right.sides[1] > 0 && right.sides[0] == 0,
+               "11f the right: the same rise, its sideways the left's mirrored, buzzed in the right alone", "%.2f degrees, yaw %.2f against %.2f", right.pitch,
+               right.yaw, left.yaw);
+        const Fired twoBefore = fire(twoHands, 0), rifleBefore = fire(alone(1), -1, true);
+        WriteRecoilTxt("m320one 1 1\n");
+        char words[1200];
+        recoilrun::Describe(recoilrun::g_values, words, sizeof(words));
+        const Fired calm = fire(alone(0), 0), twoAfter = fire(twoHands, 0), rifleAfter = fire(alone(1), -1, true);
+        Expect(calm.pitch >= 2.0f && calm.pitch <= 12.0f && calm.pitch < left.pitch && std::strstr(words, "the grenade launcher in one hand 1 x 1"),
+               "11g \"m320one 1 1\": its own one-hand rise, said", "%.2f degrees", calm.pitch);
+        Expect(rifleBefore.active && std::fabs(rifleAfter.pitch - rifleBefore.pitch) < 1e-4f, "11h ... the rifle's round in one hand as before",
+               "%.3f and %.3f", rifleBefore.pitch, rifleAfter.pitch);
+        Expect(twoBefore.active && std::fabs(twoAfter.pitch - twoBefore.pitch) < 1e-4f, "11i ... two hands' as before", "%.3f and %.3f", twoBefore.pitch,
+               twoAfter.pitch);
+        WriteRecoilTxt(nullptr);
+        hands::g_m320HeldBy = 0;
+        Frames(alone(0), 30);
+        const int spreadAlone = g_spread;
+        Frames(twoHands, 30);
+        Expect(spreadAlone == 1 && g_spread == 0, "11j the M416's hip scatter while it's held by the launcher's grip alone, the zoomed one back with two hands");
+    }
 
     std::printf("-- 12. test rounds, the log, a gun's own scale\n");
     mark = g_log.size();
@@ -1193,14 +1273,173 @@ int main() {
             s.sight = sight, s.power = power;
             return static_cast<int>(std::lround((recoilrun::EyeFactor(&row, s) - 1.0f) * 10.0f));
         };
-        const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(skin::kM416AcogSight, 3.44f), irons = columnOf(-1, 1.0f);
+        const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(skin::kSightM416Acog, 3.44f), irons = columnOf(-1, 1.0f);
         const bool others = columnOf(0, 3.44f) == 4 && columnOf(1, 6.0f) == 5 && columnOf(2, 2.95f) == 3 && columnOf(3, 1.82f) == 2 && columnOf(4, 1.0f) == 1 &&
                             columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7 && columnOf(8, 1.0f) == 1 &&
-                            columnOf(10, 2.95f) == 3 && columnOf(11, 1.0f) == 1;  // (8 the RX01: the red dots' column, the Kobra's; 10 the M145: the PK-A's; 11 the IRNV: the red dots')
+                            columnOf(13, 2.95f) == 3 && columnOf(14, 1.0f) == 1;  // (8 the RX01: the red dots' column, the Kobra's; 13 together mode's M145: the PK-A's; 14 its IRNV: the red dots')
         Expect(heldAcog == 6 && heldAcogOff == 6 && m416Acog == 6 && irons == 0 && others,
-               "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (kM416AcogSight), its magnifying off too; every other row's "
-               "as before, the M145 (row 10) the PK-A's; irons the gun's own",
+               "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (kSightM416Acog), its magnifying off too; every other row's "
+               "as before, together mode's M145 (row 13) the PK-A's; irons the gun's own",
                "held ACOG %d (off %d), M416's %d, irons %d, the others as before %d", heldAcog, heldAcogOff, m416Acog, irons, others);
+    }
+
+    std::printf("-- 24. a tube launcher's kick once its rocket has left\n");
+    {
+        static FakeGun smaw, stinger;
+        smaw.Make(2.5f, -1.0f, -0.5f, 15.0f, 1.0f, 1.0f, 250.0f, 45.0f, 1);
+        stinger.Make(2.5f, -1.0f, -0.5f, 15.0f, 1.0f, 1.0f, 250.0f, 45.0f, 1);
+        g_slot[5] = &smaw, g_haveSight = false;
+        const recoilrun::In tube = Hold(2, 3414, 5);
+        const float ms = 1000.0f / 72.0f;
+        struct Seen {
+            int kickedAt = -1, heldFrom = -1, heldTo = -1;  // frames after the round was seen: the first kicked, the look held from and to
+            float pitch = 0.0f, back = 0.0f, lift = 0.0f;
+        };
+        const auto round = [&](const recoilrun::In& at, bool button = true, int frames = 260) {
+            recoilrun::Clear();
+            Frames(at, 10);
+            g_key = button ? static_cast<SHORT>(0x8000) : 0;
+            if (button)
+                Frames(at, 1);
+            recoilrun::In fired = at;
+            fired.extraShots = 1;
+            Seen s;
+            for (int i = 0; i < frames; ++i) {
+                const recoil::Output o = recoilrun::Step(i == 0 ? fired : at);
+                if (o.active && s.kickedAt < 0)
+                    s.kickedAt = i;
+                if (o.aimHeld)
+                    s.heldFrom = s.heldFrom < 0 ? i : s.heldFrom, s.heldTo = i;
+                s.pitch = std::fmax(s.pitch, o.pitch), s.back = std::fmax(s.back, o.back), s.lift = std::fmax(s.lift, o.lift);
+            }
+            g_key = 0;
+            return s;
+        };
+        size_t from = g_log.size();
+        const Seen off = round(tube);
+        Expect(off.kickedAt >= 0 && off.kickedAt <= 1 && off.heldFrom < 0 && off.pitch > 0.5f && !Logged("round seen leaving", from),
+               "24a off (the default): the SMAW's kick on the frame its round is seen, the look never held, nothing said", "frame %d, %.2f degrees", off.kickedAt,
+               off.pitch);
+        launchers::g_on = true;
+        from = g_log.size();
+        const Seen on = round(tube);
+        Expect(on.kickedAt >= 5 && on.kickedAt <= 6 && std::fabs(on.pitch - off.pitch) < 0.8f && on.pitch > 0.5f && Logged("the SMAW's round seen leaving", from) &&
+                   Logged("its kick 67 ms on", from),
+               "24b on: nothing for 67 ms, then its kick, said", "%.0f ms, %.2f degrees", on.kickedAt * ms, on.pitch);
+        Expect(on.heldFrom == 0 && on.heldTo > on.kickedAt && on.heldTo < 250 && Logged("the SMAW's look back on the kicked gun", from) && Logged("the kick settled", from),
+               "24c ... the look held on the hands' line from the round's leaving till the kick has settled, said", "to %.2f s", on.heldTo * ms / 1000.0f);
+        // The M416 and the grenade launcher under it: never.
+        g_m320Carried = true;
+        g_slot[0] = &m416, g_slot[2] = &m320;
+        recoilrun::Clear();
+        Frames(in, 6);
+        g_key = static_cast<SHORT>(0x8000);
+        m416.SetCount(30);
+        Frames(in, 2);
+        m416.SetCount(29);
+        bool lookHeld = false, rifleKicked = false, grenadeKicked = false;
+        for (int i = 0; i < 40; ++i) {
+            const recoil::Output o = recoilrun::Step(in);
+            lookHeld = lookHeld || o.aimHeld, rifleKicked = rifleKicked || (i < 2 && o.active);
+        }
+        Frames(in, 90);
+        ++g_m320Fired;
+        for (int i = 0; i < 40; ++i) {
+            const recoil::Output o = recoilrun::Step(in);
+            lookHeld = lookHeld || o.aimHeld, grenadeKicked = grenadeKicked || (i < 2 && o.active);
+        }
+        g_key = 0;
+        Expect(!lookHeld && rifleKicked && grenadeKicked, "24d the M416's round and the grenade launcher's: at once, the look never held");
+        g_slot[2] = nullptr, g_m320Carried = false;
+        WriteRecoilTxt("launchwait 0\n");
+        const Seen atOnce = round(tube);
+        WriteRecoilTxt("launchaim 0\n");
+        const Seen follows = round(tube);
+        Expect(atOnce.kickedAt >= 0 && atOnce.kickedAt <= 1 && atOnce.heldFrom == 0 && follows.heldFrom < 0 && follows.kickedAt >= 5,
+               "24e \"launchwait 0\": at once, the look held; \"launchaim 0\": the wait, the look on the kick", "%d and %d", atOnce.kickedAt, follows.kickedAt);
+        WriteRecoilTxt(nullptr);
+        Advance(1100);
+        from = g_log.size();
+        const Seen button = round(tube, false, 60);
+        Expect(button.kickedAt < 0 && button.heldFrom < 0 && Logged("with the fire button up: not a round", from),
+               "24f its count down with the fire button up for a second: no kick, said");
+        // Let go of, switched, cleared while it waits.
+        const auto waiting = [&] {
+            recoilrun::Clear();
+            Frames(tube, 10);
+            g_key = static_cast<SHORT>(0x8000);
+            Frames(tube, 1);
+            recoilrun::In fired = tube;
+            fired.extraShots = 1;
+            recoilrun::Step(fired);
+            Frames(tube, 1);
+            g_key = 0;
+        };
+        const auto quiet = [&](const recoilrun::In& at, int frames) {
+            for (int i = 0; i < frames; ++i) {
+                const recoil::Output o = recoilrun::Step(at);
+                if (o.active || o.aimHeld)
+                    return false;
+            }
+            return true;
+        };
+        from = g_log.size();
+        waiting();
+        recoilrun::In loose = tube;
+        loose.held = false;
+        bool letGo = true;  // (a frame or two not held is a glitch, the hold kept: no kick in them either, then nothing at all)
+        for (int i = 0; i < 3; ++i)
+            letGo = !recoilrun::Step(loose).active && letGo;
+        letGo = quiet(loose, 4) && letGo && quiet(tube, 60);
+        Expect(letGo && Logged("the SMAW's kick dropped before it struck", from), "24g let go of while it waits: no kick later, said");
+        waiting();
+        const bool switched = quiet(in, 60);
+        waiting();
+        recoilrun::Clear();
+        const bool cleared = quiet(tube, 60);
+        Expect(switched && cleared, "24h switched to the rifle, or a new life, while it waits: nothing kicked, nothing later", "%d %d", switched, cleared);
+        g_slot[1] = &stinger;
+        recoilrun::In aerial = Hold(2, 20298, 1);
+        aerial.shape = "fim92";
+        const Seen missile = round(aerial);
+        g_slot[1] = nullptr;
+        Expect(missile.kickedAt >= 5 && missile.kickedAt <= 6 && missile.heldFrom == 0 && missile.pitch > 0.5f, "24i the Stinger likewise", "%.0f ms",
+               missile.kickedAt * ms);
+        WriteRecoilTxt("gun SMAW 0\n");
+        const Seen none = round(tube);
+        Expect(none.pitch == 0.0f && none.back == 0.0f && none.lift == 0.0f, "24j \"gun SMAW 0\": no move ever");
+        // The words.
+        from = g_log.size();
+        WriteRecoilTxt("launchwait 0.2\nlaunchaim 0\n");
+        const bool two = recoilrun::g_values.launchWait == 0.2f && recoilrun::g_values.launchAim == 0 &&
+                         Logged("Recoil: on (drift 1.0, kick 1.0, buzz 1.0; one hand 5 x 2.5; the eye 1, mirror 1, sideways +1)", from);
+        WriteRecoilTxt("launchwait 9\n");
+        const bool nine = recoilrun::g_values.launchWait == launchkick::kWaitMost;
+        WriteRecoilTxt("launchwait x\n");
+        const bool letters = recoilrun::g_values.launchWait < 0.0f;
+        WriteRecoilTxt(nullptr);
+        Expect(two && nine && letters, "24k the words read, held within half a second, letters ignored, the first line as the tests read it", "%d %d %d", two,
+               nine, letters);
+        // Test rounds on it wait and hold as a real one.
+        recoilrun::Clear();
+        Frames(tube, 10);
+        from = g_log.size();
+        WriteRecoilTxt("test single 1 300\n");
+        int kicked = -1, held = -1;
+        for (int i = 0; i < 80; ++i) {
+            const recoil::Output o = recoilrun::Step(tube);
+            if (o.aimHeld && held < 0)
+                held = i;
+            if (o.active && kicked < 0)
+                kicked = i;
+            Advance(5);
+        }
+        Expect(held >= 0 && kicked - held >= 5 && kicked - held <= 6 && Logged("the SMAW's round seen leaving, a test round", from),
+               "24l a test round: the same wait, the look held", "held at %d, kicked at %d", held, kicked);
+        WriteRecoilTxt(nullptr);
+        launchers::g_on = false;
+        g_slot[5] = nullptr;
+        Frames(in, 6);
     }
 
     std::printf("-- 18. unload: every kick taken out back\n");

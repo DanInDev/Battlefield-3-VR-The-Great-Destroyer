@@ -29,7 +29,7 @@ inline constexpr int kFrameBone = 2, kTriggerBone = 0, kHandleBone = 1, kMagBone
 // in the client's memory: not its base), at its bullets' 420 m/s: the P90's and the SCAR-H's speed, which IsBulletSpeed has never had, so shotplace.h takes 420 while
 // this row is in hand as it does the P90's (skin.cpp's two writes). Its name in the held guns' (gunprofile.h kNames "a91"); its collision shape made
 // on the player's PC once it's held (shapemake.h), its loose body in gunbodies.h (gunbodyfit, from build\a91live).
-inline constexpr size_t kSpreadRow = 30;  // after the L85A2's (29): skin.cpp asserts it is the table's last
+inline constexpr size_t kSpreadRow = 32;  // after the L85A2's (31): skin.cpp asserts it is the table's last
 inline constexpr float kSpeed = 420.0f;
 inline constexpr const char* kShape = "a91";
 

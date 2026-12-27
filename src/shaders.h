@@ -15,15 +15,20 @@ namespace shaders {
 bool InstallHook(void* createPixelShader);
 // And on its CreateVertexShader.
 void InstallVertexHook(void* createVertexShader);
-// And on its CreateInputLayout: each layout's elements kept on it (shadercode.h), for an item's save.
-void InstallLayoutHook(void* createInputLayout);
 // And on its CreateTexture2D, for the game's sheet of scope markings: every sight's lines, numbers and chevrons, bound only while one's zoomed, so it's taken as the game makes it.
 void InstallTextureHook(void* createTexture2D);
+// And on its CreateInputLayout: while the M67's kit is learnt (m67kit.h) each layout's elements are kept on it, and for an item's save (shadercode.h). Not hooked: no kit can be learnt (said).
+void InstallLayoutHook(void* createInputLayout);
+// Once those hooks are on: the shaders the game had made before (the mod gets in some seconds after it starts, on a quick PC after them), learnt from the
+// game's own memory on a thread of its own (lateshaders.h).
+void LearnMadeBefore();
 // That sheet, a reference for the caller; null till it's made.
 ID3D11Texture2D* ScopeSheet();
 
 // The checksum of a shader's bytecode, 0 if its creation wasn't seen.
 uint64_t ChecksumOf(ID3D11PixelShader* ps);
+// A pixel shader of the mod's drawn in the place of one of the game's: known by that one's checksum from here (scenefocusrun.h).
+void NoteAs(ID3D11PixelShader* ps, uint64_t checksum);
 uint64_t ChecksumOfVs(ID3D11VertexShader* vs);
 // One of the sky's pixel shaders (eyefx.h IsSkyShader, read from its bytecode as the game made it): skyrays.h.
 bool IsSky(ID3D11PixelShader* ps);

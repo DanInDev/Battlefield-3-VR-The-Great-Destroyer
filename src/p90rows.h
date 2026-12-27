@@ -11,9 +11,8 @@
 // name each palette entry), its blueprint (gamesounds --dump weapons/p90/: its firing data, its shell effect, its gun sway) and its reload waves
 // (gamesounds --wav p90_reload).
 //
-// The game's own by default till its runbook passes (kOnByDefault below, false: with no "p90" line in weapon.txt the game's own P90, drawn flat at the
-// view, as before this work; "p90 1" gives the mod's, "p90 0" the game's own again). The review of 2026-12-09: nothing of it had run in the game, and a
-// default on would have put it in every player's hands in a build cut before its runbook (docs/research/street-guns.md 1.2).
+// The mod's by default since 2026-12-23 (kOnByDefault below, true: with no "p90" line in weapon.txt it is worked by the player's own hands; "p90 0" gives the
+// game's own P90, drawn flat at the view, as before this work). It was the game's own until the owner had played with it (docs/research/street-guns.md 1.2).
 //
 // Places are on the gun's frame bone (palette entry 3, the skeleton's Wep_Root: the whole bullpup shell, grip and thumbhole, barrel): x to its left, y
 // up, z to the muzzle, metres. The colour draw's palette (16398/0, vertices 48 bytes): 0 the magazine (Wep_Mag: the 50-round box along the top, its rounds
@@ -35,6 +34,7 @@
 namespace magposes {
 #include "magposes/p90.h"
 #include "magposes/p90_lever.h"
+#include "magposes/p90_lever_right.h"
 #include "magposes/p90_way.h"
 }  // namespace magposes
 
@@ -43,11 +43,11 @@ namespace p90rows {
 // Whose P90 it is with no "p90" line in weapon.txt: true the mod's ("p90 0" gives the game's own back), false the game's ("p90 1" gives the mod's). The
 // ONE place it is set (as asvalrows::kOnByDefault, the AS Val's review of 2026-12-09): skin.cpp's g_p90 starts from it, its reset with no weapon.txt
 // goes back to it, a read with no "p90" line takes it, and its change line says "the default" by it (tools/p90test.cpp S1 holds all four to it and
-// fails on any of them written as a bare true, false, 1 or 0). False till its runbook's steps pass in the game (docs/research/street-guns.md 7): the
-// NoOptics step (its irons' six draws, never seen drawn yet, unzoomed on the held gun in both eyes, and the zoomed eye with them, Z1's look) and the
-// street pickups (L), the L steps' films in both eyes of its hold, its magazine off its top and on along its way, and its knobs; then true, in this one
-// line. A release made before then is built with it false (the owner's own build may carry it true meanwhile, or his weapon.txt "p90 1").
-inline constexpr bool kOnByDefault = false;
+// fails on any of them written as a bare true, false, 1 or 0). Its runbook's own steps (docs/research/street-guns.md 7) passed in the game on 2026-12-12 by
+// scripts, nobody in the headset: the NoOptics step (its irons' six draws, unzoomed and zoomed), the films of its hold, its magazine off its top and on,
+// and its knobs. False till its street pickup has been made, its magazine's and knobs' holds no longer sink into the gun, and the owner has seen it; then
+// true, in this one line. A release made before then is built with it false (the owner's own build may carry it true meanwhile, or his weapon.txt "p90 1").
+inline constexpr bool kOnByDefault = true;  // (2026-12-23: played by the owner on 2026-12-17 and since)
 
 // Its draws (index count, start) and their bones.
 inline constexpr unsigned kBody = 16398, kBodyStart = 0, kDepth = 16398;
@@ -150,8 +150,8 @@ inline constexpr handmag::BoxWay kWay{magposes::kP90WayOff, static_cast<int>(std
 // Its cocking knobs (the knobs bone: a slide along the gun's sides ahead of the thumbhole, a knob out of each side: the left's grip kLeftKnob, the right's
 // its mirror, 4.2 cm apart). The module's lever kKnob is their middle, on the gun's middle line, so either hand's fitted hold is on its own side's knob
 // (handmag's LeverHoldFor mirrors a lever on the middle for the right: the left's fitted hold onto the right knob; off the middle, at the left knob's own
-// x, the right would get a fist closing on the left knob, across the gun); the left's fitted hand's middle 7.9 cm from it, inside the grip's 10 cm reach and
-// nearer than the front grip (11.1 cm). MEASURED: the game's own
+// x, the right would get a fist closing on the left knob, across the gun; the right's own table on it since 2026-12-16: kMag.rightLever); the left's fitted
+// hand's middle 7.9 cm from it, inside the grip's 10 cm reach and nearer than the front grip (11.1 cm). MEASURED: the game's own
 // empty reload (P90_empty.bin) creeps them 14 mm forward with the fresh magazine (5.906 to 6.906 s) and back home by 7.437, then draws them straight
 // back 10.12 cm (z, x and y within 0.01 mm, never turned) by 7.562, holds them till 7.656 and lets go: home by 7.781. Racked after every empty
 // magazine, no bolt catch (still at rest through the dry fire); firing never moves them: no kick of its lever. The game's count after its empty reload is
@@ -175,7 +175,8 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
                                    .hold = magposes::kP90Hold, .fingers = magposes::kP90Fingers, .button = false, .noKnock = true,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kP90LeverHold, .leverFingers = magposes::kP90LeverFingers, .boltCatch = false, .kickLever = 0.0f,
-                                   .way = &kWay, .wide = true, .grabTo = kGrabTo};
+                                   .way = &kWay, .wide = true, .grabTo = kGrabTo,
+                                   .rightLever = {{magposes::kP90LeverRightHold, magposes::kP90LeverRightFingers}, {}}};
 // Its reload's hands are its own, fitted from its own recorded reloads: the magazine, the knobs and the fresh one by hand are in play for every player
 // (HeldKind::reloadUnfitted false). Never true without the fitted holds and its way: skin.cpp's UnfittedRowsRefused refuses any magazine without a hold
 // whatever this says.

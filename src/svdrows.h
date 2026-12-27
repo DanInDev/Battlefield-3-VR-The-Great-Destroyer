@@ -28,7 +28,7 @@ inline constexpr int kFrameBone = 2, kTriggerBone = 1, kHandleBone = 0, kMagBone
 // base 3.5, read in the client's memory with its recoil 10, 1.5 a shot, -0.3 to -0.1 sideways, 10, 6), at its bullets' 530 m/s: no other gun's, so
 // IsBulletSpeed has it by this row. Its name in the held guns' (gunprofile.h kNames "svd"); its collision shape made on the player's PC once it's held
 // (shapemake.h), its loose body in gunbodies.h (gunbodyfit, from build\svdlive).
-inline constexpr size_t kSpreadRow = 31;  // after the A-91's (30): skin.cpp asserts it is the table's last
+inline constexpr size_t kSpreadRow = 33;  // after the A-91's (32): skin.cpp asserts it is the table's last
 inline constexpr float kSpeed = 530.0f;
 inline constexpr const char* kShape = "svd";
 

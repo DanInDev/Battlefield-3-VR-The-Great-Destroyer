@@ -62,7 +62,7 @@ int main() {
     } else {
         Check(has("InTogether() ? togethersights::Marks(TogetherSight(s)) : nullptr") && has("if (InTogether() && togethersights::Marks(TogetherSight(s)))") &&
                   has("zoomLens.night = InTogether() && togethersights::Night(TogetherSight(sight));") &&
-                  has(": InTogether() ? std::tan(kind.up * 3.14159265f / 180.0f)") && has("    if (InTogether())\n        return true;\n    return !s.onlyOn"),
+                  has(": InTogether() ? std::tan(kind.up * 3.14159265f / 180.0f)") && has("return !s.onlyOn || s.onlyOn == gunBody;"),
               "6 skin.cpp asks them in together mode alone");
     }
     // 7. The M416, drawn by the rifle's own path: a sight fitted to it asked for there in together mode alone, and the aim told of it.

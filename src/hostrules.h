@@ -26,6 +26,7 @@ constexpr int kBones = 60;                  // the bones a palette's draws use (
 constexpr unsigned kPaletteBytes = 4096;    // the game's per-draw block (skin.cpp's kGloveUploadSize): bones first, the rest as it was
 constexpr unsigned kViewBytes = 352;        // the per-view constants (viewturn.h's kPerViewBytes): each pass's own
 constexpr int kMostHosted = 4;              // guns hosted at once (the roof's: the M4A1 while the AT4 is out, then the spent AT4)
+constexpr unsigned long long kIdleLongMs = 1200000;  // ... with guns taken up off the floor shown by them ("floorgrab", "twoholsters": gunhost::SetLong)
 constexpr unsigned long long kIdleMs = 120000;  // a kind's kept draws neither hosted nor kept again this long are let go (pickrules::kLyingKeepsMs)
 
 // ---------------------------------------------------------------- 3x4 rows (rotation | translation), as skin.cpp's
@@ -137,10 +138,33 @@ inline void BonesPalette(const float* bones, int n, const uint8_t* tail, uint8_t
         std::memset(out + kBoneBytes, 0, kPaletteBytes - kBoneBytes);
 }
 
+// A run of a mesh's indices (a draw's, or a part of one).
+struct Span {
+    uint32_t start = 0, count = 0;
+};
+// What of a draw's own run (start, count) lies in the spans given, in the spans' order (none given: all of it), at most most of them into out. How many:
+// 0, nothing of it.
+inline int Cut(uint32_t start, uint32_t count, const Span* only, int spans, Span* out, int most) {
+    if (!only || spans <= 0) {
+        if (!count || most <= 0)
+            return 0;
+        out[0] = Span{start, count};
+        return 1;
+    }
+    int n = 0;
+    for (int k = 0; k < spans && n < most; ++k) {
+        const uint32_t from = only[k].start > start ? only[k].start : start;
+        const uint32_t to = only[k].start + only[k].count < start + count ? only[k].start + only[k].count : start + count;
+        if (from < to)
+            out[n++] = Span{from, to - from};
+    }
+    return n;
+}
+
 // Kinds kept for the run (gunhost::Pin: the M67, so every later take shows it): never let go by Sweep's idle rule nor by the cap on kinds; let go only by
 // Clear (lyinghost 0) or a change of the graphics device.
 struct Pins {
-    static constexpr int kMost = 4;
+    static constexpr int kMost = 5;
     uint32_t kind[kMost] = {};
     int n = 0;
     bool Has(uint32_t k) const {
@@ -160,15 +184,19 @@ struct Pins {
     void Clear() { n = 0; }
 };
 // Sweep: a kind neither hosted nor kept again within kIdleMs is let go, never a pinned one.
-inline bool SweepLetsGo(bool pinned, bool hosted, unsigned long long idle) {
-    return !pinned && !hosted && idle > kIdleMs;
+inline bool SweepLetsGo(bool pinned, bool hosted, unsigned long long idle, unsigned long long most = kIdleMs) {
+    return !pinned && !hosted && idle > most;
 }
+// A loose thing's draws (a magazine, a shell: looserules::OwnKey) kept as a gun's are, under a number no gun has: counted apart from the guns, so neither
+// takes the other's room.
+constexpr uint32_t kLooseBit = 0x40000000u;
+inline bool IsLoose(uint32_t kind) { return (kind & kLooseBit) != 0; }
 // The cap on kinds (gunhost's kMostKinds): only unpinned kinds count, and the one let go for room is never pinned nor used within 5 s.
 inline bool CapMayEvict(bool pinned, unsigned long long sinceUsed) {
     return !pinned && sinceUsed > 5000;
 }
-// A state the mod made for a kind (gunhost::Adopt: Layer 2, the run's first take) is taken only while the game's own isn't kept for it; the game's own
-// replaces it the first time it's kept (KeepAsDrawn).
+// A state the mod made for a kind (gunhost::Adopt: the M67's from its kit, m67kit.h: the run's first take) is taken only while the game's own isn't kept
+// for it; the game's own replaces it the first time it's kept (KeepAsDrawn).
 inline bool AdoptTakes(bool haveGameState) {
     return !haveGameState;
 }
@@ -180,7 +208,7 @@ inline bool AdoptTakes(bool haveGameState) {
 //   kKeep      flow (b): a scene's gift took its slot (pickrules::LyingTaken): it stays where it lies, drawn by the mod, till the game gives it back
 //              (pickrules::LyingBack lays it down there as the game's again) or that ends (a take, a pick, another level): a gun, it lies till then;
 //   kJunk      its gun is in none of the player's slots any more (the kit took the spent AT4 back): it stays where it lies, drawn by the mod, and goes as a
-//              magazine does (loose's 30 s from its rest, then only unseen: the owner's "I don't want to flood the map"); nobody can take it (no game gun).
+//              magazine does (loose's kLieSeconds from its rest: the owner's "I don't want to flood the map"); nobody can take it (no game gun).
 enum class Fate : int { kAsBefore = 0, kKeep = 1, kJunk = 2 };
 struct FateIn {
     bool on = false;          // weapon.txt "lyinghost" (on unless "lyinghost 0")
@@ -201,15 +229,17 @@ inline Fate AtChange(const FateIn& in) {
     return Fate::kAsBefore;
 }
 inline const char* FateName(Fate f) {
-    return f == Fate::kKeep ? "kept lying till the game gives it back" : f == Fate::kJunk ? "lying as junk (30 s, then gone unseen)" : "as before";
+    return f == Fate::kKeep ? "kept lying till the game gives it back" : f == Fate::kJunk ? "lying as junk (its time as a magazine's, then gone)" : "as before";
 }
 
 // ---------------------------------------------------------------- a kept draw's constant buffers bound again
 
 // kView: the pass's own (the 352-byte per-view constants, or a buffer the first-person views went into: skin::ViewBufferKind), each eye's own;
 // kPalette: the mod's (the slots the game's per-draw block was bound in for that draw: the bones placed again); kOriginal: an immutable one, the
-// game's own (it can't change); kCopy: a copy made on the graphics card as it was at that draw (a dynamic one is the next draw's a moment later).
-enum class Cb : uint8_t { kNone = 0, kView = 1, kPalette = 2, kOriginal = 3, kCopy = 4 };
+// game's own (it can't change); kCopy: a copy made on the graphics card as it was at that draw (a dynamic one is the next draw's a moment later);
+// kPass: only in a draw the mod made (gunhost::Adopt), a block the game writes anew for each draw, its light where it stands (a pixel shader's $Globals:
+// its light probe): the pass's own in that slot where the draw hosted after reads the same block there (PickPass), else the one it was made with.
+enum class Cb : uint8_t { kNone = 0, kView = 1, kPalette = 2, kOriginal = 3, kCopy = 4, kPass = 5 };
 inline Cb RuleOf(bool bound, unsigned size, bool viewBuffer, bool palette, bool immutable) {
     if (!bound)
         return Cb::kNone;
@@ -220,7 +250,13 @@ inline Cb RuleOf(bool bound, unsigned size, bool viewBuffer, bool palette, bool 
     return immutable ? Cb::kOriginal : Cb::kCopy;
 }
 inline const char* CbName(Cb c) {
-    return c == Cb::kView ? "view" : c == Cb::kPalette ? "palette" : c == Cb::kOriginal ? "fixed" : c == Cb::kCopy ? "copy" : "none";
+    return c == Cb::kView ? "view" : c == Cb::kPalette ? "palette" : c == Cb::kOriginal ? "fixed" : c == Cb::kCopy ? "copy" : c == Cb::kPass ? "pass's" : "none";
+}
+// A kPass slot bound from the host pass: only where its draw's pixel shader reads the very same block there (sameBlock: told by the shaders' own code, so
+// never a stale buffer left in that slot by an earlier draw), from a buffer that's no view's, whatever its size (the game's buffers come from pools of sizes
+// of its own, and the shader drawn there reads that block from it). Else the one the draw was made with.
+inline bool PickPass(bool sameBlock, bool bound, bool view) {
+    return sameBlock && bound && !view;
 }
 
 // Where a kept draw's view slot (kView) is bound from in a host pass: its own slot's view of its size, else another slot of the same shader's that holds
@@ -314,6 +350,16 @@ inline bool SamePassKind(Pass a, const Pass& b) {
     a.width = b.width, a.height = b.height;
     return SamePass(a, b);
 }
+
+// A draw the mod made (gunhost::Adopt: kept on another day, its picture of another size maybe) in a pass: the same but for the picture's size.
+inline bool SameTargets(const Pass& a, Pass b) {
+    b.width = a.width, b.height = a.height;
+    return SamePass(a, b);
+}
+// A depth pass a colour draw may be drawn in for its depth alone (gunhost::Fns::depthOfColour): the same picture's, by its size.
+inline bool DepthOfColour(const Pass& colour, const Pass& now) {
+    return colour.colour && !now.colour && now.depth && colour.width == now.width && colour.height == now.height;
+}
 inline uint32_t PassHash(const Pass& p) {
     uint32_t h = 2166136261u;
     auto mix = [&h](uint32_t v) {
@@ -348,12 +394,17 @@ struct Once {
     }
 };
 
+// Whether a hosted gun is drawn in a pass whose held gun of the game's is of drawnKind (0: the game draws none; asked at the arms' draws, before the gun's:
+// the last picture's). keep: not while the game draws one of its kind (the give-back's: never two), unless that one is this very gun at this very place
+// (both: given up for another, the game drawing it lying there till its switch, and never known which picture is its last).
+inline bool DrawnBeside(bool keep, bool both, uint32_t kind, uint32_t drawnKind) { return !keep || both || !drawnKind || kind != drawnKind; }
+
 // ---------------------------------------------------------------- the hosted guns (hands.cpp's list)
 
 struct Hosted {
     int looseId = 0;                 // its body in loose (stepped there: it settles and lies on the real ground)
     uint32_t kind = 0;               // its draws' kind: the gun's profile id (a held gun's colour draw's index count)
-    bool keep = false;               // kKeep (a gun, till the game gives it back) or kJunk (loose's 30 s, then gone unseen)
+    bool keep = false;               // kKeep (a gun, till the game gives it back) or kJunk (loose's kLieSeconds from its rest, then gone)
     const char* name = "gun";
     int sound = 0;                   // the caller's: the kind of its landing sound (hands.cpp's gunprofile::Sound)
     float bone[12] = {};             // where loose has it: its frame into the arms' space with origin (whole metres)
@@ -388,7 +439,7 @@ inline bool Drop(List& l, int looseId) {
     return true;
 }
 // After loose's Step (origin: that Step's Frame::origin): each one's pose from it; one told gone, or not among its poses (no ground under it for 5 s,
-// broken numbers, a junk one's 30 s and out of view, a Clear: a new life), is dropped. The ids dropped go to dropped[] (kMostHosted of room); how many.
+// broken numbers, a junk one's time lain, a Clear: a new life), is dropped. The ids dropped go to dropped[] (kMostHosted of room); how many.
 inline int Refresh(List& l, const loose::Result& r, const int* origin, int* dropped) {
     int count = 0;
     for (int i = 0; i < l.n;) {

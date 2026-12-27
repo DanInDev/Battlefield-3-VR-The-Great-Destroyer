@@ -22,7 +22,7 @@ namespace pp19rows {
 inline constexpr unsigned kBody = 14952, kBodyStart = 0, kDepth = 15936, kDepthStart = 15936;
 inline constexpr int kFrameBone = 2, kTriggerBone = 0, kHandleBone = 1, kMagBone = 3, kDepthMag = 3, kDepthRound = -1, kDepthFrame = 2;
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 320 m/s. Its two vaults aren't in it: 2.5, read in the client's memory.
-inline constexpr size_t kSpreadRow = 50;
+inline constexpr size_t kSpreadRow = 52;
 inline constexpr float kSpeed = 320.0f;
 inline constexpr const char* kShape = "pp19";
 

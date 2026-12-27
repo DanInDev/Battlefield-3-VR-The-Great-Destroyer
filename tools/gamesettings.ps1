@@ -121,3 +121,75 @@ function GsSetProfile([string]$settings, [string]$profileFile, [switch]$Check) {
     }
     return , $say
 }
+
+# ---- A key for what the mod presses ----
+# The mod crouches, lies down, uses, reloads... by the player's own keys: src\keybind.h reads them out of the same file. An action the game's
+# controls have no key for is one the mod can't do, and a mission can stop there: a player on 0.2.0 (2026-12-26) had none for crouch and prone
+# and couldn't get past Operation Swordbreaker's rooftop, where only lying down goes on. Such an action gets a key here: the game's own for it
+# while nothing else on foot has that one, else a spare letter. Every key the player has set stays as it is.
+# Each action's name in the file, the game's own key for it (DirectInput's codes) and what it is, as in src\keybind.h kKeys.
+$gsKeys = @(@('ConceptCrouch', 0x2D, 'crouch'), @('ConceptProne', 0x2C, 'prone'), @('ConceptJump', 0x39, 'jump'), @('ConceptInteract', 0x12, 'use'),
+            @('ConceptReload', 0x13, 'reload'), @('ConceptCrouchOnHold', 0x1D, 'crouch while held'), @('ConceptSprint', 0x2A, 'sprint'),
+            @('ConceptThrowGrenade', 0x22, 'throw a grenade'), @('ConceptSelectInventoryItem1', 0x02, 'the first weapon'),
+            @('ConceptSelectInventoryItem2', 0x03, 'the second weapon'), @('ConceptSelectInventoryItem5', 0x05, 'the launcher'),
+            @('ConceptSelectInventoryItem4', 0x04, 'the claymore (slot 4)'), @('ConceptSelectInventoryItem7', 0x07, 'the knife (slot 7)'),
+            @('ConceptCycleFireMode', 0x2F, 'change the fire mode'), @('ConceptChangeVehicle', 0x12, 'get into a vehicle'))
+$gsKeyNames = @{ 0x2D = 'X'; 0x2C = 'Z'; 0x39 = 'Space'; 0x12 = 'E'; 0x13 = 'R'; 0x1D = 'Left Ctrl'; 0x2A = 'Left Shift'; 0x22 = 'G'; 0x02 = '1'; 0x03 = '2'
+                 0x04 = '3'; 0x05 = '4'; 0x07 = '6'; 0x2F = 'V'; 0x16 = 'U'; 0x17 = 'I'; 0x18 = 'O'; 0x19 = 'P'; 0x23 = 'H'; 0x24 = 'J'; 0x25 = 'K'; 0x26 = 'L'; 0x30 = 'B'; 0x31 = 'N' }
+$gsSpare = @(0x16, 0x17, 0x18, 0x19, 0x23, 0x24, 0x25, 0x26, 0x30, 0x31)
+
+# A key the mod can press (src\keybind.h Sendable).
+function GsSendable([int]$key) {
+    ($key -ge 0x02 -and $key -le 0x39) -or ($key -ge 0x47 -and $key -le 0x53) -or
+    (@(0x56, 0x70, 0x73, 0x79, 0x7B, 0x7D, 0x7E, 0x9C, 0x9D, 0xB5, 0xB8, 0xC8, 0xCB, 0xCD, 0xD0) -contains $key)
+}
+
+# The game's settings text with a key for each of those actions that has lines there and none the mod can press. Returns @(text, given): given
+# "crouch (X)" for each. An action with no lines has the game's own key; a file with no key bindings at all is left alone.
+function GsKeysApply([string]$text) {
+    $given = New-Object System.Collections.Generic.List[string]
+    $all = @{}
+    foreach ($m in [regex]::Matches($text, '(?m)^GstKeyBinding\.((?:infantry|default)\.[A-Za-z0-9]+)\.(\d{1,3})\.(axis|button|negate|type) (-?\d{1,6})(?!\d)')) {
+        $c = $m.Groups[1].Value; $s = [int]$m.Groups[2].Value
+        if (-not $all.ContainsKey($c)) { $all[$c] = @{} }
+        if (-not $all[$c].ContainsKey($s)) { $all[$c][$s] = @{} }
+        $all[$c][$s][$m.Groups[3].Value] = [int]$m.Groups[4].Value
+    }
+    if (-not @($all.Keys | Where-Object { $_ -like 'infantry.*' }).Count) { return , @($text, $given) }
+    # Which actions are on each key. Use and getting into a vehicle share E in the game itself: either of them may take the key the other has.
+    $share = @{ 'infantry.ConceptInteract' = 'infantry.ConceptChangeVehicle'; 'infantry.ConceptChangeVehicle' = 'infantry.ConceptInteract' }
+    $used = @{}
+    foreach ($c in $all.Keys) {
+        foreach ($slot in $all[$c].Values) { if ($slot['type'] -eq 0 -and $slot['button'] -gt 0 -and $slot['button'] -lt 255) { $used[[int]$slot['button']] = @($used[[int]$slot['button']]) + $c } }
+    }
+    foreach ($k in $gsKeys) { if (-not $all.ContainsKey('infantry.' + $k[0])) { $used[[int]$k[1]] = @($used[[int]$k[1]]) + ('infantry.' + $k[0]) } }
+    foreach ($k in $gsKeys) {
+        $c = 'infantry.' + $k[0]
+        if (-not $all.ContainsKey($c)) { continue }
+        $slots = $all[$c]
+        if (@($slots.Values | Where-Object { $_['type'] -eq 0 -and (GsSendable $_['button']) }).Count) { continue }
+        $key = @(@($k[1]) + $gsSpare | Where-Object { -not @($used[[int]$_] | Where-Object { $_ -and $_ -ne $share[$c] }).Count } | Select-Object -First 1)
+        if (-not $key.Count) { continue }
+        $key = [int]$key[0]
+        # An empty place of the action's (the game writes 255 there, or 0 for a key), else a new one after its last.
+        $empty = @($slots.Keys | Where-Object { $slots[$_].Count -eq 4 -and ($slots[$_]['button'] -eq 255 -or ($slots[$_]['type'] -eq 0 -and $slots[$_]['button'] -eq 0)) } | Sort-Object)
+        $name = 'GstKeyBinding.' + $c + '.'
+        if ($empty.Count) {
+            foreach ($f in @('axis', 0), @('button', $key), @('negate', 0), @('type', 0)) {
+                $text = [regex]::Replace($text, '(?m)^(' + [regex]::Escape($name + $empty[0] + '.' + $f[0]) + ') -?\d+', '${1} ' + $f[1])
+            }
+        } else {
+            $n = 0; while ($slots.ContainsKey($n)) { $n++ }
+            if ($n -ge 8) { continue }  # (src\keybind.h reads eight)
+            $lines = [regex]::Matches($text, '(?m)^' + [regex]::Escape($name) + '\d+\.[a-z]+ [^\r\n]*(\r?\n|$)')
+            $last = $lines[$lines.Count - 1]
+            $end = $last.Groups[1].Value; $before = ''
+            if (-not $end) { $end = "`n"; $before = "`n" }
+            $new = $before + (@("axis 0", "button $key", "negate 0", "type 0" | ForEach-Object { "$name$n.$_$end" }) -join '')
+            $text = $text.Insert($last.Index + $last.Length, $new)
+        }
+        $used[$key] = @($used[$key]) + $c
+        $given.Add(('{0} ({1})' -f $k[2], $gsKeyNames[$key]))
+    }
+    return , @($text, $given)
+}

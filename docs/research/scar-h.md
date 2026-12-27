@@ -16,6 +16,10 @@ the same: from the game, its palms and its handle's travel (0.141 m); from its m
 release's place; stand-ins, the hand on the magazine (the M416's hold moved onto it) and a fist on the knob. The 870's shells are as they were
 (refused in play, `unfitted 1` for a test).
 
+**Its handle by the hooked index finger, off by default (section 13, 2026-12-09).** With `scarhhook 1` in `build\weapon.txt` the knob is hooked
+by the index finger, over the top or from below by how the hand comes in, as the owner's two photos of his own hand have it, instead of the fist
+that hovered over it; built and tested offline against the game's own meshes, not yet run in the game nor shown to the owner.
+
 Where it is in the campaign: **Operation Guillotine** gives it in the kit's slot 0 (`UsHumanSpSoldier_SP_Bank`: `U_SCAR-H` + `U_SCAR-H_Acog`)
 11 s after the mortar prompt, and at every start point after it, until the bridge's rift (the fade gives the M4A1 with its ACOG). **Kaffarov**
 has the basement's pickup (RX01, foregrip, light) and drops. The kit's SCAR-H always carries the ACOG, so in Guillotine its iron sights are never
@@ -134,9 +138,10 @@ The tables:
 
 - `kHeldKinds`, built from the rows, and `kScarhBones` (its magazine's bones: colour 1, rounds 312/15030 on their bone 0, depth seats 1 and 4, the
   lever bone 2, its box).
-- `scarhrows::kMag` (handmag's row): top, grab, release, front corner, mouth 6.0 cm, the knob on the left, its travel 11.0 cm, a button gun with a
-  bolt catch and its release, no fitted hands yet (the M416's magazine hold moved onto its grab, a fist with the real wrist on the knob): refused
-  in play till fitted (above), run by `unfitted 1` and by the offline tests.
+- `scarhrows::kMag` (handmag's row): top, grab, release, front corner, mouth 6.0 cm, the knob on the left, its travel 14.1 cm (its recording's,
+  section 11; 11.0 derived before), a button gun with a bolt catch and its release, no fitted hands yet (the M416's magazine hold moved onto its
+  grab, a fist with the real wrist on the knob, or with `scarhhook 1` the index hooked on it: `leverHooks`, section 13): refused in play till
+  fitted (above), run by `unfitted 1` and by the offline tests.
 - `kHeldParts`: its irons' three draws (with a bare SCAR-H they ride it from its first draw).
 - ClearRifleSpread row 18 (`scarhrows::kSpreadRow`, after the 870's 17): its own gun sway, its hip scatter made its zoomed one, only while it's the
   mod's held gun (its numbers are no other gun's).
@@ -162,8 +167,9 @@ magazine: it's run dry: a new magazine, then the lever"); the glove on the relea
 slapped: a round chambered"), or the handle drawn back past half its travel and let go does.
 
 **The handle** (handmag's lever block): the knob on the gun's left at (0.025 0.0582 0.5552), taken by the trigger or the grip of the hand not on
-the pistol grip, over the top or from below (a fist with the real wrist: no fitted hand yet), drawn straight back up to 11.0 cm, let go: it
-springs home and chambers a round past 5.5 cm (B3: either hand; otherhandtest h1, h5, h7, h9, h10: the right and the left, over and under, the
+the pistol grip, over the top or from below (a fist with the real wrist; with `scarhhook 1` the index finger hooked on the knob as the owner's
+photos have it, section 13), drawn straight back up to 14.1 cm (its recording's, section 11; 11.0 derived before), let go: it springs home and
+chambers a round past 7.05 cm, half its travel (B3: either hand; otherhandtest h1, h5, h7, h9, h10: the right and the left, over and under, the
 gun held by its front alone, the front's own take never taken for the handle, the regrip's contest). Drawn by the game (its fire clip, if it
 cycles the slide) the knob moves as the game moves it; drawn by the hand, `PullLever` moves the slide bone (the carrier's plate in the port
 with it).
@@ -190,11 +196,11 @@ recorded (the owner's rule: every gun its own kick, never none).
 | Zoomed eye | the game's zoomed camera on the gun (its ZoomPose clip and offsets) | No `kHeldEyes` row (`HeldKind::eyeUnmeasured`): `skin::Sight` gives recoil no eye ("Recoil: the SCAR-H's zoomed eye isn't measured"), with the ACOG on it too | a drawscan held zoomed (the ACOG's 17.2 FOV) |
 | Kick in the hands | its fire clip, in play | kick.tsv size `physics` (2.1 cm, 2.5 degrees: 2.2 cm back and 2.6 degrees up a shot), its climb and sideways its data's | allrec while firing: `SCARH_dry.bin`, then `recorded` |
 | Its reload's hands, together | none of its reloads recorded | REFUSED in play (`reloadUnfitted`, `HeldMagGun`): its reload the game's own, uncounted by the mod; the rows below run only under `unfitted 1` | 10.2 steps 4 and 5, then `kReloadMeasured` true |
-| The handle's travel | its own reloads never pull it; its fire clip may cycle it | DERIVED (`unfitted 1` only): 11.0 cm, the carrier's front from home (0.5062) past the port's rear (0.396); a round chambered past 5.5 cm | the same recording: bone 2's z per shot |
+| The handle's travel | its own reloads never pull it; its fire clip may cycle it | MEASURED since 2026-12-02 (section 11): 14.1 cm, a round chambered past 7.05 cm (derived before: 11.0 cm, the carrier's front from home (0.5062) past the port's rear (0.396), a round past 5.5 cm) | the same recording: bone 2's z per shot (done: section 11) |
 | Whether the game cycles the handle at each shot | `DeltaFireLoop`'s channels aren't decoded | `kickLever` 0: drawn as the game draws it | the same recording; if bone 2 never moves, `kickLever` = the travel (the RPK's way) |
 | The bolt release's place | the mesh has no part for it; its empty reload's thumb | DERIVED (`unfitted 1` only): the receiver's left at the well's back wall, 1.8 cm over the magazine release: (0.021 0.010 0.400) | allrec of its empty reload (10.2 step 5): the left thumb at 2.05-2.25 s |
 | The hand on the magazine | its own reload's hand never recorded | DERIVED (`unfitted 1` only): the M416's hold moved onto its grab (`handOffset` 0, 0.010, 0.0337); it doesn't fit this magazine (scarhtest B4: the hand's middle at z 0.417, 6.6 mm behind the magazine's back face at 0.424, and 2.1 cm out from its side) | the same recordings, `tools\magfit.cpp` (`kMag`'s `hold` and `fingers`) |
-| The hand on the knob | never pulled by the game | a fist with the real wrist (`leverHold` null), the generic table-less hand (`unfitted 1` only) | **open**: no game animation pulls the SCAR-H's handle; its hand is the owner's say (the fist, or a fitted hand from another gun's side-handle pull) before `kReloadMeasured` |
+| The hand on the knob | never pulled by the game | a fist with the real wrist (`leverHold` null), the generic table-less hand (in play since 12.2); with `scarhhook 1` (off by default) the index hooked on the knob over the top or from below (`kMag.leverHooks`, `src\scarhhook.h`) | **answered by the owner, 2026-12-09**: no game animation pulls the SCAR-H's handle, and his two photos of his own hand on it (over the top, from below) are its source; fitted by `tools\hookfit.cpp` against the game's meshes (section 13); on for players once he has said yes to its pictures (13.3) and 13.6 has run |
 | Its magazine's way out and in | never recorded | straight down and up (button block; `unfitted 1` only) | the recordings: bone 1's path |
 | The handle held back with the bolt | whether the game shows the knob back when empty (its own empty reload begins with the bolt open) | not drawn back: the knob home while the bolt is held open (the release, or a pull and let go, sends it home) | the empty reload's recording: bone 2 at its start |
 
@@ -262,6 +268,10 @@ draw of its own on its root bone: it rides the gun as any attachment once seen s
 10.3, step 3): the ACOG on each gun in the hand, its lens, and the SCAR-H's zoomed eye (10.2, step 3).
 
 ## 6. The 870's laser (`U_870_Target_Pointer`): studied, not built
+
+**Since 2026-12-09 (lane-laserdot-1209): the held gun's own dot, where its beam meets the world, is built behind weapon.txt `laserdot`, off by
+default: docs/research/laser-dot.md** (its design, the game's dot hidden, the tests and the in-game runbook). What follows is the study it started
+from.
 
 Read from `Weapons/Remington870/Remington870MCS` (the game's own files), the kit's 870 in Guillotine:
 
@@ -456,8 +466,9 @@ The base lines every step starts from: `standin 1 0 0 -0.03 0.05 0.33`, `forceha
    the side-by-side pictures of the game's own hand and ours (hold, magazine out and in, the release, the handle) are made and checked finger by
    finger, as for every held thing. With the fitted hold and fingers, the release's place and the handle's travel in `kMag`, `kReloadMeasured`
    goes true (its `static_assert` wants the fitted hold; scarhtest T1 and S3 say "unmeasured" and "refused" today and change with it), and the
-   refusal lifts for everyone. The hand on the knob has no game animation to come from (its own reloads never pull it): the fist, or another
-   gun's fitted side-handle hand, is the owner's call before that (section 3).
+   refusal lifts for everyone. The hand on the knob has no game animation to come from (its own reloads never pull it): the owner gave it on
+   2026-12-09 with two photos of his own hand, the index hooked on the knob over the top or from below (section 13, `scarhhook 1`; the fist with
+   the word off).
 
 ### 10.3 Then the test (`scarh 1`, `heldlog 1` throughout; the lines to expect in `build\bf3vr.log`)
 
@@ -481,8 +492,10 @@ show the block's moves on stand-in hands, never the gun's own hands. Take `unfit
 4. **Run dry, the bolt.** Fire the magazine out (`filmtrigger 0.15 1 25`): "Held magazine: it's run dry: a new magazine, then the lever", the
    trigger dead. A fresh magazine in, then the release: the scripted left can't slap it; by hand in the headset only (10.4), or the handle:
    `heldtest 3` (over the top) and `heldtest 4` (from below): "Held magazine: the fist closed on the lever", "the lever let go of, drawn N mm",
-   "a round chambered", the clips `lever_scarh` and `bolt_scarh`. Film the knob drawn back along its channel and the carrier's plate in the port
-   with it.
+   "a round chambered", the clips `lever_scarh` and `bolt_scarh`. With `scarhhook 1` the take's line is instead "Held magazine: the index hooked
+   on the knob over the top: the crook 0.0 cm off it as taken (...)" (`heldtest 4`: "from below"), and the let-go's has "(hooked over the top: the
+   index on the knob throughout, ...)" after its "drawn N mm" (section 13.6). Film the knob drawn back along its channel and the carrier's plate in
+   the port with it.
 5. **The lefty.** The gun in the left hand (a pick-up off the floor with the left, or the left on its pistol grip), the right works the
    magazine and the handle: "Held magazine: the right hand works the SCAR-H's magazine, lever and the rest now".
 6. **The holster.** To the right shoulder and back: its count and its magazine as they were.
@@ -583,7 +596,9 @@ scarhrows.h's `kReloadMeasured` says (the game's own till its reload's hands are
 run in the game: the zoomed eye was measured through Guillotine's ACOG only (without it the row's z is used), the SCAR-H has no RX01 row, and its
 palms were measured without a foregrip. Before a release, or the first time a player reaches it: Kaffarov's basement SCAR-H taken, held with both
 hands (the left on the handguard, not through the foregrip), aimed through the RX01 (the dot where the rounds land), the magazine out and a fresh
-one in by hand, the bolt release slapped. If any of it is wrong there, `scarh 0` gives that level the game's own SCAR-H back.
+one in by hand, the bolt release slapped. If any of it is wrong there, `scarh 0` gives that level the game's own SCAR-H back. **The knob's hooks**
+(`scarhhook 1`, section 13) are fitted and checked with Guillotine's ACOG, and with the irons for a SCAR-H without an optic: Kaffarov's RX01,
+foregrip and light are in no check of theirs either.
 
 ### 12.2 Its magazine, handle and bolt by hand for players (`kStandInReload`, its own commit)
 
@@ -603,7 +618,7 @@ myself manually. And I want these levers to work too." Its reload by hand had be
 | The knob on the receiver's left, riding the carrier | its mesh | `kKnob` |
 | The bolt release's place | its mesh, where the real gun has it (the mesh has no part of its own for it) | `kBoltRelease` |
 | The hand on the magazine | STAND-IN: the M416's hold moved onto this magazine's grab | `kHandOffset` |
-| The hand on the knob | STAND-IN: a fist with the real wrist | `kMag.leverHold` null |
+| The hand on the knob | STAND-IN: a fist with the real wrist; with `scarhhook 1` (off by default) the owner's own hand from his photos of 2026-12-09, the index hooked over the top or from below (section 13) | `kMag.leverHold` null; `kMag.leverHooks` (`src\scarhhook.h`) |
 
 **What a player has.** No reload by itself (the mod's hidden round stops the trigger at empty, as on every held gun); X drops the magazine, or
 the hand takes it straight down the well; a fresh one from the belly goes up into the well (the magnet seats it); the bolt holds open on an empty
@@ -623,6 +638,226 @@ refused).
 3. X: the magazine drops (`Held magazine:` lines); or take it with the left hand straight down. A fresh one from the belly into the well: seated.
 4. Slap the release on the receiver's left above the magazine release with the left palm: `Held magazine: the bolt release slapped: a round
    chambered`. Or, another time, draw the knob on the left all the way back (14 cm) and let go: `Held magazine: the lever let go of, drawn 141 mm`
-   and `a round chambered`. Fire: it fires.
+   and `a round chambered`. Fire: it fires. (With `scarhhook 1` the index hooks the knob instead of the fist: section 13.7.)
 5. The same with the right hand on the knob (the left holding the gun).
-6. Say: the hand on the magazine and on the knob (stand-ins), and whether the knob should show back while the bolt is held open.
+6. Say: the hand on the magazine (a stand-in) and on the knob (the fist a stand-in; the hooked index his photos', `scarhhook 1`: 13.7), and
+   whether the knob should show back while the bolt is held open.
+
+## 13. The handle hooked by the index finger (`scarhhook`, 2026-12-09, lane-scarhlever-1209)
+
+**Why.** The owner, 2026-12-09, after playing Operation Guillotine through in the headset, with two photos of his own hand: "Also for the SCAR H
+gun I would like it if the lever pull was like this, over or underhand depending on how it's being pulled.. the fist level feels a bit awkward and
+sometimes hovers over the lever". No game animation pulls the SCAR-H's handle (section 3), so his hand is the source of its hold. The photos are
+private: they stay where he put them on his PC (`build\designs\scarh_lever_hook_photos\`), never in the repository, and this section keeps only
+the hand's pose read from them, as angles (each finger's joints in degrees toward the palm, knuckle/middle/end, `handpose::PoseJoints`' way):
+
+- **Photo 1, over the top**: a right hand, the back of the hand up, the index reaching forward and hooked down at its tip in front of the knob, the
+  other fingers loosely curled under. Its index read at 5 to 25, 45 to 62 and 38 to 62.
+- **Photo 2, from below**: a right hand, a closed fist with the thumb across the middle finger, the index raised and slightly curled, the palm
+  toward the knob. Its index read at -15 to 15, -5 to 20 and 20 to 35.
+
+**Why the fist hovers** (the design's probes against the SCAR-H's collision shape): the fist is placed by a fixed point 3.2 cm from the palm
+(`kFistGrip`) with the real wrist; for most wrists that point puts the fist 15 to 32 mm inside the receiver, and the collision pushes
+(`KeepOutOfGun`, `KeepOutOfGunRight`) shove it off: 54 mm at the median over 400 random wrists (the middle half 35 to 72). A hand with a fitted
+table skips the fist and both pushes (hands.cpp), so a hold fitted clear beforehand never needs them.
+
+### 13.1 What is built
+
+- **The word** `scarhhook 1` in `build\weapon.txt`: the SCAR-H's knob hooked by the index. **Off by default** (no line, `scarhhook 0`, or the
+  file gone: the fist exactly as before, scarhtest H9) till the pictures (13.3) have the owner's yes and 13.6 has run. Read only where it stands
+  alone (`weaponwords::WordAt`: `scarh` never takes it). A change is said once ("Held magazine: the SCAR-H's handle by the hooked index, over the
+  top or from below by how the hand comes in (weapon.txt scarhhook 1: ...), from the next take", or "... by a fist as before (scarhhook 0, or no
+  line: the default), from the next take") and counts from the next take: a pull under way ends as it began.
+- **`src\leverhook.h`** (pure, header only): a hold (the gun's frame into the hand's own bind space with the knob at rest, its fingers' table in
+  the left glove's layout, its crook: the point of the knob's axis the bent index holds), its box (the turns it follows: roll about the gun's x,
+  tilt about its z, yaw about its y, all through the crook), and `Placed`, `FollowTurn` (the real glove's turn against the hold's as one rotation
+  vector, continuous everywhere short of a half turn, no Euler angles; each axis clamped into the box, the turn left over said), `CrookOf`,
+  `Choose` (the take, below) and `Scripted` (`heldtest 3` and `4`'s hand: hands.cpp and leverfingerstest call this one function).
+- **`src\scarhhook.h`**: the four holds (13.2), written by `tools\hookfit.cpp`, never by hand. `scarhrows::kMag.leverHooks` points at it; no other
+  row has hooks (scarhtest H10 reads every source for it), so every other gun's lever is as before, bit for bit.
+- **`src\handmag.cpp`'s lever block**, with the word on:
+  - *The take* (a fresh squeeze past 0.6, as before). For each of that hand's two hooks: how far the real crook (the hook's crook carried by the
+    real glove) is from its place on the knob, and how far the real turn is past its box. In reach: within 6 cm by the trigger; by the grip within
+    5 cm and nearer than the front grip's place is to the hand (the front's own measure: the palm, or the hand's middle). **More than 30 degrees
+    past its box a hook claims nothing** (`kTakeCap`). **A squeeze only the lever's own reach takes (the fist's: 12 and 10 cm at the hand's middle)
+    gets the nearer hook all the same, never the fist** (2026-12-22: with the fist kept there, any wrist further than 30 degrees from the hooks' small
+    boxes still had the hovering fist the owner complained of): the glove eases onto the hook, its turn at its box's edge, and the pull is the hand's
+    middle's, as the fist's was ("further than a hook reaches by itself: the hand eased onto it" in the line). Of two that may
+    take it the lower cost wins (the distance in cm plus a tenth of the degrees left over); within 0.5 of each other, the hand's middle above the
+    knob's height less 2 cm takes the one over the top. Tighter than the fist's 12 and 10 cm: the crook is 8 to 10 cm in front of the hand's
+    middle and the glove snaps onto the knob by it, and the knob is only 10.2 cm from the left's front place (10.4 the right's). `Claims` (the
+    regrip's guard) runs the same test on the same numbers, and the distance it gives the regrip is the hook's crook's.
+  - *The hold*: the glove on the hook's hold, turned about the crook by the real glove's turn clamped into its box (10 degrees a frame at most),
+    drawn back with the knob: the index on the knob whatever the wrist does, the fingers the hook's table, no fist and no push. The pull is the
+    real crook's: a hooked finger drags the knob, so a wrist turned with the arm still draws it too (kept on purpose: scarhtest H4 has 16 to 21 mm
+    of pull for 20 degrees of yaw about the hand's middle).
+  - *The let-go* (grip and trigger under 0.4, the real crook 25 cm off its place, the gun leaving the hands, the other hand fed): the glove slid
+    2.5 cm out along the gun's x, off the post's end, its table kept, **held there by time while the knob springs home** (0.06 s: 3 frames at 60
+    Hz, 4 at 72, 5 at 90, 7 at 120), then back on the hand in 3 frames: the knob never goes home through the finger (scarhtest H8; hookfit sweeps
+    the post's way home).
+  - *The hand or the gun unseen* (up to a second, as before): the hook's table and the glove where it was last drawn, not the fist and its pushes.
+  - `Clear` (another gun, no gun, lost too long) ends a hook as it ends every gun's lever: the knob home at once, no let-go, nothing chambered.
+  - Unchanged: the magazine, the bolt release, the travel (14.1 cm), the chamber past 7.05 cm, the bolt catch, the clips `lever_scarh` and
+    `bolt_scarh`; and everything with the word off.
+- **`src\hands.cpp`**: the lines (13.6), and `heldtest 3` and `4` onto the hooks while the word is on (`leverhook::Scripted`: the hook's hold rolled
+  10 degrees about the knob, clamped into its box; the path brings the hand's middle where that glove has it, so the crook comes onto the knob).
+- **`src\skin.cpp`**: the word and its line; the once-a-gun by-hand line's knob clause ("On its knob the index hooked over the top or from below
+  by how the hand comes in (the owner's photos; scarhhook 0: a fist)", or "On its knob a fist (weapon.txt scarhhook 1: ...)").
+- No new sounds and no reads of the game's memory; a hook costs a 3x3 log map and two compositions a frame.
+
+### 13.2 The four holds (`tools\hookfit.cpp`, against the game's own meshes)
+
+hookfit reads the main checkout's dumps, never writing there: the SCAR-H's collision shape (`build\guns\scarh.bin`), the gloves as drawn
+(`mesh_13755_15051_*`: each glove its own width with the fingers whole, as it's drawn since 2026-12-09), the kit's ACOG at its socket (`mesh_9273_12_*`;
+every SCAR-H the owner has held carries it), the irons for a SCAR-H without it, the seated magazine (a box: the shape leaves it out) and the knob's
+post (x 0.0114 to its cap at 0.0296, 9.6 mm across). Each hold's fingers are a photo's shape posed joint by joint, searched inside the photo's
+reading and placed with the post in the index's crook, clear at every point of its box every 5 degrees (a full grid, the corners too), at every
+centimetre of the 14.1 cm travel and slid off at the let-go. Clear: no deeper than 1.5 mm into anything; the index on the post, from 2.5 mm into
+it to 1.0 off it. The right hand's holds were searched as the left glove on the gun mirrored across x = 0 and mirrored back, then measured with
+the right glove as drawn. It runs at idle priority on 2 threads (the owner may be playing).
+
+| Hand, way | Its index (knuckle/middle/end) | The hand (on the gun's frame: x its left, y up, z to the muzzle) | Its box (degrees) | Worst (mm) |
+| --- | --- | --- | --- | --- |
+| Left, over the top | **photo 2's, a fallback**: -5/20/35 | beside the gun's left, the back of the hand up, the fingers forward and the index over the knob and down in front of it; its middle at (0.075 0.069 0.479) | roll 0, tilt -5..5, yaw 0 | -1.5; the index 0.6-2.1 into the post; slid off +9.7 |
+| Left, from below | photo 2's: -15/-5/28 (read -15..15, -5..20, 20..35) | the fist out to the gun's left, below and behind the knob, the index raised to it; its middle at (0.085 0.001 0.496) | roll -5..20, tilt 0, yaw 0 | -1.5; 0.1 off it; +7.5 |
+| Right, over the top | **photo 2's, a fallback**: 5/-5/28 | above the gun's left side, the fingers forward, across and down to the knob; its middle at (0.083 0.097 0.487) | roll 0..5, tilt 0, yaw 0 | -1.5; 0.1 in; +5.1 |
+| Right, from below | photo 2's: -5/5/28 | the fist outside the gun's left below the knob, the fingers up, the palm toward the shooter; its middle at (0.074 -0.023 0.553) | roll -5..10, tilt 0, yaw 0 | -1.5; 0.3 off it; +12.4 |
+
+The crook sits on the knob's axis 0.4 to 2.4 mm out past the post's cap (x 0.0300 to 0.0320): the index's middle is just outside the post's end,
+its inner half on the post. On a SCAR-H with its irons and no optic (hookfit's INFO lines, unturned) the four are within 1.2 mm into anything (the
+left from below 2.7 clear). **The boxes are small**: past them the drawn hand stops turning with the wrist (up to the 30 degrees of the take; in a
+hold the drawn turn stays at the box's edge while the real wrist goes on).
+
+**Fitted again on 2026-12-21.** The first four (2026-12-09) were fitted on the glove 1.15 wide with its fingers at 0.88; both hands have since been drawn
+at the glove's own width with the fingers whole (`leftlike.h`), so these are fitted and measured on that hand. Photo 1's deep hook has no clear place with
+whole fingers on either hand: its index or its thumb goes into the ACOG as the handle comes back (on the left four other thumbs were tried too). The left
+over the top has photo 2's most bent index instead. hookfit now tries three dozen placements at a time till one is clear with every vertex, gives the
+same hold every run, and `--pics` draws the header's own holds.
+
+**Where the design was wrong** (hookfit's numbers, with the magazine and the ACOG it had left out):
+
+- *The right hand over the top*: the design's (its fist on the rail 7 cm in front of the ACOG) runs into the ACOG at about 7 cm of pull (the
+  critic's measure), and hookfit found no right hand from above with photo 1's deep hook clear of the receiver's top and the ACOG. It found one with
+  photo 2's straighter index from above the gun's left side, clear: kept, its fallback named in the header, by `--check` and in the pictures.
+- *The left hand from below*: photo 2 held upright goes 7.8 mm into the magazine as the handle comes back, and the design's hand turned out 50
+  degrees off the handguard 8.1 mm (its little finger, from 9 cm back). The fitted one, the fist out to the gun's left below and behind the knob, is
+  clear. The three are side by side for the owner's pick (13.3).
+- *The design's gaps* (its section 1) were provisional: the table above is what hookfit measures.
+
+### 13.3 The pictures, for the owner's yes before the word goes on
+
+`hookfit <dumps> --pics <folder>` draws each hold from four sides (the shooter's eye, the gun's left, from above, from below in front of the knob)
+with the game's own meshes (the index orange, anything of the glove inside the gun, its ACOG or its magazine magenta), and `tools\hookpics.ps1`
+lays them out beside the photos. Both write only to the folder they are given (the lane's `build\hookpics\`, which git ignores); the photos are
+read where they are:
+
+- `hook_over.png`: photo 1, the left hand over the top, the right's.
+- `hook_under.png`: photo 2, the left hand from below, the right's.
+- `hook_pull.png`: each of the four at rest, 7.05 and 14.1 cm back, on the let-go's frame (slid off the post) and at its roll's two edges.
+- `hook_left_under_choice.png`: the left hand from below held upright, turned out (the design's two) and as fitted, at rest and 14 cm back.
+
+To tell the owner with them: photo 1 shows a right hand from over the top, and that deep hook is the one the ACOG blocks: over the top both hands
+have photo 2's straighter index; the left hand from below is out to the gun's left, not upright under the knob (upright, its other fingers go into
+the magazine as the handle comes back) nor turned out off the handguard; the drawn hand follows the wrist only a few degrees, then stays at its
+box's edge.
+
+### 13.4 The critic's amendments
+
+| # | The amendment | Done |
+| --- | --- | --- |
+| 1 | The ACOG in every check; withdraw the right hand over the top with an optic on; the hooks on Kaffarov's NOT RUN list; the design's gaps provisional | **Partly rejected.** The ACOG (and the irons, for a SCAR-H without it) is in every hookfit check and drawn in the pictures; 12.1's list has the hooks; 13.2 replaces the gaps. The right hand over the top is **kept, not withdrawn**: hookfit found it a hold clear of the ACOG (from above the gun's left side, photo 2's index, named a fallback), and withdrawing it would leave a right hand from above only the hovering fist |
+| 2 | "Turning the wrist does not move the knob" is false: choose | The drag kept on purpose (a hooked finger pulls the knob); scarhtest H4 measures it |
+| 3 | The knob went home through the finger: hold the slid glove while the spring runs, by time | Done: scarhtest H8 at 60, 72, 90 and 120 Hz; hookfit sweeps the post's way home |
+| 4 | Not every path gets the let-go | The design's clause dropped: `Clear` ends a hook as every gun's lever (the knob home, nothing chambered) |
+| 5 | The lost branch fell back to the fist | Done: the hook's table and its last drawn glove |
+| 6 | No turn limit at the take | Done, then changed 2026-12-22: past 30 degrees (`kTakeCap`) a hook claims no squeeze of its own; one in the lever's reach gets the nearer hook, not the fist (scarhtest H5) |
+| 7 | On by default before it is filmed | Done: off by default; `scarhhook 1` turns it on |
+| 8 | The design's in-game run touches the live install; hookfit while the owner plays | Done: 13.6 is the main session's alone, after the owner's yes, with him out of the headset; hookfit runs at idle priority on 2 threads |
+| 9 | The scripted hook would exist twice | Done: `leverhook::Scripted`, called by hands.cpp and leverfingerstest |
+| 10 | otherhandtest's SCAR-H rig on the stand-in palms | Done: its measured palms (`kRightPalm`, `kLeftPalm`) |
+| 11 | The grip's contest with the front: the measured palm slid 4 cm and rolled 30 degrees, and the magazine's takes, all as today | **Partly rejected.** Within 3 cm of the measured palms every grip squeeze is the front's as today (263 of 263, either hand, turned 30 degrees or any way), and the magazine's takes are (scarhtest H7); 3 to 7 cm off, the nearer wins, the crook's distance against the hand's from the front's place: 2 of 937 such squeezes took a hook. Holding the front to the fist's own measure instead (the hand's middle nearer the knob than the front's place) loses the right hand's hook from below by the grip at its own hold, its middle 9.57 cm from both (scarhtest H2 and H6 failed so) |
+| 12 | Claims' distance; the turn's split; `--check`'s box a full grid; the gloves as drawn; the dumps' absence said loudly | Done: the crook's distance; one rotation vector, no Euler split (scarhtest H7's 2000 hands turned 60 degrees any way, the palms' any way); the full grid, corners too; the gloves as drawn; "SKIPPED ... NOTHING PASSED" from hookfit, SKIP in the selftest |
+| 13 | Wording: the shapes, the mirror, each photo's reading beside its fit, bare skin | Done: each hold's own index (13.2), the right's searched mirrored, each reading beside its fit (`scarhhook.h`, `--check`). **Bare skin not measured**: on Semper Fidelis's and The Great Destroyer's bare hands every fitted table goes on without the glove's widening (`handpose::SkinTable`), the hooks' too, which can move the crook off the knob by some millimetres; the hooks are fitted and checked on the gloves |
+
+### 13.5 The offline checks
+
+- `hookfit <dumps> --check` (about 10 s; the selftest's row 8a, SKIP without the dumps): 24 checks: each crook on the knob's axis, each table its
+  recorded joints', the joints in their photo's reading (the right over the top's named the other photo's), every point of each box clear over the
+  travel and slid off at the let-go, the header's clearances measured.
+- `scarhtest` H1 to H10 (66 checks with the rest; 8 skip in a worktree, no dumps): the holds on the knob (H1); each taken where it is, by the
+  trigger and the grip, either hand (H2); drawn 14.1 cm with the crook on the knob and chambered, 3 cm not (H3); the wrist turned 20 degrees each
+  way, and about the hand's middle (H4); 25 degrees past the box the hook, 40 and 3000 hands any way in the lever's reach a hook too, never a fist (H5); 200 hands near each hold
+  take it (H6); the reach (5.9 and 6.1 cm by the trigger, 4.9 and 5.1 by the grip), the front at the hand's middle, Claims against Update on 2000
+  hands, the measured palms, the magazine (H7); the let-go at 60, 72, 90 and 120 Hz (H8); the word (H9); the sources (H10). T1 holds the row's
+  `leverHooks`; B1 to B4 run with the word off, as before.
+- `otherhandtest`: h1 and h5 again for the SCAR-H with the word on (the fist's way in as before, or a hook; Claims and Update agree on 960
+  squeezes); h14, the knob hooked by the hand at work while the other holds the gun by its front alone, either hand, each hook, by the trigger and
+  by the grip: claimed (never a regrip), the drawn crook on the knob the whole pull, a round chambered, nothing fired, the gun still. Its SCAR-H rig
+  is on its measured palms.
+- `leverfingerstest` f9 (f7 on its first branch): `heldtest 3` and `4`'s scripted hand onto the hooks, either hand, the gun still and turned: the glove a turn, the finger
+  bones their own lengths, the scripted hook taken, its table on the fingers every frame on the knob, drawn 10 cm, let go of, eased out. The
+  SCAR-H's fist (the word off) joins f1 to f5.
+- `weaponwordstest` passes with the new word.
+
+### 13.6 In the game (the main session only: after the owner's yes to the pictures, with him out of the headset; never a lane)
+
+Follow 10.0: the PC quiet; the owner's save backed up with its SHA256 and put back at the end; the DLL in with the old one kept; god mode;
+weapon.txt only through `tools\weaponkeep.ps1` (`-Name scarhhook`, `WkBack` at the end whatever happens), 1 s a write; the films' guard (the last
+`Session state` not 5, `Head rough` under 0.06 mm).
+
+1. `og_SaveAfterWall` by LOAD LAST CHECKPOINT (never RESTART MISSION), the SCAR-H drawn.
+2. 10.2's base lines (`standin 1 0 0 -0.03 0.05 0.33`, `forcehand 1`, `forceheadless 1`, `heldlog 1`, `streamview 0`) and **`scarhhook 1`**.
+   Expect "Held magazine: the SCAR-H's handle by the hooked index, over the top or from below by how the hand comes in (weapon.txt scarhhook 1:
+   ...), from the next take". (The by-hand line, "Held gun: the SCAR-H's magazine, handle and bolt by hand are yours ...", is said once a run of
+   the game, the first time the SCAR-H is in the hands: its "On its knob the index hooked over the top or from below by how the hand comes in"
+   only with `scarhhook 1` in before that, else "On its knob a fist (weapon.txt scarhhook 1: ...)"; the word's own line above is what tells.)
+3. The bolt open, as 10.3 step 4: `standin 1 -80`, `filmtrigger 0.15 1 25` ("Held magazine: it's run dry: a new magazine, then the lever"), then
+   `heldtest 6` for a fresh magazine ("rocked home"), and the base `standin` line back.
+4. `heldtest 3` (the left hand over the top), with `burstnow` in the same write. Expect in order: "Held magazine: the index hooked on the knob over
+   the top: the crook 0.0 cm off it as taken (...), the wrist followed (roll +0, tilt +0, yaw +0 deg), 0 deg left over; from below it would have
+   been 5.3 cm and 107 deg off" (the scripted hand is on its hold from 1.0 s, the trigger at 1.3: both left boxes have no roll, so its 10 degrees
+   clamp to 0); the clip `lever_scarh`; "Held magazine: the lever let go of, drawn 100 mm (hooked over the top: the index on the knob throughout,
+   the real crook at most 0.0 cm off it; roll +0..+0, tilt +0..+0, yaw +0..+0 deg; turned past its box 0 of N frames)"; "Held magazine: a round
+   chambered" and `bolt_scarh`. In the pictures: the index on the knob's front from the take to the let-go, nothing of the glove inside the
+   receiver or the ACOG, the knob and the carrier's plate 10 cm back, the finger off the post's end on the let-go's frame and held there while the
+   knob springs home, the knob never through it.
+5. The bolt open again (step 3: a pull chambers a round only into an empty chamber), then `heldtest 4` (the left hand from below): the same
+   with "from below" ("over the top it would have been 5.3 cm and 120 deg off"). Without the bolt open first the take, the pull and the
+   let-go's lines come and `bolt_scarh` plays, but no "a round chambered" (the chamber already holds one).
+6. `scarhhook 0`: "Held magazine: the SCAR-H's handle by a fist as before (scarhhook 0, or no line: the default), from the next take"; `heldtest 3`
+   then gives "Held magazine: the fist closed on the lever" as before. Then the line out.
+7. Never-break: the M4A1 at `og_PassageMiddleSave`, its T handle as before; the 870; then the selftest (its row 8a: hookfit against the dumps).
+8. `WkBack`; the save put back, its hashes equal.
+
+The right hand's hooks can't be scripted in the game (heldtest drives the left): they are covered offline (scarhtest H2 to H8, otherhandtest h14,
+leverfingerstest f9) and by the owner.
+
+### 13.7 What the owner checks in the headset (after his yes to the pictures, and 13.6)
+
+`scarhhook 1` in his weapon.txt (said to him, with how to turn it off: the line out):
+
+- The left hand over the top: the back of the hand up, the index past the knob; the trigger with the index within about 6 cm of the knob (or the
+  grip within 5): the index hooks the knob's front. Draw it the full 14 cm and let go: the finger slips off the post's end, the knob springs home,
+  a round is chambered.
+- The left hand from below: the fist out to the gun's left below the knob, the index raised to it: it hooks from below.
+- The right hand (the gun in the left): over the top (from above the gun's left side, the index down to the knob) and from below (under the
+  knob, outside the gun's left, the index up in front of it).
+- The wrist turned while pulling: the drawn hand follows only a few degrees, the finger stays on the knob and never goes into the gun.
+- He says: each hook against his photos; whether 6 and 5 cm feel too tight or too loose; which left hand from below (the pictures' three);
+  anything hovering, sunk or jumping at the take or the let-go. A grip from below near the handguard may go to the front grip; the trigger always
+  takes the handle. `scarhhook 0` gives the fist back to compare.
+
+### 13.8 Not done, and the risks
+
+- **Not run in the game, and not shown to the owner**: 13.6 and the pictures are the main session's.
+- The boxes are small (no roll for the left hands, a 20-degree tilt at most): the drawn hand turns little with the wrist, and the arm bends from
+  the drawn hand (arms never stretch), so the drawn and the real hand can differ by up to the 30 degrees of the take, and by any turn for a hand only the lever's own
+  reach took (a hand held palm up over the knob is drawn as the nearer hook).
+- The right hand over the top is not photo 1's (photo 2's index, a fallback), and both right holds sit on the gun's left side: the right forearm
+  reaches across or under the gun; whether the drawn forearm passes through the gun or the ACOG is not checked (hookfit checks the glove only).
+- The left hand from below is neither photo 2 upright nor the design's turned-out hand: the owner's pick.
+- Near the front, 3 to 7 cm off the measured left palm, the nearer wins: 2 of 937 test squeezes took a hook rather than the front (13.4, 11).
+- Bare skin not measured (13.4, 13); Kaffarov's RX01, foregrip and light in no check (12.1).
+- If lane-lefthand-1209 changes how the left glove is drawn, `hookfit <dumps> --check` again (the gloves as drawn are its premise).
+- No other gun has hooks: the F2000's paddle can't be wrapped, the USAS-12's knob has no held row yet, the PDW-R isn't built; each would need its
+  own hookfit run, pictures and the owner's yes.

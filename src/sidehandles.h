@@ -40,7 +40,7 @@ inline constexpr Handle kHandles[] = {
     // The F2000 (Comrades' and Kaffarov's drops, Kaffarov's basement): a paddle 3 cm out of the gun's left, forward on its top, a part of its own. Its
     // long reload: the handle back 2.74 to 2.87, home 2.91 to 3.07 (five sharp sounds).
     {"F2000", 18720, 1, {0.0f, -0.0271f, 0.1048f}, {0.0267f, 0.0380f, 0.4979f}, {0.0567f, 0.0617f, 0.5801f}, true, false, false, false, 2.74, 3.07, 4.100,
-     "built: f2000rows.h, weapon.txt f2000 1 (off by default till its runbook passes, f2000rows::kOnByDefault; lane-streetguns-1209): by hand on the "
+     "built: f2000rows.h, weapon.txt f2000 0/1 (on by default since 2026-12-22, f2000rows::kOnByDefault; lane-streetguns-1209): by hand on the "
      "held F2000, its magazine behind the grip by its button or by hand along its own reload's way (block B); racked after every empty magazine; "
      "Comrades and Kaffarov"},
     // The PDW-R (Kaffarov's drops): a bar across the gun's front top, out of both sides (3 cm each), a part of its own. Its long reload: the handle back

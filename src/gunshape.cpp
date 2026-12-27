@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include <vector>
 
 #include "log.h"
+#include "shaperecipes.h"
 
 namespace {
 
@@ -70,6 +72,18 @@ std::unique_ptr<Field> LoadFile(const wchar_t* path, const char* name) {
     return loaded;
 }
 
+// The file at path as the shape of the gun of that name: one whose grid isn't its recipe's (made by an older row: the standalone M320 with its front grip
+// folded, 2026-12-02) counts as none, so it's made again from the game's own mesh over the old one (shapemake.h).
+std::unique_ptr<Field> LoadNamed(const wchar_t* path, const char* name) {
+    std::unique_ptr<Field> field = LoadFile(path, name);
+    const shaperecipes::Recipe* recipe = field ? shaperecipes::Find(name) : nullptr;
+    if (!recipe || shaperecipes::GridIs(*recipe, field->n, field->cell))
+        return field;
+    Log("Gun shape: guns\\%s.bin is an old one, %d x %d x %d cells where this gun's are %d x %d x %d now: not used, made again once the gun is held still",
+        name, field->n[0], field->n[1], field->n[2], recipe->cells[0], recipe->cells[1], recipe->cells[2]);
+    return nullptr;
+}
+
 // guns\<name>.bin next to the module (the mod's DLL).
 std::unique_ptr<Field> LoadBesideModule(const char* name) {
     std::wstring folder;
@@ -80,7 +94,7 @@ std::unique_ptr<Field> LoadBesideModule(const char* name) {
     if (!folder.empty()) {
         wchar_t file[64];
         swprintf_s(file, L"%S.bin", name);
-        return LoadFile((folder + file).c_str(), name);
+        return LoadNamed((folder + file).c_str(), name);
     }
     wchar_t path[MAX_PATH];
     HMODULE self = nullptr;
@@ -92,7 +106,50 @@ std::unique_ptr<Field> LoadBesideModule(const char* name) {
     wchar_t file[64];
     swprintf_s(file, L"guns\\%S.bin", name);
     wcscat_s(path, file);
-    return LoadFile(path, name);
+    return LoadNamed(path, name);
+}
+
+// A field of boxes (gunshape::Box): 6 mm cells, 5 cm of air round them; farther off than that it says 5 cm.
+std::unique_ptr<Field> OfBoxes(const gunshape::Box* boxes, int count) {
+    constexpr float kCell = 0.006f, kAir = 0.05f;
+    if (!boxes || count <= 0)
+        return nullptr;
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    for (int b = 0; b < count; ++b)
+        for (int i = 0; i < 3; ++i)
+            lo[i] = std::min(lo[i], boxes[b].at[i] * 0.0001f), hi[i] = std::max(hi[i], boxes[b].at[3 + i] * 0.0001f);
+    auto made = std::make_unique<Field>();
+    Field& f = *made;
+    f.cell = kCell;
+    for (int i = 0; i < 3; ++i) {
+        f.origin[i] = lo[i] - kAir;
+        f.n[i] = static_cast<int>(std::ceil((hi[i] - lo[i] + 2.0f * kAir) / kCell)) + 1;
+        if (f.n[i] < 2 || f.n[i] > 400)
+            return nullptr;
+    }
+    f.tenths.assign(static_cast<size_t>(f.n[0]) * f.n[1] * f.n[2], static_cast<int16_t>(kAir * 10000.0f));
+    for (int b = 0; b < count; ++b) {
+        int from[3], to[3];
+        float low[3], high[3];
+        for (int i = 0; i < 3; ++i) {
+            low[i] = boxes[b].at[i] * 0.0001f, high[i] = boxes[b].at[3 + i] * 0.0001f;
+            from[i] = std::max(0, static_cast<int>(std::floor((low[i] - kAir - f.origin[i]) / kCell)));
+            to[i] = std::min(f.n[i] - 1, static_cast<int>(std::ceil((high[i] + kAir - f.origin[i]) / kCell)));
+        }
+        for (int z = from[2]; z <= to[2]; ++z)
+            for (int y = from[1]; y <= to[1]; ++y) {
+                int16_t* row = &f.tenths[(static_cast<size_t>(z) * f.n[1] + y) * f.n[0]];
+                const float pz = f.origin[2] + z * kCell, py = f.origin[1] + y * kCell;
+                const float dz = std::max(low[2] - pz, pz - high[2]), dy = std::max(low[1] - py, py - high[1]);
+                for (int x = from[0]; x <= to[0]; ++x) {
+                    const float px = f.origin[0] + x * kCell, dx = std::max(low[0] - px, px - high[0]);
+                    const float in = std::max({dx, dy, dz}), ox = std::max(dx, 0.0f), oy = std::max(dy, 0.0f), oz = std::max(dz, 0.0f);
+                    const float d = in > 0.0f ? std::sqrt(ox * ox + oy * oy + oz * oz) : in;
+                    row[x] = std::min(row[x], static_cast<int16_t>(std::lround(d * 10000.0f)));
+                }
+            }
+    }
+    return made;
 }
 
 // The field at p by trilinear interpolation (metres); false off the grid.
@@ -180,6 +237,43 @@ bool UseSoon(const char* name, bool& pending, bool always) {
     }
 }
 
+While::While(const char* name, const Box* boxes, int count) : before_(g_current.load()) {
+    const Field* now = nullptr;
+    if (name && boxes && count > 0) {
+        std::unique_lock lock(g_mutex);
+        try {
+            if (const auto it = g_fields.find(name); it != g_fields.end()) {
+                now = it->second.get();
+            } else if (g_reading.insert(name).second) {
+                std::string named(name);
+                std::thread([named, boxes, count] {
+                    std::unique_ptr<Field> made;
+                    try {
+                        made = OfBoxes(boxes, count);
+                    } catch (...) {  // (no memory for it: no shape)
+                    }
+                    if (made)
+                        Log("Gun shape: %s's metal made of %d boxes, %d x %d x %d cells of %.0f mm", named.c_str(), count, made->n[0], made->n[1], made->n[2], made->cell * 1000.0f);
+                    std::lock_guard done(g_mutex);
+                    try {
+                        g_fields.try_emplace(named, std::move(made));
+                    } catch (...) {
+                    }
+                    g_reading.erase(named);
+                }).detach();
+            }
+        } catch (...) {  // (no thread, no memory: none, asked for again next time)
+            g_reading.erase(name);
+        }
+    }
+    g_current = now;
+    ready = now != nullptr;
+}
+
+While::~While() {
+    g_current = static_cast<const Field*>(before_);
+}
+
 void SetSoon(bool on) {
     g_soon.store(on, std::memory_order_relaxed);
 }
@@ -224,6 +318,13 @@ static const Field* Current() {
 bool Distance(const float* p, float& distance) {
     const Field* field = Current();
     return field && Sample(*field, p, distance);
+}
+
+const void* Shape() {
+    return Current();
+}
+bool DistanceIn(const void* shape, const float* p, float& distance) {
+    return shape && Sample(*static_cast<const Field*>(shape), p, distance);
 }
 
 bool Distance(const float* p, float& distance, float* normal) {

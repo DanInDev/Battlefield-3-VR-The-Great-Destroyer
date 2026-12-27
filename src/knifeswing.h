@@ -195,6 +195,50 @@ inline bool Path(const State& s, unsigned long long now, const float at[3], floa
     return true;
 }
 
+// Back toward the body: a way within kBackDegrees of its backward (forward: its heading, level; neither needs to be of length 1).
+inline bool BackToBody(const float* forward, const float* velocity) {
+    if (!Finite3(forward) || !Finite3(velocity))
+        return false;
+    const float n = Length(forward), speed = Length(velocity);
+    if (!(n > 1e-3f) || !(speed > 1e-3f))
+        return false;
+    const float c = -(forward[0] * velocity[0] + forward[1] * velocity[1] + forward[2] * velocity[2]) / (n * speed);
+    return std::isfinite(c) && c > std::cos(kBackDegrees * 3.14159265f / 180.0f);
+}
+
+// A stab's return: the hand on its way back to the body, or back along the thrust just made (from a low stab it goes up, 45 to 66 degrees off backward). For what strikes in play
+// (knifestrike.h, knifereact.cpp): drawn back at 2 m/s past or through a man it struck three of them, one into the game's own takedown, his view taken by a scene he hadn't asked for
+// (2026-12-22, build 50). A thrust is the blade going point first; what goes back within kReturnDegrees of its opposite in the second after it is no slash. A wind-up isn't point first,
+// so the slash after one strikes.
+constexpr float kThrustOn = 0.4f, kThrustDegrees = 40.0f;  // m/s and more, within this of the blade's own way: a thrust
+constexpr float kThrustLeast = 0.08f;                      // m: a shorter one has no return
+constexpr float kReturnDegrees = 50.0f;
+constexpr uint64_t kReturnMs = 1000, kThrustGapMs = 250;   // after the thrust; a pause in it longer than that: another
+struct Thrust {
+    float went[3] = {};  // m, in the room
+    uint64_t at = 0, last = 0;
+};
+// Once a frame. forward: the body's heading, blade: guard to tip, both in the room as velocity is and of any length (null: not known).
+inline bool Returns(Thrust& t, uint64_t now, const float* forward, const float* blade, const float* velocity) {
+    const float dt = t.last && now > t.last ? 0.001f * static_cast<float>(now - t.last < 50 ? now - t.last : 50) : 0.0f;
+    t.last = now;
+    if (!Finite3(velocity))
+        return false;
+    const float speed = Length(velocity), went = Length(t.went), length = blade && Finite3(blade) ? Length(blade) : 0.0f;
+    const auto along = [&](const float* way) { return way[0] * velocity[0] + way[1] * velocity[1] + way[2] * velocity[2]; };
+    constexpr float kRad = 3.14159265f / 180.0f;
+    if (length > 1e-3f && speed >= kThrustOn && along(blade) > std::cos(kThrustDegrees * kRad) * speed * length) {
+        const bool on = t.at && now >= t.at && now - t.at <= kThrustGapMs && along(t.went) > 0.0f;
+        for (int i = 0; i < 3; ++i)
+            t.went[i] = (on ? t.went[i] : 0.0f) + velocity[i] * dt;
+        t.at = now;
+        return false;
+    }
+    if (forward && BackToBody(forward, velocity))
+        return true;
+    return t.at && now >= t.at && now - t.at <= kReturnMs && went >= kThrustLeast && speed > 1e-3f && along(t.went) < -std::cos(kReturnDegrees * kRad) * went * speed;
+}
+
 inline Out Step(State& s, const In& in) {
     Out o;
     const unsigned long long now = in.nowMs;
@@ -242,15 +286,7 @@ inline Out Step(State& s, const In& in) {
     } else {
         s.quiet = false;
     }
-    // Back toward the body: its way within kBackDegrees of the body's backward.
-    bool back = false;
-    if (in.body && Finite3(in.forward) && speed > 1e-3f) {
-        const float n = Length(in.forward);
-        if (n > 1e-3f) {
-            const float c = -(in.forward[0] * in.velocity[0] + in.forward[1] * in.velocity[1] + in.forward[2] * in.velocity[2]) / (n * speed);
-            back = std::isfinite(c) && c > std::cos(kBackDegrees * 3.14159265f / 180.0f);
-        }
-    }
+    const bool back = in.body && BackToBody(in.forward, in.velocity);
     // Into the holster: its way within kHipDegrees of the way to its middle, the hand within kHipNear of it (the put-back's reach).
     bool hipward = false;
     if (in.hip && Finite3(in.hipAt) && speed > 1e-3f) {

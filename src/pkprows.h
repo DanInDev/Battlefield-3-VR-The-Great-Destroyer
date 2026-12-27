@@ -16,6 +16,7 @@
 
 #include "handmag.h"
 #include "magposes.h"
+#include "sidelever.h"
 
 namespace pkprows {
 
@@ -54,26 +55,28 @@ inline constexpr float kBoxMin[3] = {-0.136f, -0.262f, 0.013f}, kBoxMax[3] = {0.
 // lifts it, the belt hanging and laid as its own reload has them, the feed (the piece across the tray, its middle), where the belt goes into the box (its
 // last piece's lower end), the pieces in their own bones' space (by bone: 0 to 3 standing, their tops nearer the feed; 4 across the tray, its left end the
 // one nearer the feed), its rounds' middle along z.
-inline constexpr handmag::BeltGun kBelt{{0.0708f, 0.6155f}, 93.0f * 3.14159265f / 180.0f, {0.0237f, 0.1088f, 0.3506f}, magposes::kPkpLidHold, magposes::kPkpLidFingers,
+inline constexpr handmag::BeltGun kBelt{{0.0708f, 0.6155f}, 93.0f * 3.14159265f / 180.0f, {0.0092f, 0.1273f, 0.3625f}, magposes::kPkpLidHold, magposes::kPkpLidFingers,
                                         magposes::kPkpBeltHanging, magposes::kPkpBeltLaid, {0.4884f, 1.0245f, 0.2538f}, magposes::kBeltPinchFingers, {-0.0200f, 0.0576f, 0.5557f},
                                         {-0.080f, -0.0606f, 0.554f},
                                         {{-0.0050f, -0.0887f, -0.0050f, -0.1041f}, {-0.0057f, -0.0795f, -0.0057f, -0.1110f}, {-0.0035f, -0.0681f, -0.0035f, -0.1006f},
                                          {-0.0044f, -0.0579f, -0.0044f, -0.0909f}, {0.0295f, -0.0516f, -0.0305f, -0.0516f}},
-                                        0.307f, {}, true, nullptr, true};  // (heldtest 7's pinch: its own hanging tip; what rides its cover goes up with it, no sight's
+                                        0.307f, {}, true, nullptr, true, 0.090f};  // (heldtest 7's pinch: its own hanging tip; what rides its cover goes up with it, no sight's
                                                                            // mount on it; numbered from the box)
 // Its box's way off and on, its own reload's (src/magposes/pkp_way.h, tools/boxway.cpp): off to the gun's right, its left end sliding level while its right end
 // tips down (turned 19.5 degrees by 8 cm), free 8.2 cm along, then right and down, turned 27.5; on from the right and below, swung up into its seat.
 inline constexpr handmag::BoxWay kWay{magposes::kPkpWayOff, static_cast<int>(std::size(magposes::kPkpWayOff)), magposes::kPkpWayFree, magposes::kPkpWayOn,
                                       static_cast<int>(std::size(magposes::kPkpWayOn))};
 // Its box by hand: no button, nothing knocks it out; taken anywhere along it (29 cm across the gun: from the fitted hold at its left end, grab (the fitted
-// hand's middle there), to its bail on its right end, grabTo; within 9 cm of grab the hand goes onto it as the fitted hold has it, further along it's held
+// hand's middle there), to its bail on its right end, grabTo: where the right hand's fitted hold, the left's mirrored about the middle of the two, has its
+// middle, 3 cm past the box's end with the fingers round its front by the bail (1.41 mm in it at most on both right gloves; mirrored about the box's own
+// middle the palm went 24 mm through the bail and the end wall); within 9 cm of grab the hand goes onto it as the fitted hold has it, further along it's held
 // where the hand took it: handmag), off and on along its way; the handle's knob on the right, 14.5 cm. (top: the box's top's middle under the gun; hook: its
 // front face's top; paddle: its back face's.)
-inline constexpr handmag::Gun kMag{.top = {0.0f, -0.0197f, 0.551f}, .grab = {0.1740f, -0.0817f, 0.5594f}, .paddle = {0.0f, -0.030f, 0.500f}, .hook = {0.0f, -0.020f, 0.600f},
+inline constexpr handmag::Gun kMag{.top = {0.0f, -0.0197f, 0.551f}, .grab = {0.1726f, -0.0844f, 0.5571f}, .paddle = {0.0f, -0.030f, 0.500f}, .hook = {0.0f, -0.020f, 0.600f},
                                    .mouth = -0.05f, .lever = {-0.0509f, 0.0180f, 0.4814f}, .leverTravel = 0.145f, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kPkpHold, .fingers = magposes::kPkpFingers, .button = false, .noKnock = true,
                                    .leverHold = magposes::kPkpLeverOverHold, .leverFingers = magposes::kPkpLeverOverFingers, .belt = &kBelt,
                                    .leverUnderHold = magposes::kPkpLeverUnderHold, .leverUnderFingers = magposes::kPkpLeverUnderFingers, .way = &kWay, .wide = true,
-                                   .grabTo = -0.136f};
+                                   .grabTo = -0.1666f, .rightLever = {sidelever::kPkp[0], sidelever::kPkp[1]}};
 
 }  // namespace pkprows

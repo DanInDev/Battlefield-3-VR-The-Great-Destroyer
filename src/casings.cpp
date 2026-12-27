@@ -1480,7 +1480,7 @@ void SetMode(int mode) {
         for (std::atomic<bool>& d : g_drawable)
             d = false;
     }
-    Log(mode == 2 ? "Casings: the mod's own (weapon.txt \"casings 2\"): thrown from the port of the gun in hand, lying a minute, drawn as the game's own"
+    Log(mode == 2 ? "Casings: the mod's own (weapon.txt \"casings 2\"): thrown from the port of the gun in hand, lying as long as any magazine, drawn as the game's own"
                   : "Casings: the mod's own off (weapon.txt \"casings %d\")",
         mode);
 }
@@ -1569,6 +1569,10 @@ void SetLoose(const loose::Result& r, const loose::Frame& f) {
 }
 
 void Update() {
+    static bool s_was = false;
+    if (Mode() != 2 && !s_was && !g_releaseWanted.load(std::memory_order_relaxed))
+        return;  // (off, and nothing left to let go of)
+    s_was = Mode() == 2;
     const uint32_t frame = g_frame.fetch_add(1, std::memory_order_relaxed) + 1;
     const ULONGLONG now = GetTickCount64();
     const int mode = g_mode.load(std::memory_order_relaxed);

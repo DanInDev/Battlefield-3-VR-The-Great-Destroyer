@@ -71,7 +71,7 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
         g_boltShotAt = now;
         Log("%s: a shot (%d loaded): %s", name, loaded, fired ? "the round a fired case in the chamber (work the bolt)" : "but the bolt wasn't locked on a round (the count's)");
     } else if (loaded > g_boltLoadedWas && g_seatedAt && now - g_seatedAt < kBoltSeatedByHandMs) {
-        // (A magazine seated by hand (the M40A5's, the SV-98's: m40a5rows.h, sv98rows.h): the chamber stays as it was, as the real gun's: a fresh
+        // (A magazine seated by hand (the M40A5's, the SV-98's: m40a5mprows.h, sv98rows.h): the chamber stays as it was, as the real gun's: a fresh
         // magazine under an empty chamber or a fired case feeds nothing till the bolt is worked.)
         Log("%s: a magazine seated by hand (%d loaded): the chamber as it was (work the bolt)", name, loaded);
     } else if (loaded > g_boltLoadedWas) {

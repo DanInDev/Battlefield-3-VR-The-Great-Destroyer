@@ -1518,6 +1518,16 @@ void Check20() {
           "the table: each gun's own numbers find its own row (the Stinger and the Javelin share theirs, the two M320s theirs)",
           "%d of %d rows with a gun sway, the Javelin's the Stinger's and the M320 under the M416's the M320's: %s%s", found, sway,
           shared == 2 ? "yes" : "NO", missed);
+    {
+        // Night Shift's M40A5 flies at 550 m/s with its silencer (its row's 490): the same row by its numbers; no other gun at a speed not its own.
+        const recoilguns::Row* m40 = recoilguns::ByName("M40A5");
+        int others = 0;
+        for (const recoilguns::Row& row : kRows)
+            others += &row != m40 && recoilguns::AlsoFlies(row, 550.0f) ? 1 : 0;
+        const bool ok = m40 && recoilguns::BySignature(m40->rate, 550.0f, m40->magazine, m40->pellets, m40->sig) == m40 &&
+                        recoilguns::BySignature(m40->rate, 551.0f, m40->magazine, m40->pellets, m40->sig) != m40 && others == 0;
+        Check("20", ok, "the table: the M40A5's numbers at 550 m/s (Night Shift's, silenced) find its row too, no other gun's", "others %d", others);
+    }
     int bodies = 0, byBody = 0;
     for (const recoilguns::Row& row : kRows)
         if (row.body)

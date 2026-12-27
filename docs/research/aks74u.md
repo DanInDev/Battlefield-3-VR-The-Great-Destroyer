@@ -37,6 +37,7 @@ One row in each per-gun table, no new mechanics code: the AKS-74u is an AK, and 
 
 - **Hold:** by its own palms above, either hand (the free-hands foundation: the hand that takes it is the trigger hand, the other holds the handguard at the left palm's place, mirrored for a left-hander).
 - **Magazine:** no button, X does nothing. The hand takes the seated one (grip or trigger on it) and rocks it off its front hook; a little over 5 cm down it is free. A fresh one from the belly goes home by itself within 10 cm of the well, rocked in 25 degrees as the AK family's. A fresh one swept into the old one's back edge at 1.3 m/s or more knocks it out (the tactical reload); slower, it only touches.
+- **The hand on the magazine** (since 2026-12-17): the game's own left hand at 3703 ms of the part-used reload, which holds the magazine in that one grip from 2.70 s (taking the seated one) to 3.94 s (the fresh one home at 3.86 s): the palm on its left side, the four fingers round its front edge, the thumb up behind its back edge with its tip just round it on the right, beside the magazine and not across it. As recorded that hand is up to 15.1 mm into the magazine; moved out of it (the palm's middle 20 mm further left, 8 higher and 17 forward, the hand turned 10 degrees) and its fingers opened, it is nowhere more than 1.28 mm into anything on the Marines' and Dima's hands, left and right (each right glove its own mesh), the PK-A and the Kobra on, over the whole rock out and way in. Of the hold before it (the fist behind the magazine, the thumb across its right side) the owner said "thumb looks really messed up"; of this one, "I do like the thumb placement". Every move in numbers in the head of `src\magposes\aks74u.h`. Not yet seen in the game.
 - **Bolt handle:** grip or trigger near the knob closes the game's own hand on it (over the top, as its empty reload has it), or a fist from below when the palm faces up. Drawn half of its 9.4 cm and let go, it chambers. Run dry, the trigger is stopped until a magazine is in and the handle has been drawn.
 - **No reload by the game, the trigger stopped at empty:** by its recoil row's body and shape (the hidden round, `ammo.cpp`).
 - **Recoil and buzz:** its own recorded kick (above); the buzz from its data (0.4, 0.6, 0.15 s).
@@ -74,3 +75,5 @@ gamesounds --sounds mag_out_aks74u --sounds mag_in_aks74u --sounds lever_aks74u 
 ```
 
 (`magfit` writes a `.start` file beside its header: not kept in `src`.)
+
+The magazine hold since 2026-12-17 is not the `magfit grip` line's: it is the game's own hand at 3703 ms of `build\survey\AKS74u_partial_gloves.bin`, moved out of the magazine and its fingers opened on all four hands at once, offline; the head of `src\magposes\aks74u.h` has every move.

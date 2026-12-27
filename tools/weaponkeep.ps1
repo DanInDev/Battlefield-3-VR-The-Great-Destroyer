@@ -16,7 +16,7 @@
 $wkLatin = [Text.Encoding]::GetEncoding(28591)  # (a byte a character: read and written back unchanged)
 # (filmtrigger and xhold act at every read with their line: a leftover one carried into each WkPut fired, or held X, again at every film write.)
 $wkOnce = @('burstnow', 'flashburst', 'sceneburst', 'refill', 'empty', 'rocketgame', 'turnby', 'filmtrigger', 'xhold', 'grenadethrow', 'grenadehand', 'grenadehold')
-$wkHands = @('standin', 'forcehand', 'forceheadless', 'm320test', 'groundprobe', 'heldtest', 'rockettest')
+$wkHands = @('standin', 'forcehand', 'forceheadless', 'm320test', 'groundprobe', 'heldtest', 'rockettest', 'fingersense')
 $wkFound = $null; $wkFoundLines = @(); $wkHandOver = $false; $wkBak = $null; $wkSet = @{}; $wkBackText = $null; $wkSaid = ''
 
 function WkKey([string]$line) { return (($line.Trim() -split '\s+')[0]).ToLowerInvariant() }

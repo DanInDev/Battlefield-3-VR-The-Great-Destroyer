@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img alt="Based on BF3 VR 0.1.16-prealpha" src="https://img.shields.io/badge/based%20on-0.1.16--prealpha-f5871f">
+  <img alt="Based on BF3 VR 0.2.2-prealpha" src="https://img.shields.io/badge/based%20on-0.2.2--prealpha-f5871f">
   <img alt="Together: pre-alpha" src="https://img.shields.io/badge/together-pre--alpha-f5871f">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-2b3035">
   <img alt="Headset: SteamVR" src="https://img.shields.io/badge/headset-SteamVR%20%2F%20OpenXR-2b3035">
@@ -75,7 +75,7 @@ Requires your own copy of Battlefield 3 on PC. The mod ships only its own code.
 
 ## Status
 
-**Pre-alpha: expect rough edges.** The campaign side is BF3 VR 0.1.16-prealpha as its author released it; god mode is on by
+**Pre-alpha: expect rough edges.** The campaign side is BF3 VR 0.2.2-prealpha as its author released it; god mode is on by
 default there, on purpose, for testing ([why](README-CAMPAIGN.md#pre-alpha-please-read)).
 
 | Campaign mission | In VR |

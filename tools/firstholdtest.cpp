@@ -1,6 +1,6 @@
 // A gun's first moments in the hands without a frozen frame (Uprising's run, 2026-12-02: one frame of 368 ms as the kit's AKS-74u came into the
 // hands after the stab; that second the scope's zoom compiled its shaders on the drawing thread, the Kobra's markings three more, and the gun's
-// shape was read from its file there too). weapon.txt "firsthold 1" turns the fix on (off without the line till a game session has proved it:
+// shape was read from its file there too). weapon.txt "firsthold 1" turns the fix on (on without a line since it was seen in the game, 2026-12-22:
 // docs/research/missions/uprising.md section 7.1). Measured here, without the game:
 //   x0  no firsthold line (the defaults, before anything turns them on): as before 2026-12-02, each Get compiles on its caller's thread (nothing
 //       kept, nothing counted, no warm-up running) and UseSoon reads the shape on the caller's thread (never pending)
@@ -19,6 +19,9 @@
 //   s7  the zoom with and without its own picture's macro: two codes, never mixed up
 //   s8  the drawing thread's work left for the AKS-74u's first hold and first shot (each shader object made from the cached code on a graphics
 //       device of this PC's): the time (SKIP without a device)
+//   s9  each asker's code is a copy of its own, the same byte for byte: Windows' blobs count their holders without a lock, and with the cache's own handed
+//       out (till 2026-12-22) two threads that took and let go of one at once could free it under the others (s6 crashed so, once in sixty runs); eight
+//       threads taking and letting go of one shader 5000 times each
 //   g1  a gun's shape the size of the largest (the Stinger's, 15.5 MB) asked for by gunshape::UseSoon: back at once (under 5 ms) with none yet,
 //       read on a thread of its own, there a moment later with its distances; asked again meanwhile, no second read. A try where only a time went
 //       over (the test's own thread put off by a loaded PC) is taken again under a new name, three times at most
@@ -29,7 +32,7 @@
 //       thread of its own even without a firsthold line, back at once with none yet, there a moment later (three tries as g1)
 //   x1  weapon.txt "firsthold 0" (shadercache::SetAhead, gunshape::SetSoon off): as before 2026-12-02, each Get compiles on its caller's thread
 //       every time (the same code, nothing kept, nothing counted), UseSoon reads on the caller's thread (never pending); on again, as above
-//   x2  the switch as the sources have it (src\skin.cpp, src\dllmain.cpp of the folder it is run from): off without a line, "firsthold" alone or
+//   x2  the switch as the sources have it (src\skin.cpp, src\dllmain.cpp of the folder it is run from): as "sceneends" says without a line, "firsthold" alone or
 //       "firsthold 1" on, the warm-up started only the first time the line turns it on, never at the mod's start (SKIP for sources older than the
 //       switch: main before this lane's merge)
 // Usage: firstholdtest   (the exit code is the number of failed checks)
@@ -167,7 +170,7 @@ bool WaitWarm(double limitMs) {
 std::wstring TempFolder() {
     wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);
-    std::wstring dir = std::wstring(temp) + L"firstholdtest\\";
+    std::wstring dir = std::wstring(temp) + L"firstholdtest_" + std::to_wstring(GetCurrentProcessId()) + L"\\";  // (two of it at once: two suites)
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir;
 }
@@ -433,6 +436,36 @@ void RowThreads() {
            "%d wrong, %d none; %d warmed + %d compiled here (8 distinct); %d ready, %d waited", wrong.load(), none.load(), c.warmed, c.compiled, c.ready, c.waited);
 }
 
+void RowOwnCopies() {
+    shadercache::ForgetForTests();
+    ID3DBlob* a = shadercache::Get(gunshaders::kCasings);
+    ID3DBlob* b = shadercache::Get(gunshaders::kCasings);
+    const bool own = a && b && a != b && a->GetBufferPointer() != b->GetBufferPointer() && Bytes(a) == Bytes(b);
+    const std::vector<uint8_t> code = a ? Bytes(a) : std::vector<uint8_t>();
+    if (a)
+        a->Release();
+    if (b)
+        b->Release();
+    std::atomic<int> wrong{0};
+    if (own) {  // (never with the cache's own handed out: it would crash here)
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 8; ++t)
+            threads.emplace_back([&wrong, &code] {
+                for (int i = 0; i < 5000; ++i) {
+                    ID3DBlob* mine = shadercache::Get(gunshaders::kCasings);
+                    wrong += !mine || mine->GetBufferSize() != code.size() || std::memcmp(mine->GetBufferPointer(), code.data(), code.size()) != 0;
+                    if (mine)
+                        mine->Release();
+                }
+            });
+        for (std::thread& t : threads)
+            t.join();
+    }
+    const shadercache::Counts c = shadercache::Count();
+    Report("s9", "each asker's code a copy of its own, taken and let go of by eight threads at once", own && wrong == 0 && c.compiled == 1 && c.ready == 40001,
+           "%s; %d of 40000 wrong; compiled %d time(s), ready %d", own ? "two copies" : "THE CACHE'S OWN", wrong.load(), c.compiled, c.ready);
+}
+
 void RowMacros() {
     shadercache::ForgetForTests();
     ID3DBlob* plain = shadercache::Get(gunshaders::kZoom);
@@ -446,7 +479,8 @@ void RowMacros() {
         own->Release();
 }
 
-void RowDevice() {
+// (Up to eight tries, each on a device of its own, while nothing but the time was over: as the shapes' below, the test's own thread put off by a loaded PC.)
+void RowDevice(int attempt = 1) {
     ID3D11Device* device = nullptr;
     D3D_FEATURE_LEVEL want = D3D_FEATURE_LEVEL_11_0, got{};
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, &want, 1, D3D11_SDK_VERSION, &device, &got, nullptr)) || !device) {
@@ -496,9 +530,11 @@ void RowDevice() {
     for (size_t i = 0; i < kCount; ++i)
         before += g_directMs[i];
     device->Release();
-    Report("s8", "the drawing thread's work left: each shader object made from the cached code (this PC's graphics card)",
-           failed == 0 && hold + shot < 50.0 && hold + shot < 0.25 * before, "%s; the first hold %.1f ms, the first shot %.1f ms (compiling them there took %.0f ms)",
-           list.c_str(), hold, shot, before);
+    const bool quick = hold + shot < 50.0 && hold + shot < 0.25 * before;
+    if (failed == 0 && !quick && attempt < 8)
+        return RowDevice(attempt + 1);
+    Report("s8", "the drawing thread's work left: each shader object made from the cached code (this PC's graphics card)", failed == 0 && quick,
+           "%s; the first hold %.1f ms, the first shot %.1f ms (compiling them there took %.0f ms); try %d", list.c_str(), hold, shot, before, attempt);
 }
 
 // ---- the shapes ----
@@ -707,7 +743,7 @@ void RowOwnersShape() {
 
 // x2: the switch as the sources of the folder run from have it.
 void RowSources() {
-    const char* what = "the switch in the sources: off without a line, on by \"firsthold\" or \"firsthold 1\", the warm-up only under it, none at the mod's start";
+    const char* what = "the switch in the sources: as \"sceneends\" says without a line, on by \"firsthold\" or \"firsthold 1\", the warm-up only under it, none at the mod's start";
     const std::string skin = ReadText("src\\skin.cpp"), dll = ReadText("src\\dllmain.cpp");
     if (skin.empty() || dll.empty()) {
         Skip("x2", what, "src\\skin.cpp or src\\dllmain.cpp not here (run from the project's folder or a lane's)");
@@ -717,20 +753,29 @@ void RowSources() {
         Skip("x2", what, "these sources have no firsthold switch (main before this lane's merge)");
         return;
     }
-    const bool off = skin.find("\n    int firstHold = 0;\n") != std::string::npos;
+    const auto count = [&](const char* text) {
+        size_t n = 0;
+        for (size_t at = skin.find(text); at != std::string::npos; at = skin.find(text, at + 1))
+            ++n;
+        return n;
+    };
+    // No line, and no file: "sceneends" says (on since 2026-12-22).
+    const bool on = skin.find("\n    int firstHold = -1;\n") != std::string::npos && count("SetFirstHold(firstHold < 0 ? FirstHoldByDefault() : firstHold != 0);") == 1 &&
+                    count("SetFirstHold(FirstHoldByDefault());") == 1 &&
+                    count("bool FirstHoldByDefault() { return sceneends::kFirstHoldToo && sceneendsrun::Default(sceneends::kFirstHold); }") == 1;
     const bool word = skin.find("weaponwords::WordAt(line, \"firsthold\")) {\n            firstHold = 1;\n            sscanf_s(fh + 9, \"%d\", &firstHold);\n") !=
                       std::string::npos;
     size_t warms = 0;
     for (size_t at = skin.find("shadercache::Warm("); at != std::string::npos; at = skin.find("shadercache::Warm(", at + 1))
         ++warms;
-    const size_t guard = skin.find("        if (firstHold && !s_warmed) {\n            s_warmed = true;\n            shadercache::Warm(gunshaders::kAll, ");
-    const size_t turned = skin.find("    if (shadercache::Ahead() != (firstHold != 0)) {\n        shadercache::SetAhead(firstHold != 0);\n        gunshape::SetSoon(firstHold != 0);\n");
+    const size_t guard = skin.find("    if (on && !s_warmed) {\n        s_warmed = true;\n        shadercache::Warm(gunshaders::kAll, ");
+    const size_t turned = skin.find("    if (shadercache::Ahead() == on)\n        return;\n    shadercache::SetAhead(on);\n    gunshape::SetSoon(on);\n");
     const bool underIt = guard != std::string::npos && turned != std::string::npos && guard > turned && guard - turned < 600;
     const bool dllNone = dll.find("shadercache::") == std::string::npos;
-    Report("x2", what, off && word && warms == 1 && underIt && dllNone,
-           "skin.cpp: off without a line %s, the word alone or 1 on %s, %zu warm-up call(s) (1 wanted), it under the switch's turning on %s; dllmain.cpp "
-           "without the cache %s",
-           off ? "yes" : "NO", word ? "yes" : "NO", warms, underIt ? "yes" : "NO", dllNone ? "yes" : "NO");
+    Report("x2", what, on && word && warms == 1 && underIt && dllNone,
+           "skin.cpp: with no line and with no file as \"sceneends\" says %s, the word alone or 1 on %s, %zu warm-up call(s) (1 wanted), it under the switch's "
+           "turning on %s; dllmain.cpp without the cache %s",
+           on ? "yes" : "NO", word ? "yes" : "NO", warms, underIt ? "yes" : "NO", dllNone ? "yes" : "NO");
 }
 
 }  // namespace
@@ -749,6 +794,7 @@ int main() {
     RowThreads();
     RowMacros();
     RowDevice();
+    RowOwnCopies();
     RowShapes();
     RowOwnersShape();
     RowSwitch();
