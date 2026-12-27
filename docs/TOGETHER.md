@@ -177,7 +177,8 @@ switches it off. Checked on the monitor with the test poses; in the headset the 
 | `servers` | (the join script adds yours) | the servers the mod goes into a VU client for; any other, it stays out |
 | `pose_port` | 47290 | the port on 127.0.0.1 the pose, the counts and the hits go over between the mod and the client Lua |
 | `first_person_fov` | 55 | the FOV multiplayer draws your arms and gun at (the world's is 48.5): the mod finds them by it (issue #11) |
-| `holsters` | 0 | 1: a grip pressed at the sling, the right hip, the left chest or a shoulder draws what the kit carries there by its key 1-4 (issue #57; the knife's key isn't known yet, the rifle doesn't hang on the sling yet) |
+| `wrist_panels` | 1 | the HUD by gesture: the wrist map, the ammo in a magazine you hold, the objectives at the brow; 0 the game's own HUD |
+| `holsters` | 1 | 1: a grip pressed at the sling, the right hip, the left chest or a shoulder draws what the kit carries there by its key 1-4 (issue #57; the knife's key isn't known yet, the rifle doesn't hang on the sling yet) |
 | `height` | 0 | your height in metres: the body's places and their reach fitted to it; 0 a 1.78 m body |
 | `camera_base`, `camera_offsets` | `1F84D78`, `50` | the render camera, the engine's own view block; `[camera]` is the campaign's and isn't used on a server |
 

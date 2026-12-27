@@ -17,7 +17,7 @@ struct Settings {
 
     // Vertical FOV the game renders with (BF3's FOV slider), used to tell the
     // compositor what each eye image covers.
-    float gameVerticalFovDeg = 55.0f;
+    float gameVerticalFovDeg = 75.0f;
 
     // Together mode ([together] first_person_fov): the FOV multiplayer draws the arms and gun at, whatever the world's is: 55, as
     // the campaign's (the game's own first-person batches say so, weapon.txt fpbatchlog, 2026-12-01; the world was at 48.5 there,
@@ -31,8 +31,8 @@ struct Settings {
     bool togetherHolsters = true;
     // [together] wrist_panels (#53, #92): the glance panels, each shown by its gesture: the minimap on the left wrist looked at, the ammo readout at a
     // magazine in hand looked into, the objectives' markers with a hand at the brow (wristdraw.h), and the rest of the HUD where it belongs (#100,
-    // worldmarks.h: people at the brow, hits on the enemy, points at the muzzle, the use prompt at its object). Off by default: nothing drawn.
-    bool togetherWristPanels = false;
+    // worldmarks.h: people at the brow, hits on the enemy, points at the muzzle, the use prompt at its object). On by default (the owner, 2026-12-27).
+    bool togetherWristPanels = true;
     bool togetherScoutLook = true;  // [together] scout_look (#91): with wrist_panels on, the hand at the brow shows the objectives; 0: it does nothing
     bool togetherGameHud = true;  // [together] game_hud: the wrist's minimap and the magazine's counter the game's own when on the picture (hudsafe.h)
     // [together] height: the player's height in metres, the body's places and their reach fitted to it (bodyzones::SizeFor); 0: the 1.78 m reference.
@@ -75,12 +75,12 @@ struct Settings {
     // Field of view the mod makes the game render with, in degrees, top to bottom and across
     // (the window is square); 0 = BF3's own (55 in the campaign, whatever the menu says). While
     // set, the headset image uses it instead of gameVerticalFovDeg (Delete toggles, PgUp/PgDn tune).
-    float renderFovDeg = 0.0f;
+    float renderFovDeg = 100.0f;
     float renderFovLastDeg = 90.0f;  // what Delete turns it back on at
 
     // The angle the eyes' level of detail is picked by, in degrees ([stereo] detail_fov). Drawn wider, the game picks coarser models and terrain for the same
     // thing at the same place; held at the angle it was at (100) it picks as it did. 0 = the angle the picture is drawn with.
-    float detailFovDeg = 0.0f;
+    float detailFovDeg = 100.0f;
 
     // The picture's sharpness held whatever its size ([stereo] pixels_per_tangent): pixels for each unit of the tangent of the angle from the picture's middle. Above 0,
     // renderFovDeg is made from [window] size at the start (2 atan(size / 2 / this)): a bigger picture is then a wider one, and its middle is the smaller picture pixel for
@@ -151,7 +151,7 @@ struct Settings {
     // folder_report, conflicts.h). 0 = the folder not looked through.
     bool folderReport = true;
     // Which way the gun model is swung to follow the hand (F1 flips it).
-    bool gunFlip = false;
+    bool gunFlip = true;
     // How far the controller's aim may stray from where the head looks, in degrees. BF3 only
     // draws what's in front of its aim, so further means more missing scenery.
     float maxAimOffsetDeg = 30.0f;
@@ -171,7 +171,7 @@ struct Settings {
     bool vdxrQuickExit = true;
 
     // Windowed mode: keep BF3's window this many pixels square (0 = leave it alone).
-    int windowSize = 1600;
+    int windowSize = 2900;
     // The window fitted to the monitor, borderless, in the shape of the picture it shows, the game told it's
     // still windowSize big (window.cpp); false = the window as big as the game draws ([window] fit).
     bool windowFit = true;
@@ -183,7 +183,7 @@ struct Settings {
 
     // Campaign: seconds a dead soldier's body stays before the game removes it (0 = the game's own,
     // 15 s for most soldiers).
-    float corpseSeconds = 0.0f;
+    float corpseSeconds = 600.0f;
     // Campaign, the game's dropped guns (pickups.h). How much of it is on: 2 = a hand can take one off the ground; 1 = the game's own pickup alone
     // (X held), with the mod's care of it (your own gun kept where it lies, the true rounds carried over, X held sending R only when there is
     // something to take); 0 = off, nothing of the game's hooked, X held as before. Seconds a dropped gun stays (0 = the game's own TimeToLive, 180 s
@@ -201,11 +201,11 @@ struct Settings {
 
     // The eyes' sun shadow maps' size ([world] shadowmap_resolution, scopeview.h): 0 = the game's own (2048 at its highest setting). With a picture drawn wider than
     // 100 degrees each map is spread over more ground; raised by as much, the shadows' edges stay as they were.
-    int shadowMapSize = 0;
+    int shadowMapSize = 2304;
 
     // The eyes' motion blur passes ([world] motion_blur_passes): 1 = as the game has them, 0 = switched off. Only for a game whose motion blur amount is 0 (the passes
     // then draw nothing that shows, and cost about 4.5 points of the graphics card's load).
-    int motionBlurPasses = 1;
+    int motionBlurPasses = 0;
 };
 
 // Cheat Engine style pointer chain: address = bf3.exe + base, then for each offset:

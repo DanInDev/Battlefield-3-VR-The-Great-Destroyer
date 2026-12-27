@@ -46,15 +46,15 @@ const char kDefaultIni[] =
     "\n"
     "[stereo]\n"
     "; Must match the FOV slider in BF3's video options.\n"
-    "game_vertical_fov=55\n"
+    "game_vertical_fov=75\n"
     "; Field of view the mod makes the game render with, in degrees (0 = the game's own).\n"
     "; Delete turns it on and off in game, Page Up / Page Down held half a second with the headset on change it (and bf3vr.player.ini keeps it\n"
     "; over this line).\n"
-    "render_fov=0\n"
+    "render_fov=100\n"
     "render_fov_last=90\n"
     "; The angle the level of detail is picked by, in degrees (0 = render_fov's). Hold it at 100 when render_fov is raised past 100\n"
     "; together with [window] size: far things then keep the detail they have at 100.\n"
-    "detail_fov=0\n"
+    "detail_fov=100\n"
     "; The picture's sharpness held whatever [window] size is: pixels for each unit of the tangent of the angle from the picture's\n"
     "; middle (2160 pixels over 100 degrees is 906.2271). Above 0, render_fov is worked out from [window] size at the start, so a\n"
     "; bigger size gives a wider picture, as sharp as before, and render_fov's own line is not used. 0 = render_fov as written.\n"
@@ -120,7 +120,7 @@ const char kDefaultIni[] =
     "; recenters the game's view too; 0 = only the right stick's held click and F9 do.\n"
     "follow_recenter=1\n"
     "; 1 = swing the gun model the other way (F1 in game) if it moves away from your hand.\n"
-    "gun_flip=0\n"
+    "gun_flip=1\n"
     "; How far (degrees) the aim may stray from where you look. BF3 only draws what's in front\n"
     "; of its aim, so a bigger value means more missing scenery at the edges of your view.\n"
     "max_aim_offset=30\n"
@@ -148,7 +148,7 @@ const char kDefaultIni[] =
     "; In windowed mode, keep BF3's window this many pixels square. Square gives the most view\n"
     "; top to bottom; bigger is sharper in the headset. It may be bigger than the monitor.\n"
     "; 0 = leave the window alone.\n"
-    "size=1600\n"
+    "size=2900\n"
     "; 1 = the window fills the monitor (borderless, in the shape of the picture it shows) and the game still\n"
     "; draws at size for the headset, scaled into it: the desktop, Discord and window captures show the whole\n"
     "; picture. 0 = the window is as big as the game draws, bigger than most monitors (the desktop shows its\n"
@@ -165,7 +165,7 @@ const char kDefaultIni[] =
     "\n"
     "[world]\n"
     "; Campaign: seconds a dead soldier's body stays (0 = the game's own, 15 for most soldiers).\n"
-    "corpse_seconds=0\n"
+    "corpse_seconds=600\n"
     "; Campaign: seconds a dropped gun stays (0 = the game's own, 180 for a soldier's; -1 = never, the nearest 48 kept).\n"
     "pickup_seconds=0\n"
     "; 1 = a dropped gun at the end of its time goes only while nobody looks at it.\n"
@@ -178,10 +178,10 @@ const char kDefaultIni[] =
     "frame_memory_mb=64\n"
     "; The sun's shadow maps' size for the headset's picture, 512 to 8192 (0 = the game's own: 2048 at its highest setting). A picture\n"
     "; drawn wider than 100 degrees spreads each shadow map over more ground; raise this by as much and shadow edges stay as sharp.\n"
-    "shadowmap_resolution=0\n"
+    "shadowmap_resolution=2304\n"
     "; The game's motion blur passes for the headset's picture: 1 = as the game has them, 0 = off. Set 0 only if the game's motion blur\n"
     "; amount is 0 (video options): the passes then draw nothing that shows and cost about 4.5 points of the graphics card's load.\n"
-    "motion_blur_passes=1\n"
+    "motion_blur_passes=0\n"
     "\n"
     "[fov]\n"
     "; BF3's FOV setting, found by the FOV finder (Home in game), so it can go past the menu's 90.\n"
@@ -357,11 +357,11 @@ void Load(HMODULE self) {
     s.followRecenter = ReadBool(L"controllers", L"follow_recenter", s.followRecenter);
     s.folderReport = ReadBool(L"general", L"folder_report", s.folderReport);
     s.turnSpeed = ReadFloat(L"controllers", L"turn_speed", s.turnSpeed);
-    s.gunFlip = ReadBool(L"controllers", L"gun_flip", false);
+    s.gunFlip = ReadBool(L"controllers", L"gun_flip", s.gunFlip);
     s.maxAimOffsetDeg = ReadFloat(L"controllers", L"max_aim_offset", s.maxAimOffsetDeg);
     s.viewLag = std::clamp(static_cast<int>(ReadFloat(L"controllers", L"view_lag", 0.0f)), 0, 2);
     s.poseLag = std::clamp(static_cast<int>(ReadFloat(L"stereo", L"pose_lag", 1.0f)), 0, 3);
-    s.corpseSeconds = std::max(ReadFloat(L"world", L"corpse_seconds", 0.0f), 0.0f);
+    s.corpseSeconds = std::max(ReadFloat(L"world", L"corpse_seconds", s.corpseSeconds), 0.0f);
     // A dropped gun's seconds, and the player's own: anything under 0 is never (-1), the rest at most 100000; a number that isn't one, the default.
     s.pickupSeconds = ReadFloat(L"world", L"pickup_seconds", 0.0f);
     s.pickupSeconds = !std::isfinite(s.pickupSeconds) ? 0.0f : s.pickupSeconds < 0.0f ? -1.0f : std::min(s.pickupSeconds, 100000.0f);
