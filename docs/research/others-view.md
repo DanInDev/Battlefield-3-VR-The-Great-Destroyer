@@ -48,3 +48,7 @@ The same way is open for the slide or bolt (158: one number more on the pose lin
 2. The slide or bolt pulled by hand (bone 158).
 3. The real crouch's depth: the hips lowered and the knees bent (leg IK, as the arms').
 4. The gun held in the left hand.
+
+**`soldier.authoritativeYaw` on the client is the spawn's** (bench, 2026-12-28, the player's own soldier and VR_Stand): 0.522 and 3.664 through walking and half and
+quarter turns while `soldier.worldTransform` turned with the aim. Take a soldier's facing from `worldTransform.forward`. bfvr-sync posed arms and guns by the frozen
+one until 0.2.46: right at the spawn's facing, up to 143 degrees off the body after a turn.

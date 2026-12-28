@@ -77,18 +77,18 @@ std::vector<Outline> Outlines() {
     {
         // The garage's pillar: 60 cm across, its corners cut (faces 0 0 -1 / -0.730 0 -0.684 / -1 0 0 here), the cut about as wide as a palm.
         Outline q{"the pillar's cut corner"};
-        q.world.of = {Pillar(0, 0, {{0, 0.30f}, {46.9f, 0.373f}, {90, 0.30f}, {135, 0.373f}, {180, 0.30f}, {225, 0.373f}, {270, 0.30f}, {313.1f, 0.373f}})};
+        q.world.of = {Pillar(0, 0, {{0.0f, 0.30f}, {46.9f, 0.373f}, {90.0f, 0.30f}, {135.0f, 0.373f}, {180.0f, 0.30f}, {225.0f, 0.373f}, {270.0f, 0.30f}, {313.1f, 0.373f}})};
         // (Where the lines meet: worked out below from the sides.)
         o.push_back(q);
     }
     {
         Outline q{"a square corner"};
-        q.world.of = {Pillar(0, 0, {{0, 0.45f}, {90, 0.45f}, {180, 0.45f}, {270, 0.45f}})};
+        q.world.of = {Pillar(0, 0, {{0.0f, 0.45f}, {90.0f, 0.45f}, {180.0f, 0.45f}, {270.0f, 0.45f}})};
         o.push_back(q);
     }
     {
         Outline q{"a door's edge, 4 cm"};
-        q.world.of = {Pillar(-0.5f, 0, {{0, 0.02f}, {90, 0.5f}, {180, 0.02f}, {270, 0.5f}})};
+        q.world.of = {Pillar(-0.5f, 0, {{0.0f, 0.02f}, {90.0f, 0.5f}, {180.0f, 0.02f}, {270.0f, 0.5f}})};
         q.deepest = 0.03f;
         o.push_back(q);
     }
@@ -727,7 +727,7 @@ std::vector<Walk> Walks() {
     };
     World wall, pillar, door, ahead, floor, corner, crates, far_;
     wall.of = {Half(0, 0, 0, 0, 0, -1)};
-    pillar.of = {Pillar(0, 0, {{0, 0.30f}, {46.9f, 0.373f}, {90, 0.30f}, {135, 0.373f}, {180, 0.30f}, {225, 0.373f}, {270, 0.30f}, {313.1f, 0.373f}})};
+    pillar.of = {Pillar(0, 0, {{0.0f, 0.30f}, {46.9f, 0.373f}, {90.0f, 0.30f}, {135.0f, 0.373f}, {180.0f, 0.30f}, {225.0f, 0.373f}, {270.0f, 0.30f}, {313.1f, 0.373f}})};
     door.of = {BoxAt(0.06f, 0, 1.0f, 0.06f, 2.0f, 1.0f)};
     ahead.of = {Half(0, 0, 0, -1, 0, 0)};
     floor.of = {Half(0, 0, 0, 0, 1, 0)};
@@ -1099,8 +1099,8 @@ void Onto() {
                         p.hisFloor = true;
                     } else {
                         const auto pillar = [&](float more) {
-                            return kind ? Pillar(0, 0, {{0, 0.45f + more}, {90, 0.45f + more}, {180, 0.45f + more}, {270, 0.45f + more}})
-                                        : Pillar(0, 0, {{0, 0.45f + more}, {46.9f, 0.58f + more}, {90, 0.45f + more}, {180, 0.45f + more}, {270, 0.45f + more}});
+                            return kind ? Pillar(0, 0, {{0.0f, 0.45f + more}, {90.0f, 0.45f + more}, {180.0f, 0.45f + more}, {270.0f, 0.45f + more}})
+                                        : Pillar(0, 0, {{0.0f, 0.45f + more}, {46.9f, 0.58f + more}, {90.0f, 0.45f + more}, {180.0f, 0.45f + more}, {270.0f, 0.45f + more}});
                         };
                         p.world.of = {pillar(0.0f)}, drawn.of = {pillar(by)};
                     }

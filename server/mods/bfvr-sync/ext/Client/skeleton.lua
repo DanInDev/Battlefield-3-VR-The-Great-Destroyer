@@ -101,11 +101,12 @@ local function same(a, b)
 end
 
 -- Bones whose place under their parent never changes (their length): read once a soldier and again every `kLengthFrames`, their
--- turn every frame. Not the root, AITrajectory, the hips, the gun or the camera bone: those move under their parents.
+-- turn every frame. Not the root, AITrajectory, the hips, the gun or the camera bone: those move under their parents; nor the lower spine (5), which
+-- leanBody moves.
 S.fast = true
 local kLengthFrames = 120
 local constantLength = {}
-for _, b in ipairs({ 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 43, 44, 45, 120, 121, 122, 123, 124, 125, 126 }) do
+for _, b in ipairs({ 6, 7, 8, 9, 10, 11, 12, 13, 14, 43, 44, 45, 120, 121, 122, 123, 124, 125, 126 }) do
 	constantLength[b] = true
 end
 local frame = 0
@@ -405,6 +406,190 @@ local function chainOf(top, bottom)
 	return list
 end
 
+-- The elbow's side of a natural arm (#21, #66), as a direction in the body's axes: down, a little out to its own side and back; back most of all
+-- for a hand hanging or at the hip, further out as the hand rises over the shoulder. Until 2026-12-28 the elbow kept to the side the soldier's own
+-- animation had it on: the rifle hold's raised right elbow, whatever the VR player's hands did, and its sway.
+-- up, ahead: the unit direction from the shoulder to the hand. The answer's out (to the arm's own side), up and ahead.
+function S.elbowSide(up)
+	local rise, low = math.max(0, up), math.max(0, -up)
+	return 0.35 + 0.35 * rise, -(1 - 0.5 * rise - 0.5 * low), -(0.3 + 0.9 * low)
+end
+
+S.elbowLag = 0.07 -- s: the elbow's side follows through this
+
+-- That side for the arm now, at right angles to the unit (world) direction d, eased from the last frame's so the elbow never snaps where the side is ill
+-- defined (the hand straight along it). state: the pose's own, one per arm. Plain numbers all through, as armFast: two arms a frame for every player.
+local function elbowPole(state, dt, f, out, dx, dy, dz)
+	local L, U, F = f.left, f.up, f.forward
+	local o, u, a = S.elbowSide(dx * U.x + dy * U.y + dz * U.z)
+	o = o * out
+	local wx, wy, wz = L.x * o + U.x * u + F.x * a, L.y * o + U.y * u + F.y * a, L.z * o + U.z * u + F.z * a
+	local along = wx * dx + wy * dy + wz * dz
+	wx, wy, wz = wx - dx * along, wy - dy * along, wz - dz * along
+	local n = math.sqrt(wx * wx + wy * wy + wz * wz)
+	local sure = math.min(1, n / 0.4)
+	if n < 1e-6 then
+		wx, wy, wz, n = -dy, dx, 0, math.max(1e-6, math.sqrt(dx * dx + dy * dy))
+	end
+	wx, wy, wz = wx / n, wy / n, wz / n
+	local was = state.pole
+	if was == nil then
+		was = Q.v(0, 0, 0)
+		state.pole = was
+	else
+		local x, y, z = L.x * was.x + U.x * was.y + F.x * was.z, L.y * was.x + U.y * was.y + F.y * was.z, L.z * was.x + U.z * was.y + F.z * was.z
+		along = x * dx + y * dy + z * dz
+		x, y, z = x - dx * along, y - dy * along, z - dz * along
+		n = math.sqrt(x * x + y * y + z * z)
+		if n > 1e-6 then
+			local k = (1 - math.exp(-dt / S.elbowLag)) * sure
+			x, y, z = x / n, y / n, z / n
+			x, y, z = x + (wx - x) * k, y + (wy - y) * k, z + (wz - z) * k
+			n = math.sqrt(x * x + y * y + z * z)
+			if n > 1e-3 then
+				wx, wy, wz = x / n, y / n, z / n
+			end
+		end
+	end
+	was.x, was.y, was.z = wx * L.x + wy * L.y + wz * L.z, wx * U.x + wy * U.y + wz * U.z, wx * F.x + wy * F.y + wz * F.z
+	return wx, wy, wz
+end
+
+-- o = the turn of a bone and its joint's hinge together: direction a with hinge n onto direction b with hinge m (each pair unit and at right angles).
+local function hingeInto(o, ax, ay, az, nx, ny, nz, bx, by, bz, mx, my, mz)
+	local cx, cy, cz = ay * nz - az * ny, az * nx - ax * nz, ax * ny - ay * nx
+	local ex, ey, ez = by * mz - bz * my, bz * mx - bx * mz, bx * my - by * mx
+	local xx, xy, xz = bx * ax + mx * nx + ex * cx, bx * ay + mx * ny + ex * cy, bx * az + mx * nz + ex * cz -- (the turn's matrix, row by row)
+	local yx, yy, yz = by * ax + my * nx + ey * cx, by * ay + my * ny + ey * cy, by * az + my * nz + ey * cz
+	local zx, zy, zz = bz * ax + mz * nx + ez * cx, bz * ay + mz * ny + ez * cy, bz * az + mz * nz + ez * cz
+	local x, y, z, w
+	if xx + yy + zz > 0 then
+		x, y, z, w = zy - yz, xz - zx, yx - xy, 1 + xx + yy + zz
+	elseif xx > yy and xx > zz then
+		x, y, z, w = 1 + xx - yy - zz, yx + xy, xz + zx, zy - yz
+	elseif yy > zz then
+		x, y, z, w = yx + xy, 1 + yy - xx - zz, zy + yz, xz - zx
+	else
+		x, y, z, w = xz + zx, zy + yz, 1 + zz - xx - yy, yx - xy
+	end
+	local n = 1 / math.max(1e-9, math.sqrt(x * x + y * y + z * z + w * w))
+	o.x, o.y, o.z, o.w = x * n, y * n, z * n, w * n
+	return o
+end
+
+-- o = from a to b by k, the shorter way (o may be b)
+local function nlerpInto(o, a, b, k)
+	local sign = (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) < 0 and -1 or 1
+	local x, y, z, w = a.x + (sign * b.x - a.x) * k, a.y + (sign * b.y - a.y) * k, a.z + (sign * b.z - a.z) * k, a.w + (sign * b.w - a.w) * k
+	local n = 1 / math.max(1e-9, math.sqrt(x * x + y * y + z * z + w * w))
+	o.x, o.y, o.z, o.w = x * n, y * n, z * n, w * n
+	return o
+end
+
+-- The arm bent to a natural elbow: the hand to `target` as arm() puts it, the elbow on elbowPole's side, both bones turned with the elbow's hinge (the
+-- shortest turn alone bent the forearm sideways out of its joint), and the hand's twist shared out along the forearm's roll bones.
+local natural = { q1 = Q.identity(), q2 = Q.identity(), s1 = Q.identity(), s2 = Q.identity(), rel = Q.identity(), roll = Q.identity(), none = Q.identity() }
+local function armNatural(soldier, ragdoll, m, ua, fa, h, target, turn, state, dt, f, out, floor)
+	local S0, E0, H0 = m[ua].t, m[fa].t, m[h].t
+	local ux, uy, uz = E0.x - S0.x, E0.y - S0.y, E0.z - S0.z
+	local fx, fy, fz = H0.x - E0.x, H0.y - E0.y, H0.z - E0.z
+	local a, b = math.sqrt(ux * ux + uy * uy + uz * uz), math.sqrt(fx * fx + fy * fy + fz * fz)
+	if a < 0.01 or b < 0.01 then
+		return false
+	end
+	ux, uy, uz, fx, fy, fz = ux / a, uy / a, uz / a, fx / b, fy / b, fz / b
+	local dx, dy, dz = target.x - S0.x, target.y - S0.y, target.z - S0.z
+	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if d > 1e-6 then
+		dx, dy, dz = dx / d, dy / d, dz / d
+	else
+		dx, dy, dz = 0, -1, 0
+	end
+	-- (the last 4% of the reach taken up gently: near straight a millimetre at the hand moved the elbow a centimetre)
+	local soft, rest = (a + b) * 0.96, (a + b) * 0.039
+	if d > soft then
+		d = soft + rest * (1 - math.exp((soft - d) / rest))
+	end
+	d = math.max(math.abs(a - b) + 0.01, d)
+	local px, py, pz = elbowPole(state, dt, f, out, dx, dy, dz)
+	local along = (a * a - b * b + d * d) / (2 * d)
+	local up = math.sqrt(math.max(0, a * a - along * along))
+	-- (lying down the elbows go out along the ground, not into it)
+	local g = math.sqrt(math.max(0, 1 - dy * dy))
+	if up > 0.01 and g > 0.05 then
+		local least = (floor + 0.06 - S0.y - dy * along) / (up * g)
+		local ox, oy, oz = -dx * dy / g, g, -dz * dy / g -- (straight up, at right angles to the hand's direction)
+		if px * ox + py * oy + pz * oz < least then
+			least = math.min(1, least)
+			local sx, sy, sz = oy * dz - oz * dy, oz * dx - ox * dz, ox * dy - oy * dx
+			local side = math.sqrt(1 - least * least)
+			if (sx * f.left.x + sy * f.left.y + sz * f.left.z) * out < 0 then
+				side = -side
+			end
+			px, py, pz = ox * least + sx * side, oy * least + sy * side, oz * least + sz * side
+		end
+	end
+	local ex, ey, ez = dx * along + px * up, dy * along + py * up, dz * along + pz * up -- the new elbow, from the shoulder
+	local vx, vy, vz = ex / a, ey / a, ez / a -- the upper arm's new way, and the forearm's
+	local gx, gy, gz = (dx * d - ex) / b, (dy * d - ey) / b, (dz * d - ez) / b
+	-- both bones turned with the hinge where the animated arm is bent enough to have one, the shortest way where it's straight, between them a blend
+	local q1, q2 = natural.q1, natural.q2
+	local nx, ny, nz = uy * fz - uz * fy, uz * fx - ux * fz, ux * fy - uy * fx
+	local bent = math.sqrt(nx * nx + ny * ny + nz * nz)
+	local w = math.max(0, math.min(1, (bent - 0.08) / 0.2))
+	if w > 0 then
+		nx, ny, nz = nx / bent, ny / bent, nz / bent
+		local mx, my, mz = py * dz - pz * dy, pz * dx - px * dz, px * dy - py * dx
+		hingeInto(q1, ux, uy, uz, nx, ny, nz, vx, vy, vz, mx, my, mz)
+		hingeInto(q2, fx, fy, fz, nx, ny, nz, gx, gy, gz, mx, my, mz)
+	end
+	if w < 1 then
+		local s1 = fromToInto(natural.s1, ux, uy, uz, vx, vy, vz)
+		local x, y, z = rotate3(s1, fx, fy, fz)
+		local s2 = mulInto(natural.s2, fromToInto(natural.rel, x, y, z, gx, gy, gz), s1)
+		nlerpInto(q1, s1, w > 0 and q1 or s1, w)
+		nlerpInto(q2, s2, w > 0 and q2 or s2, w)
+	end
+	local handTurn = turn or natural.none
+	-- the hand's twist about the forearm against the forearm's own: past 120 degrees it fades out again, so it never flips over at 180
+	local tmp, want, prev, loc = scratch.tmp, scratch.want, scratch.prev, scratch.loc
+	tmp.x, tmp.y, tmp.z, tmp.w = -q2.x, -q2.y, -q2.z, q2.w
+	local rel = mulInto(natural.rel, handTurn, tmp)
+	local twist = 2 * math.atan(rel.x * gx + rel.y * gy + rel.z * gz, rel.w)
+	twist = twist > math.pi and twist - 2 * math.pi or (twist < -math.pi and twist + 2 * math.pi or twist)
+	if math.abs(twist) > 2 * math.pi / 3 then
+		twist = (twist > 0 and 1 or -1) * (math.pi - math.abs(twist)) * 2
+	end
+	local chain = chainOf(ua, h)
+	local first = 1
+	while chain[first] ~= fa do
+		first = first + 1
+	end
+	copyInto(prev, m[parents[ua]].r)
+	for i, bone in ipairs(chain) do
+		local e = m[bone]
+		if bone == ua then
+			mulInto(want, q1, e.r)
+		elseif bone == fa then
+			mulInto(want, q2, e.r)
+		elseif bone == h then
+			mulInto(want, handTurn, e.r)
+		elseif i > first then
+			mulInto(tmp, q2, e.r)
+			mulInto(want, axisAngleInto(natural.roll, gx, gy, gz, twist * (i - first) / (#chain - first)), tmp)
+		else
+			mulInto(want, prev, e.loc.r)
+		end
+		if i >= first or bone == ua then
+			write(soldier, ragdoll, bone, conjMulInto(loc, prev, want), e.loc.t, e.loc.s)
+		end
+		copyInto(prev, want)
+	end
+	local moved = scratch.moved
+	moved.x, moved.y, moved.z = S0.x + dx * d - H0.x, S0.y + dy * d - H0.y, S0.z + dz * d - H0.z
+	return true, moved
+end
+
 -- Fast mode's two-bone IK: arm()'s maths with no tables made per frame. Returns ok and the hand's move (scratch.moved, valid
 -- until the next call).
 local function armFast(soldier, ragdoll, m, ua, fa, h, target, turn)
@@ -701,21 +886,41 @@ function S.checkSummary(side)
 	return text
 end
 
--- Is `bone` below `ancestor` in the skeleton?
+-- Is `bone` below `ancestor` in the skeleton? (remembered: asked for every bone read, several times a frame)
+local belowKept = {}
 local function below(bone, ancestor)
-	local b = parents[bone]
-	while b ~= nil and b >= 0 do
-		if b == ancestor then
-			return true
+	local key = bone * 1000 + ancestor
+	local known = belowKept[key]
+	if known == nil then
+		known = false
+		local b = parents[bone]
+		while b ~= nil and b >= 0 and not known do
+			known, b = b == ancestor, parents[b]
 		end
-		b = parents[b]
+		belowKept[key] = known
 	end
-	return false
+	return known
 end
 
 local function nlerp(a, b, k)
 	local sign = (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) < 0 and -1 or 1
 	return Q.normalize(Q.new(a.x + (sign * b.x - a.x) * k, a.y + (sign * b.y - a.y) * k, a.z + (sign * b.z - a.z) * k, a.w + (sign * b.w - a.w) * k))
+end
+
+-- A read bone turned by q (world) about the place p and moved by `by` (nil: not), in its own tables (dozens a frame: nothing made).
+local function carry(e, p, q, by)
+	local t, r = e.t, e.r
+	local px, py, pz = p.x, p.y, p.z
+	local x, y, z = rotate3(q, t.x - px, t.y - py, t.z - pz)
+	if by ~= nil then
+		x, y, z = x + by.x, y + by.y, z + by.z
+	end
+	t.x, t.y, t.z = px + x, py + y, pz + z
+	local ax, ay, az, aw, bx, by, bz, bw = q.x, q.y, q.z, q.w, r.x, r.y, r.z, r.w
+	x, y, z = aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw
+	local w = aw * bw - ax * bx - ay * by - az * bz
+	local n = 1 / math.sqrt(x * x + y * y + z * z + w * w)
+	r.x, r.y, r.z, r.w = x * n, y * n, z * n, w * n
 end
 
 -- The lean: the lower spine turned so the eye moves by `offset` (world, flat); every bone above it in `m` is carried along, so
@@ -724,7 +929,10 @@ end
 -- the spine's own idle sway, the walk's roll) follows the animation through the calm's lag, as the eye and head do (calmFactor), so the
 -- torso stays steady and still crouches, goes prone and turns with the body (the body frame turns with the soldier's yaw, never lagged).
 -- Returns whether it leaned.
-local function leanBody(soldier, ragdoll, m, offset, f, calmState, ck)
+-- steady: the lower spine's place over the feet follows through the same lag, at most S.sway off (#66, 2026-12-28: the animated hips jumped 0.8 mm a frame
+-- standing still and 1.5 in the walk's sway, and the shoulders and elbows with them, while the hands were steady already).
+S.sway = 0.03 -- m
+local function leanBody(soldier, ragdoll, m, offset, f, calmState, ck, steady)
 	local spine = S.ids.spine
 	if m[spine] == nil or m[parents[spine]] == nil then
 		return false
@@ -742,19 +950,76 @@ local function leanBody(soldier, ragdoll, m, offset, f, calmState, ck)
 		return false
 	end
 	q = q or Q.identity()
-	local p = m[spine].t
+	local p, place, by = m[spine].t, m[spine].loc.t, nil
+	if steady and ck ~= nil and ck < 1 then
+		local feet = soldier.worldTransform.trans
+		local rel = Q.sub(p, Q.v(feet.x, feet.y, feet.z))
+		local now = Q.v(Q.dot(rel, f.left), Q.dot(rel, f.up), Q.dot(rel, f.forward))
+		local off = calmState.spineAt ~= nil and Q.scale(Q.sub(calmState.spineAt, now), 1 - ck) or Q.v(0, 0, 0)
+		local far = Q.length(off)
+		if far > S.sway then
+			off = Q.scale(off, S.sway / far)
+		end
+		calmState.spineAt = Q.add(now, off)
+		by = Q.add(Q.add(Q.scale(f.left, off.x), Q.scale(f.up, off.y)), Q.scale(f.forward, off.z))
+		place = Q.add(place, Q.rotate(Q.conj(m[parents[spine]].r), by))
+	end
 	if leaning then
 		local toEye = Q.rotate(q, Q.sub(m[S.ids.camera].t, p))
 		q = Q.mul(Q.fromTo(toEye, Q.add(toEye, offset)), q)
 	end
-	write(soldier, ragdoll, spine, Q.mul(Q.conj(m[parents[spine]].r), Q.mul(q, m[spine].r)), m[spine].loc.t, m[spine].loc.s)
+	write(soldier, ragdoll, spine, Q.mul(Q.conj(m[parents[spine]].r), Q.mul(q, m[spine].r)), place, m[spine].loc.s)
+	p = Q.v(p.x, p.y, p.z) -- (the spine's own place moves in the loop)
 	for bone, e in pairs(m) do
 		if bone == spine or below(bone, spine) then
-			e.t = Q.add(p, Q.rotate(q, Q.sub(e.t, p)))
-			e.r = Q.normalize(Q.mul(q, e.r))
+			carry(e, p, q, by)
 		end
 	end
 	return leaning
+end
+
+-- Everything read of the body from `bone` up turned by q (world) about the bone's own place: the bone written, those above it carried in m.
+local function turnFrom(soldier, ragdoll, m, bone, q)
+	local at = m[bone].t
+	local p = Q.v(at.x, at.y, at.z)
+	write(soldier, ragdoll, bone, Q.mul(Q.conj(m[parents[bone]].r), Q.mul(q, m[bone].r)), m[bone].loc.t, m[bone].loc.s)
+	for b, e in pairs(m) do
+		if b == bone or below(b, bone) then
+			carry(e, p, q)
+		end
+	end
+end
+
+-- The shoulders (#21, #66): the upper spine and the two collar bones follow the animation through the calm's lag as the lower spine does (theirs moved
+-- the elbows by a millimetre a frame while the hands stood still), and the line across the shoulders turns at most S.blade off square to the body: the
+-- rifle hold's bladed stance put the right shoulder far back and the left far forward of a VR player's.
+S.blade = math.rad(15)
+local function settleShoulders(soldier, ragdoll, m, f, calmState, ck)
+	local ids = S.ids
+	local body = Q.axisAngle(0, 1, 0, math.atan(f.forward.x, f.forward.z))
+	local kept = calmState.upper or {}
+	calmState.upper = kept
+	local head = m[ids.head] ~= nil and Q.ofQuat(m[ids.head].r) or nil -- (the look stays where it was: the VR player's own turn goes on top of it)
+	for _, bone in ipairs({ ids.spine2, parents[ids.rightarm], parents[ids.leftarm] }) do
+		if m[bone] ~= nil and (bone == ids.spine2 or below(bone, ids.spine2)) then
+			local inBody = Q.normalize(Q.mul(Q.conj(body), m[bone].r))
+			local now = kept[bone] ~= nil and nlerp(kept[bone], inBody, ck) or inBody
+			kept[bone] = now
+			local q = Q.mul(Q.mul(body, now), Q.conj(m[bone].r))
+			if bone == ids.spine2 and m[ids.rightarm] ~= nil and m[ids.leftarm] ~= nil then
+				local across = Q.rotate(q, Q.sub(m[ids.leftarm].t, m[ids.rightarm].t))
+				local yaw = math.atan(Q.dot(across, f.forward), Q.dot(across, f.left)) -- (the left shoulder ahead: positive)
+				local off = yaw - math.max(-S.blade, math.min(S.blade, yaw))
+				if math.abs(yaw) < math.pi / 2 and off ~= 0 then
+					q = Q.mul(Q.axisAngle(0, 1, 0, off), q)
+				end
+			end
+			turnFrom(soldier, ragdoll, m, bone, Q.normalize(q))
+		end
+	end
+	if head ~= nil then
+		m[ids.head].r = head
+	end
 end
 
 -- The gun bone moved with the right hand (when it doesn't hang below it): its world turn kept, its place moved as far as the hand.
@@ -786,18 +1051,19 @@ end
 -- positions (2026-12-01: hips 0.9 m and the head 1.49 m above the feet, CameraJoint 0.10 m from the camera). The body frame of a
 -- soldier: up, its aim's flat forward (yaw = atan2(dz, dx) - pi/2, as the game syncs it for every soldier) and left = up x forward
 -- (the soldier transform's own left row, checked).
-local function frameOf(soldier, byTransform)
+--
+-- Since 2026-12-28 the forward is the transform's own forward row for everyone, not soldier.authoritativeYaw: on the client that one keeps the value of the
+-- spawn (bench: 3.664 through half and quarter turns, walking and not, while the transform turned), so after a turn the arms and the gun were posed the old way
+-- round and the elbows and shoulders splayed to reach them.
+local function frameOf(soldier)
 	local up = Q.v(0, 1, 0)
-	local forward
-	if byTransform then
-		-- (a soldier with no synced aim, the customize screen's preview: its transform's forward row, which is the way a soldier
-		-- faces: checked on the player's own, 2026-12-01)
-		local fw = soldier.worldTransform.forward
-		forward = Q.unit(Q.v(fw.x, 0, fw.z))
-	else
+	local fw = soldier.worldTransform.forward
+	local forward = Q.v(fw.x, 0, fw.z)
+	if Q.length(forward) < 0.01 then
 		local yaw = soldier.authoritativeYaw or 0
 		forward = Q.v(-math.sin(yaw), 0, math.cos(yaw))
 	end
+	forward = Q.unit(forward)
 	return { up = up, forward = forward, left = Q.cross(up, forward) }
 end
 
@@ -1094,7 +1360,7 @@ end
 local function calmFactor(state, calm)
 	local now = clock()
 	local dt = state.at ~= nil and math.max(0, math.min(0.1, now - state.at)) or 0
-	state.at = now
+	state.at, state.dt = now, dt
 	if calm == nil or calm <= 0 then
 		return 1
 	end
@@ -1252,6 +1518,48 @@ function S.shakeSummary()
 	return text
 end
 
+-- The arms as drawn (the report's motion line): each side's shoulder joint from its collar bone (cm, out/up/ahead), the elbow's rise out of straight
+-- down about the shoulder-hand line (degrees, 90 level with it) and the elbow's shake as noteDrawn's hand's (mm).
+S.armSeen = {}
+function S.noteArms(soldier)
+	local ragdoll = soldier.ragdollComponent
+	local f = frameOf(soldier)
+	local r, l = rawWorld(ragdoll, S.ids.rightarm), rawWorld(ragdoll, S.ids.leftarm)
+	if r ~= nil and l ~= nil then
+		S.armSeen.blade = math.deg(math.atan(Q.dot(Q.sub(l, r), f.forward), Q.dot(Q.sub(l, r), f.left)))
+	end
+	for _, side in ipairs({ 'right', 'left' }) do
+		local ua, out = S.ids[side .. 'arm'], side == 'left' and 1 or -1
+		local c, s, e, h = rawWorld(ragdoll, parents[ua]), rawWorld(ragdoll, ua), rawWorld(ragdoll, S.ids[side .. 'forearm']), rawWorld(ragdoll, S.ids[side .. 'hand'])
+		if c == nil or s == nil or e == nil or h == nil then
+			return
+		end
+		local x = Q.sub(s, c)
+		local dir = Q.unit(Q.sub(h, s))
+		local function perp(v) return Q.unit(Q.sub(v, Q.scale(dir, Q.dot(v, dir)))) end
+		local flare = math.deg(math.acos(math.max(-1, math.min(1, Q.dot(perp(Q.sub(e, s)), perp(Q.v(0, -1, 0)))))))
+		local v = S.armSeen[side] or { n = 0, shake = 0, flare = 0 }
+		S.armSeen[side] = v
+		v.shoulder = Q.v(Q.dot(x, f.left) * out * 100, x.y * 100, Q.dot(x, f.forward) * 100)
+		if v.b ~= nil then
+			v.n, v.flare = v.n + 1, v.flare + flare
+			v.shake = v.shake + Q.length(Q.sub(v.b, Q.scale(Q.add(v.a, e), 0.5))) * 1000
+		end
+		v.a, v.b = v.b or e, e
+	end
+end
+function S.armSummary()
+	local out = { string.format('shoulders %.0f degrees off square', S.armSeen.blade or 0) }
+	for side, v in pairs(S.armSeen) do
+		if side ~= 'blade' and v.n > 0 then
+			table.insert(out, string.format('%s elbow %.0f degrees out, shake %.2f mm, shoulder %.1f/%.1f/%.1f cm', side, v.flare / v.n, v.shake / v.n,
+				v.shoulder.x, v.shoulder.y, v.shoulder.z))
+		end
+	end
+	S.armSeen = {}
+	return table.concat(out, '; ')
+end
+
 function S.apply(soldier, pose, parts)
 	local ragdoll = soldier.ragdollComponent
 	if ragdoll == nil then
@@ -1295,7 +1603,7 @@ function S.apply(soldier, pose, parts)
 	if m == nil then
 		return 'no pose'
 	end
-	local f = frameOf(soldier, parts.byTransform)
+	local f = frameOf(soldier)
 	if parts.seat and m[ids.head] ~= nil then
 		-- (a vehicle's seat, issue #24: the head put along the soldier's own transform, which tilts with the vehicle and turns and rises with a
 		-- gunner's gun, and turned from there: the bone is x up, y forward, z left. Not onto the animated head: a passenger's looks about by
@@ -1304,13 +1612,17 @@ function S.apply(soldier, pose, parts)
 		local r, rest = m[ids.head].r, Q.fromBasis(f.up, f.forward, f.left)
 		r.x, r.y, r.z, r.w = rest.x, rest.y, rest.z, rest.w
 	end
+	local natural = parts.elbows ~= false -- ('set elbows off': the shoulders and the elbows' sides as the animation has them, as before 0.2.46)
 	local done = {}
 	pose.calmState = pose.calmState or {}
 	local calmState = pose.calmState
 	local ck = calmFactor(calmState, parts.calm and tonumber(parts.calm) or 0)
 	if parts.lean ~= false and leanBody(soldier, ragdoll, m, pose.head ~= nil and toWorld(f, Q.v(pose.head.x, 0, pose.head.z)) or nil, f,
-		calmState, parts.torso ~= false and ck or nil) then
+		calmState, parts.torso ~= false and ck or nil, natural) then
 		table.insert(done, 'lean')
+	end
+	if natural and body and (parts.right or parts.left) then
+		settleShoulders(soldier, ragdoll, m, f, calmState, ck)
 	end
 	local eye = body and m[ids.camera].t or nil -- the soldier's eye as its skeleton has it: the VR player's hands are measured from their eyes
 	if eye ~= nil and ck < 1 then
@@ -1369,6 +1681,13 @@ function S.apply(soldier, pose, parts)
 			e.last = v
 		end
 	end
+	local function bend(side, ua, fa, h, target, turn)
+		if not natural then
+			return arm(soldier, ragdoll, m, ua, fa, h, target, turn)
+		end
+		calmState[side] = calmState[side] or {}
+		return armNatural(soldier, ragdoll, m, ua, fa, h, target, turn, calmState[side], calmState.dt or 0, f, side == 'left' and 1 or -1, soldier.worldTransform.trans.y)
+	end
 	local rightAt, rightTurn, gunCarried, gunNow = nil, nil, false, nil
 	local handNow = {} -- (each hand's wrist where it was put and its turn's change: the magazine's)
 	if parts.right and pose.right ~= nil then
@@ -1382,7 +1701,7 @@ function S.apply(soldier, pose, parts)
 		end
 		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
 		-- the drawn gun isn't turned twice; both are kept so the hand and gun stay together)
-		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
+		local ok, moved = bend('right', ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
 		if ok and moved ~= nil and m[ids.righthand] ~= nil then
 			-- (where the right hand and the gun went, for the left hand's seat on the gun below; moved is scratch, reused by the next arm)
 			rightAt = Q.add(m[ids.righthand].t, Q.v(moved.x, moved.y, moved.z))
@@ -1428,7 +1747,7 @@ function S.apply(soldier, pose, parts)
 				target, turn, seated = seat, rightTurn, gap
 			end
 		end
-		local ok, moved = arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
+		local ok, moved = bend('left', ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
 		if ok and moved ~= nil and m[ids.lefthand] ~= nil then
 			handNow.left = { t = Q.add(m[ids.lefthand].t, Q.v(moved.x, moved.y, moved.z)), turn = turn }
 		end
@@ -1547,7 +1866,7 @@ function S.describe(soldier)
 	end
 	-- The hands' and the gun's turn as the animation has them, their own axes in the soldier's body frame (left, up, forward): what the
 	-- controllers' turns will be measured against for the others' view of the wrists (issue #18).
-	local f = frameOf(soldier, false)
+	local f = frameOf(soldier)
 	local axes = {}
 	for _, bone in ipairs({ ids.righthand, ids.lefthand, ids.weapon }) do
 		local _, r = rawWorld(ragdoll, bone)

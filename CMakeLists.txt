@@ -653,7 +653,7 @@ add_executable(magazineroundstest tools/magazineroundstest.cpp)
 add_executable(leveldatatest tools/leveldatatest.cpp)
 
 # What the others see of a VR player (#21): bfvr-sync's skeleton.lua and posesend.lua in VU's own lua.dll (SKIPs without it) against a made-up soldier: a free
-# right hand opens and closes, the gun's magazine goes with the hand that holds it, the poses go out evenly and faster up close.
+# right hand opens and closes, the gun's magazine goes with the hand that holds it, the poses go out evenly and faster up close. The elbows hang, stay hinges, never snap or shake (o17-o24).
 add_executable(othersposetest tools/othersposetest.cpp)
 
 # The mirror's body (bfvr-sync's ext/Server/mirrorbody.lua): the stand-in's walk after the player it copies, run in VU's own lua.dll (SKIPs without it):

@@ -110,12 +110,12 @@ void Pull() {
         }
         return out;
     };
-    Check(begins({{false, 0}, {true, 0}, {true, 10}, {true, 25}, {true, 60}, {true, 60}, {false, 60}, {false, 0}}) == "3 ", "L5 the handle drawn: once, as it passes 2 cm");
-    Check(begins({{true, 0}, {true, 30}, {true, 5}, {true, 40}, {false, 0}, {true, 0}, {true, 25}}) == "1 6 ", "L5 to and fro in one squeeze: once; taken again: again");
-    Check(begins({{true, 0}, {true, 15}, {false, 15}, {false, 0}}).empty(), "L5 not as far as 2 cm: not");
-    Check(begins({{false, 62}, {true, 62}, {true, 70}, {true, 72}, {false, 0}, {true, 0}, {true, 22}}) == "6 ", "L5 the bolt held open as the hand takes it, and the tug that lets it go: not");
-    Check(begins({{false, 0}, {true, 35}, {true, 60}, {false, 0}}) == "1 ", "L5 a yank, past 2 cm in its first frame: heard");
-    Check(begins({{false, 62}, {false, 30}, {false, 0}}).empty(), "L5 the bolt back by itself (a shot, the release): not");
+    Check(begins({{false, 0.0f}, {true, 0.0f}, {true, 10.0f}, {true, 25.0f}, {true, 60.0f}, {true, 60.0f}, {false, 60.0f}, {false, 0.0f}}) == "3 ", "L5 the handle drawn: once, as it passes 2 cm");
+    Check(begins({{true, 0.0f}, {true, 30.0f}, {true, 5.0f}, {true, 40.0f}, {false, 0.0f}, {true, 0.0f}, {true, 25.0f}}) == "1 6 ", "L5 to and fro in one squeeze: once; taken again: again");
+    Check(begins({{true, 0.0f}, {true, 15.0f}, {false, 15.0f}, {false, 0.0f}}).empty(), "L5 not as far as 2 cm: not");
+    Check(begins({{false, 62.0f}, {true, 62.0f}, {true, 70.0f}, {true, 72.0f}, {false, 0.0f}, {true, 0.0f}, {true, 22.0f}}) == "6 ", "L5 the bolt held open as the hand takes it, and the tug that lets it go: not");
+    Check(begins({{false, 0.0f}, {true, 35.0f}, {true, 60.0f}, {false, 0.0f}}) == "1 ", "L5 a yank, past 2 cm in its first frame: heard");
+    Check(begins({{false, 62.0f}, {false, 30.0f}, {false, 0.0f}}).empty(), "L5 the bolt back by itself (a shot, the release): not");
     // The M9's slide (its travel 45.7 mm, held open by its stop at 41): from 8 mm.
     tubelever::Drawn slide;
     const auto at = [&](bool held, float mm) { return slide.Frame(held, mm / 1000.0f, tubelever::kSlideAt); };
