@@ -3,7 +3,7 @@
 This guide takes you from nothing to playing Battlefield 3 multiplayer in VR against bots, on a private server on your own PC.
 Friends can join it later.
 
-**Someone already sent you a join link and the mod's folder?** Skip to [Join a friend's server](#join-a-friends-server).
+**Someone already sent you a join link?** Skip to [Join a friend's server](#join-a-friends-server).
 
 > [!IMPORTANT]
 > This is a pre-alpha for **private servers only**. Never use it on official Battlefield 3 servers or on public Venice Unleashed
@@ -18,67 +18,63 @@ Friends can join it later.
 | **Headset** | One that works with SteamVR and has thumbstick controllers: Quest 2 or 3, Valve Index and others |
 | **[SteamVR](https://store.steampowered.com/app/250820/SteamVR/)** | Free on Steam |
 | **[Venice Unleashed](https://veniceunleashed.net)** (VU) | Free. It runs the private servers. Install it and sign in once |
-| **[Visual Studio](https://visualstudio.microsoft.com/downloads/)** | The free Community edition, with **Desktop development with C++** ticked in its installer |
-
-Visual Studio is needed because there is no ready-made download of this fork yet: you build the mod once yourself, with one
-double-click.
 
 ## 1. Get the mod
 
-1. On the [project's page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer), click **Code**, then **Download ZIP**.
-2. Right-click the zip, **Properties**, tick **Unblock** if it's there, **OK**. Then **Extract All** to a folder of your own, such as
-   `C:\Games`. Below, this is called the **project folder**: the one with `build.bat` in it.
-3. Double-click **`build.bat`** and wait for the line that starts with `Built:`.
-4. Open PowerShell in the project folder: right-click an empty spot in the folder, **Open in Terminal**. Paste this first:
+1. Download **`bf3vr-together.zip`** from the [Releases page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases): the newest one, under **Assets**.
+2. Right-click the zip, **Properties**, tick **Unblock** if it's there, **OK**.
+3. **Extract All** to a folder of its own, such as `C:\Games\BF3 VR`. Not into the game's folder. This is the folder you **play from**.
+
+If your antivirus takes `injector.exe` away, see [Something isn't working](#something-isnt-working).
+
+## 2. Set up your server (once)
+
+The scripts that run a server come with the project's code, not with the mod's zip. There is nothing to build.
+
+1. **Get the server scripts:** on the [project's page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer), click **Code**, then **Download ZIP**. Unblock it as above and extract
+   it, for example to `C:\Games`. This is the **project folder**: the one with a `server` folder in it.
+2. **Open PowerShell there:** right-click an empty spot in the project folder, **Open in Terminal**. Paste this first:
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
    ```
    Windows blocks scripts by default. This allows them in this window only, so paste it again whenever you open a new one.
-5. Make the folder you play from:
-   ```powershell
-   tools\package-together.ps1
-   ```
-   It makes `build\bf3vr-together.zip`. Unzip that to a folder of its own, such as `C:\Games\BF3 VR`. Not into the game's folder.
-
-## 2. Set up your server (once)
-
-1. **Activate the game for VU:** with the EA app open and signed in, open the Start menu and run **Activate BF3**.
-2. **Get a server key:** sign in at [veniceunleashed.net/keys](https://veniceunleashed.net/keys) and create one. It downloads as
+3. **Activate the game for VU:** with the EA app open and signed in, open the Start menu and run **Activate BF3**.
+4. **Get a server key:** sign in at [veniceunleashed.net/keys](https://veniceunleashed.net/keys) and create one. It downloads as
    `server.key`. Keep it to yourself.
-3. **Create the server.** In the PowerShell window from step 1:
+5. **Create the server.** In that PowerShell window:
    ```powershell
    server\vu-server.ps1 setup -KeyPath $env:USERPROFILE\Downloads\server.key
    server\vu-server.ps1 mod bfvr-sync
    ```
    The first line makes the server's folder, `Documents\Battlefield 3\Server`, with random passwords. The second adds the part that
    shows VR players to each other.
-4. **Add bots:** download [fun-bots 3.6.0](https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip), unzip it into
+6. **Add bots:** download [fun-bots 3.6.0](https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip), unzip it into
    `Documents\Battlefield 3\Server\Admin\Mods` and rename its folder to `fun-bots`, so that `fun-bots\mod.json` is there. Then:
    ```powershell
    server\vu-server.ps1 bots
    ```
-5. **Pick Rush (optional).** The server starts with Team Deathmatch on Operation Métro. For Rush, open
+7. **Pick Rush (optional).** The server starts with Team Deathmatch on Operation Métro. For Rush, open
    `Documents\Battlefield 3\Server\Admin\MapList.txt` and make its line:
    ```
    MP_Subway RushLarge0 1
    ```
-6. **Start the server:**
+8. **Start the server:**
    ```powershell
    server\host.ps1 -NoDirectory -Difficulty easy
    ```
    If Windows asks about the firewall, allow **private networks** only.
-7. **Save the server's ID:** the server's window shows `Server GUID:` and 32 letters and digits. Copy those into a new text file named
+9. **Save the server's ID:** the server's window shows `Server GUID:` and 32 letters and digits. Copy those into a new text file named
    `server-guid.txt` in `Documents\Battlefield 3\Server`.
-8. **Make your join link:**
-   ```powershell
-   server\vu-server.ps1 invite
-   ```
-   The link is now in `invite.txt` in the server's folder. The server's password is inside it, so never post it in public.
+10. **Make your join link:**
+    ```powershell
+    server\vu-server.ps1 invite
+    ```
+    The link is now in `invite.txt` in the server's folder. The server's password is inside it, so never post it in public.
 
 ## 3. Play
 
 1. Connect your headset to SteamVR and set it to 72 Hz.
-2. Start the server if it isn't running (step 2.6), and close the VU game window if one is open.
+2. Start the server if it isn't running (part 2, step 8), and close the VU game window if one is open.
 3. In the folder you play from, double-click **`Join BF3 VR.bat`** and paste your link.
 4. Pick your soldier. A flat screen shows the menu: point with the right controller, click with its trigger, and press **DEPLOY**.
 5. Hold the right stick's click for 1 second to recenter.
@@ -91,19 +87,19 @@ The controls are in the [README](../README.md#controls).
 
 ## Join a friend's server
 
-You need Battlefield 3, SteamVR and Venice Unleashed from [the list above](#what-you-need), but no Visual Studio, server or key.
+You need Battlefield 3, SteamVR and Venice Unleashed from [the list above](#what-you-need), but no server or key.
 
 1. Run **Activate BF3** from the Start menu once, with the EA app open and signed in.
-2. Get two things from your friend: **`bf3vr-together.zip`** and the **join link** (it starts with `vu://join/`).
-3. Unblock the zip (right-click, **Properties**, **Unblock**) and unzip it to a folder of your own, not the game's.
+2. [Get the mod](#1-get-the-mod), the same version your friend has.
+3. Get the **join link** from your friend (it starts with `vu://join/`).
 4. Follow [Play](#3-play) from there, without the server.
 
 ## Invite friends to yours
 
-1. Send them your `build\bf3vr-together.zip`, and the link from `invite.txt` in a private message.
+1. Send them this guide, and the link from `invite.txt` in a private message.
 2. If they aren't on your home network, forward **UDP 7948** and **UDP 25200** on your router to your PC.
 
-Everyone should use a zip from the same build. Friends without VR can join too, and they see your head, hands and gun move.
+Everyone should use the same version of the mod. Friends without VR can join too, and they see your head, hands and gun move.
 
 > [!NOTE]
 > Two people in VR at the same time hasn't been tested yet. If you try it, please
@@ -122,7 +118,6 @@ The levels are `peaceful` (they never attack you), `easy`, `medium`, `hard` and 
 | What you see | What to do |
 | --- | --- |
 | "running scripts is disabled on this system" | Paste `Set-ExecutionPolicy -Scope Process Bypass` into that PowerShell window first |
-| `build.bat` stops with an error | Open the Visual Studio Installer, **Modify**, and check that **Desktop development with C++** is ticked |
 | `injector.exe is missing`, or your antivirus complains | Antivirus programs distrust mods that load into a game. The [campaign guide](../README-CAMPAIGN.md#install-once) says how to exclude just this one folder. Don't switch your antivirus off |
 | "Venice Unleashed is open: close it first" | Close the VU game window, then run `Join BF3 VR.bat` again |
 | VU opens and closes again right away | Run `Join BF3 VR.bat` once more |

@@ -54,7 +54,7 @@ The steps are in [SETUP.md](SETUP.md#2-set-up-your-server-once). Everything runs
 
 [fun-bots](https://github.com/Joe91/fun-bots) fills the server with bots that also see the VR players' poses.
 
-Installing it: [SETUP.md](SETUP.md#2-set-up-your-server-once), step 4 (3.6.0; its `fun-bots-helper` folder isn't needed).
+Installing it: [SETUP.md](SETUP.md#2-set-up-your-server-once), step 6 (3.6.0; its `fun-bots-helper` folder isn't needed).
 
 Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
 RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. `funbots.config.UseVehicles false` keeps the bots out of the vehicles, so the bench can sit in them (then a fresh round). They last until the server stops (fun-bots

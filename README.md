@@ -33,7 +33,7 @@ criminalvictory, the VR mod for the Battlefield 3 campaign. This fork adds **mul
 multiplayer also Venice Unleashed, which is free.
 
 > [!NOTE]
-> There is no ready-made download of the multiplayer version yet. The setup guide shows how to build it, with one double-click.
+> **[Download the newest version](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (`bf3vr-together.zip`), then follow the [setup guide](docs/SETUP.md).
 
 ## What you can do
 
