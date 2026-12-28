@@ -29,7 +29,7 @@ local Launcher = require('launcher') -- (#78: the launcher under the rifle by ha
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, closeRate = 60, mags = true, settle = true, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
+	elbows = true, rate = 30, closeRate = 60, mags = true, settle = true, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, answeredAt = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0, rate = 30, rateAt = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -745,7 +745,7 @@ end
 
 -- The preview faces the player, so it moves as a mirror image does: your right hand is its left, your turn to the left its turn
 -- to its right. Its facing is its transform's (it has no synced aim).
-local previewParts = { head = true, left = true, right = true, lean = true, byTransform = true }
+local previewParts = { head = true, left = true, right = true, lean = true }
 local mirrorPose = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0 }
 local function mirrored(p)
 	local m = mirrorPose
@@ -908,10 +908,12 @@ local function poseIn(deltaTime, pass)
 					end
 					if posedNow and first and config.motion == true then
 						S.noteDrawn(soldier)
+						S.noteArms(soldier)
 						-- (the soldier's synced yaw and place, frame to frame: the body frame the pose is put in)
 						local mm = motion[name]
 						if mm ~= nil then
-							local yw, at = soldier.authoritativeYaw or 0, soldier.worldTransform.trans
+							local fw, at = soldier.worldTransform.forward, soldier.worldTransform.trans
+							local yw = math.atan(-fw.x, fw.z)
 							if mm.yw ~= nil then
 								local dy = math.abs(lerpAngle(mm.yw, yw, 1) - mm.yw)
 								mm.yawSum, mm.yawMax = (mm.yawSum or 0) + dy, math.max(mm.yawMax or 0, dy)
@@ -1114,7 +1116,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.45' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.46' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1442,7 +1444,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	if config.motion == true then
 		local mode = (config.interp == 'off' or config.interp == false) and 'off: eased toward the newest pose, the late figure what interp would use' or tostring(config.interp)
 		table.insert(lines, string.format('motion (interp %s, calm %s, aim %s): %s; %s', mode, tostring(config.calm), tostring(config.aim), motionSummary(),
-			S.shakeSummary()))
+			S.shakeSummary()) .. '; arms (elbows ' .. tostring(config.elbows) .. '): ' .. S.armSummary())
 	end
 	table.insert(lines, 'held: ' .. S.heldSummary())
 	table.insert(lines, 'lights: ' .. GunLights.summary())

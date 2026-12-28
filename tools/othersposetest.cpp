@@ -35,12 +35,14 @@ function Vec3(x, y, z) return { x = x, y = y, z = z } end
 function Vec4(x, y, z, w) return { x = x, y = y, z = z, w = w } end
 function Quat(x, y, z, w) return { x = x, y = y, z = z, w = w } end
 function QuatTransform(r, t) return { rotation = r, transAndScale = t } end
+T = 0
+os.clock = function() return T end -- (the skeleton's clock: a case moves it)
 SharedUtils = { GetTimeMS = function() return 0 end }
 -- the bones: [id] = { name, parent, place under it }
 local list = { [0] = { 'Reference', -1, 0, 0, 0 }, [4] = { 'Hips', 0, 0, 0.9, 0 }, [5] = { 'Spine', 4, 0, 0.1, 0 }, [7] = { 'Spine2', 5, 0, 0.3, 0 },
-	[9] = { 'LeftArm', 7, 0.18, 0.1, 0 }, [11] = { 'LeftForeArm', 9, 0.05, -0.2, 0.18 }, [14] = { 'LeftHand', 11, -0.05, 0.1, 0.24 },
+	[8] = { 'LeftShoulder', 7, 0.05, 0.1, 0 }, [9] = { 'LeftArm', 8, 0.13, 0, 0 }, [11] = { 'LeftForeArm', 9, 0.05, -0.2, 0.18 }, [12] = { 'LeftForeArmRoll', 11, -0.025, 0.05, 0.12 }, [14] = { 'LeftHand', 12, -0.025, 0.05, 0.12 },
 	[43] = { 'Neck', 7, 0, 0.2, 0 }, [45] = { 'Head', 43, 0, 0.1, 0 }, [210] = { 'CameraJoint', 45, 0, 0.05, 0.08 },
-	[121] = { 'RightArm', 7, -0.18, 0.1, 0 }, [123] = { 'RightForeArm', 121, -0.05, -0.2, 0.18 }, [126] = { 'RightHand', 123, 0.05, 0.1, 0.24 },
+	[120] = { 'RightShoulder', 7, -0.05, 0.1, 0 }, [121] = { 'RightArm', 120, -0.13, 0, 0 }, [123] = { 'RightForeArm', 121, -0.05, -0.2, 0.18 }, [124] = { 'RightForeArmRoll', 123, 0.025, 0.05, 0.12 }, [126] = { 'RightHand', 124, 0.025, 0.05, 0.12 },
 	[155] = { 'Wep_Root', 0, -0.15, 1.3, 0.45 }, [161] = { 'Wep_Mag', 155, 0, -0.02, 0.12 }, [162] = { 'Wep_Mag_Ammo', 155, 0, 0.01, 0.12 } }
 -- (the left hand's palm to its right, the thumb up, the fingers ahead; the right hand its mirror image)
 local function hand(wrist, first)
@@ -87,6 +89,20 @@ function posed(flags, pulls, s)
 	local said = S.apply(s, { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = Q.v(0.1, -0.25, 0.4), right = Q.v(-0.1, -0.2, 0.4), flags = flags,
 		fingers = pulls }, parts)
 	return s, said
+end
+-- One arm posed with the hand at `hand` (from the eye): its shoulder, elbow and hand, and how far the elbow hangs out of straight down (degrees).
+function armOf(s, side)
+	local a, e, h = side == 'left' and 9 or 121, side == 'left' and 11 or 123, side == 'left' and 14 or 126
+	local _, S0 = s.world(a) local _, E = s.world(e) local _, H = s.world(h)
+	local dir = Q.unit(Q.sub(H, S0))
+	local function flat(v) return Q.unit(Q.sub(v, Q.scale(dir, Q.dot(v, dir)))) end
+	local c = Q.dot(flat(Q.sub(E, S0)), flat(Q.v(0, -1, 0)))
+	return S0, E, H, math.deg(math.acos(math.max(-1, math.min(1, c))))
+end
+function hold(s, left, right, turns)
+	T = T + 1 / 72 S.newFrame()
+	S.apply(s, { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = left, right = right, flags = 3, turns = turns, calmState = s.calm }, parts)
+	return s
 end
 function near(a, b, within) return Q.length(Q.sub(a, b)) < within end
 )lua";
@@ -142,6 +158,64 @@ local again = S.mayPose(newSoldier(), w, 'a', false, 3010) return at == 2510 and
      R"lua(local function sent(fps, rate) local n, since = 0, 0 for i = 1, fps * 10 do since = since + 1 / fps if P.Due(since, 1 / fps, rate) then n, since = n + 1, 0 end end return n / 10 end
 local a, b, c, d = sent(72, 30), sent(90, 30), sent(120, 30), sent(20, 30)
 return math.abs(a - 36) < 0.2 and math.abs(b - 30) < 0.2 and math.abs(c - 30) < 0.2 and math.abs(d - 20) < 0.2 or a .. ' ' .. b .. ' ' .. c .. ' ' .. d)lua"},
+    {"o17 the elbows hang: the animation's raised out to the side, a VR player's hands in front bring them down, the same on both sides, the hands in place",
+     R"lua(local s = newSoldier() s.calm = {}
+s.now[121].rotation = Quat(0, 0, -0.5, 0.866) s.now[9].rotation = Quat(0, 0, 0.5, 0.866)
+local _, _, _, before = armOf(s, 'right')
+for i = 1, 40 do hold(s, Q.v(0.12, -0.25, 0.35), Q.v(-0.12, -0.25, 0.35)) end
+local _, le, lh, l = armOf(s, 'left') local _, re, rh, r = armOf(s, 'right')
+local _, eye = s.world(210)
+return before > 60 and l < 35 and r < 35 and math.abs(l - r) < 1 and near(lh, Q.add(eye, Q.v(0.12, -0.25, 0.35)), 0.002) and near(rh, Q.add(eye, Q.v(-0.12, -0.25, 0.35)), 0.002)
+	or string.format('before %.0f, left %.0f right %.0f, hands %.3f %.3f', before, l, r, lh.y - eye.y, rh.y - eye.y))lua"},
+    {"o18 no snap: the hand carried from the hip to over the head, across the chest and out to the side: the elbow never moves over 4 times as far as the hand",
+     R"lua(local s = newSoldier() s.calm = {}
+local way = { { -0.25, -0.65, -0.05 }, { -0.15, -0.25, 0.35 }, { -0.2, 0.3, 0.1 }, { 0.15, -0.2, 0.3 }, { -0.6, -0.1, 0.15 }, { -0.25, -0.6, -0.2 }, { -0.25, -0.65, -0.05 } }
+local worst, at, was, wasH = 0, nil, nil, nil
+for i = 1, 30 do hold(s, Q.v(0.2, -0.5, 0.1), Q.v(way[1][1], way[1][2], way[1][3])) end
+for w = 1, #way - 1 do for i = 0, 99 do local k, a, b = i / 100, way[w], way[w + 1]
+	hold(s, Q.v(0.2, -0.5, 0.1), Q.v(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k))
+	local _, e, h = armOf(s, 'right')
+	if was then local by = Q.length(Q.sub(e, was)) / math.max(0.004, Q.length(Q.sub(h, wasH))) if by > worst then worst, at = by, w .. ':' .. i end end
+	was, wasH = e, h end end
+return worst < 4 or string.format('%.1f at %s', worst, at))lua"},
+    {"o19 the elbow stays a hinge: the forearm's and the upper arm's own axis across the joint is the one square to the bent arm",
+     R"lua(local s = newSoldier() s.calm = {}
+local function hinge() local a, e, h = armOf(s, 'right') return Q.unit(Q.cross(Q.sub(e, a), Q.sub(h, e))) end
+local was, rA, rF = hinge(), (s.world(121)), (s.world(123))
+local inA, inF = Q.rotate(Q.conj(rA), was), Q.rotate(Q.conj(rF), was)
+for i = 1, 40 do hold(s, Q.v(0.3, -0.5, 0.1), Q.v(-0.35, -0.1, 0.25)) end
+local now = hinge()
+local a, f = Q.dot(Q.rotate((s.world(121)), inA), now), Q.dot(Q.rotate((s.world(123)), inF), now)
+return a > 0.999 and f > 0.999 or string.format('%.3f %.3f', a, f))lua"},
+    {"o20 the hand turned over: the forearm's roll bone takes half of it",
+     R"lua(local h = math.sqrt(0.5) local function roll(turns) local s = newSoldier() s.calm = {} for i = 1, 40 do hold(s, Q.v(0.2, -0.2, 0.4), Q.v(-0.2, -0.2, 0.4), turns) end
+	return s.now[12].rotation, s.now[14].rotation end
+local a, b = roll({ 0, 0, 0, 1, 0, 0, 0, 1 }), roll({ 0, 0, h, h, 0, 0, 0, 1 })
+local by = math.deg(2 * math.acos(math.min(1, math.abs(Q.dot(a, b) + a.w * b.w))))
+return by > 30 and by < 60 or by)lua"},
+    {"o21 a soldier turned round since the spawn, its synced yaw still the old one (the client's never changes): the hands go in front of the body as it is now",
+     R"lua(local s = newSoldier() s.calm = {} s.now[0].rotation = Quat(0, 1, 0, 0)
+s.worldTransform.forward, s.worldTransform.left = Vec3(0, 0, -1), Vec3(-1, 0, 0)
+for i = 1, 40 do hold(s, Q.v(0.12, -0.25, 0.35), Q.v(-0.12, -0.25, 0.35)) end
+local _, eye = s.world(210) local _, _, h = armOf(s, 'right') return near(h, Q.add(eye, Q.v(0.12, -0.25, -0.35)), 0.002) or h.z - eye.z)lua"},
+    {"o22 the animation's hips shaken 2 mm a frame and its shoulders swung: the elbows hold still (under a fifth of it), and a crouch still comes through",
+     R"lua(local s = newSoldier() s.calm = {} parts.lean, parts.calm = nil, 0.6
+local worst, was, y = 0, nil, nil
+for i = 1, 200 do local j = i % 2 == 0 and 0.001 or -0.001
+	s.now[4] = QuatTransform(Quat(0, 0, 0, 1), Vec4(j, 0.9 + j, j, 1)) s.now[120] = QuatTransform(Quat(0, 0, j * 5, 1), Vec4(-0.05, 0.1, 0, 1))
+	hold(s, Q.v(0.12, -0.25, 0.35), Q.v(-0.12, -0.25, 0.35))
+	local a, e = armOf(s, 'right') if i > 100 then worst = math.max(worst, Q.length(Q.sub(e, was))) y = a.y end was = e end
+for i = 1, 100 do s.now[4] = QuatTransform(Quat(0, 0, 0, 1), Vec4(0, 0.6, 0, 1)) hold(s, Q.v(0.12, -0.25, 0.35), Q.v(-0.12, -0.25, 0.35)) end
+local down = armOf(s, 'right') parts.lean, parts.calm = false, nil
+return worst < 0.0007 and math.abs(y - down.y - 0.3) < 0.01 or string.format('%.2f mm, crouch %.3f', worst * 1000, y - down.y))lua"},
+    {"o23 lying down: the elbows on the ground, not in it",
+     R"lua(local s = newSoldier() s.calm = {} s.now[4] = QuatTransform(Quat(0, 0, 0, 1), Vec4(0, -0.33, 0, 1))
+for i = 1, 40 do hold(s, Q.v(0.12, -0.2, 0.25), Q.v(-0.12, -0.2, 0.25)) end
+local _, l = armOf(s, 'left') local _, r = armOf(s, 'right') return l.y > 0.05 and r.y > 0.05 and l.x > r.x + 0.3 or l.y .. ' ' .. r.y)lua"},
+    {"o24 'set elbows off': as before, the elbow on the animation's side",
+     R"lua(local s = newSoldier() s.calm = {} parts.elbows = false s.now[121].rotation = Quat(0, 0, -0.5, 0.866)
+for i = 1, 40 do hold(s, Q.v(0.12, -0.25, 0.35), Q.v(-0.12, -0.25, 0.35)) end
+local _, _, _, r = armOf(s, 'right') parts.elbows = nil return r > 45 or r)lua"},
 };
 const Case kNoBone = {"o13 a skeleton without a magazine bone: said, nothing written, the rest of the pose as ever",
                       "local s, said = posed(3 + 8 + 2048 + 8192, { 1, 0, 1, 0 }) return string.find(said, 'no mag bone', 1, true) ~= nil and s.writes[155] and not s.writes[161] or said"};
@@ -155,7 +229,7 @@ int main() {
     SetDllDirectoryA(folder.c_str());
     HMODULE lua = LoadLibraryA((folder + "\\lua.dll").c_str());
     if (!lua) {
-        printf("SKIP  o1-o16 VU's lua.dll isn't on this PC\n");
+        printf("SKIP  o1-o24 VU's lua.dll isn't on this PC\n");
         return 0;
     }
     auto newState = reinterpret_cast<void*(__cdecl*)()>(GetProcAddress(lua, "?luaL_newstate@@YAPAUlua_State@@XZ"));
