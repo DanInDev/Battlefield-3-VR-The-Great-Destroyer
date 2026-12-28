@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Continue'
 # This fork's own GitHub repository. Issues, labels and pull requests go here, never to the original (upstream).
 $script:OwnRepo = 'DanInDev/Battlefield-3-VR-The-Great-Destroyer'
 $script:UpstreamOwner = 'criminalvictory'
-$script:WorkBranch = 'vu/main'
+$script:WorkBranch = 'dev'
 
 function Get-RepoRoot([string]$hint) {
 	foreach ($candidate in @($hint, $env:CLAUDE_PROJECT_DIR, (Get-Location).Path)) {

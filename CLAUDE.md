@@ -63,17 +63,20 @@ any further without it: keep going on everything else, and collect the requests 
 
 ## Branches (the owner, 2026-12-01: this fork is the BF3 home)
 
-- **`vu/main`** is the working branch (the fork's default): every task branches from it and merges back into it. Pull
-  requests on this fork target `vu/main`.
+- **`dev`** is the working branch (the owner, 2026-12-28, as in bf4-vr): every task branches from it and merges back into it.
+  Pull requests on this fork target `dev`.
+- **`vu/main`** (the fork's default) holds releases only: what players read and download the server scripts from. It changes only at a
+  release: `git switch vu/main`, `git merge --ff-only dev`, a tag `vx.y.z-together` on it, push both, the zip from
+  `tools\package-together.ps1` tested in the game and put on the Releases page. Nothing is committed on it directly.
 - **`main`** mirrors the original's `main` and moves only by `git merge --ff-only upstream/main`
   (`tools/agent/pre-command.ps1` refuses anything else). The original's new work reaches us by merging `main` into
-  `vu/main` on a branch `sync/upstream-<date>`, gate green there, then into `vu/main` (as "Merge main (a17eb6f ...)" did).
+  `dev` on a branch `sync/upstream-<date>`, gate green there, then into `dev` (as "Merge main (a17eb6f ...)" did).
   `docs/UPSTREAM-SYNC.md` says which side each mode follows (the campaign the original's, together mode the fork's) and what to
   check in the next one.
   Check `git fetch upstream` at a session's start and say what is new.
 - **Consolidate at a session's start** (the owner, 2026-12-18; always, without asking): `hobby\bf3-vr` should hold only this
   checkout (beside its own `CLAUDE.md` and `.claude`). For every other folder there (task worktrees such as `bf3-vr-<task>`, empty folders, loose notes): if its work is
-  merged into `vu/main` (`git merge-base --is-ancestor <its head> vu/main`) and it has no uncommitted change, remove it
+  merged into `dev` (`git merge-base --is-ancestor <its head> dev`) and it has no uncommitted change, remove it
   (`git worktree remove --force`, then `git worktree prune`). If it isn't merged, merge it (its own branch, the gate green)
   or, when it's a dead end, keep its history as a local `archive/<name>` branch, then remove it. Loose notes already on an
   issue or in a commit go; others go into the issue they belong to first. The local `archive/*` branches (the old RE repo,
@@ -83,7 +86,7 @@ any further without it: keep going on everything else, and collect the requests 
 ## Unattended runs
 
 `docs/UNATTENDED.md` is the method; `/work-queue` runs it over the issues labelled `agent-ready`. Between
-`tools\agent\run.ps1 start` and `stop` the hooks in `.claude/settings.json` refuse pushes, work on `main` and `vu/main`,
+`tools\agent\run.ps1 start` and `stop` the hooks in `.claude/settings.json` refuse pushes, work on `main`, `vu/main` and `dev`,
 opening or closing issues, upstream, packaging and the server's setup, and a turn cannot end with the gate red. One
 issue per branch; green branches are collected on `night/<date>`; three failed attempts park an issue as `agent-blocked`
 with what was tried. State lives in issues and files, never only in the conversation. The hooks load only in a session
@@ -124,11 +127,11 @@ opened in this folder.
   no reason to stop or wait. Headset rows collected for the next session. A long unattended stretch runs
   under `docs/UNATTENDED.md` (`/work-queue`). It never waits on the owner while other work can move, and every stop leaves
   its state in the issue (what was done, the raw check, what is next).
-- **Claude is the main worker on this repository** (the owner, 2026-12-06): one branch per task, from `vu/main`; it decides
-  when to merge into `vu/main` and push `vu/main` and its branches to `origin`, without asking: the gate green, the monitor
+- **Claude is the main worker on this repository** (the owner, 2026-12-06): one branch per task, from `dev`; it decides
+  when to merge into `dev` and push `dev` and its branches to `origin`, without asking: the gate green, the monitor
   check done, and what only the headset can judge named in `docs/HEADSET-CHECKS.md`. After a merge, delete the branch
   locally and on GitHub, and say what was merged in the report. Unattended runs keep their own rules (no pushes or merges
-  into `vu/main` during a run; the report lists what to merge). Still the owner's: releases (#6), anything sent upstream,
+  into `dev` during a run; the report lists what to merge). Still the owner's: releases (#6), anything sent upstream,
   `docs/SAFETY.md`, and the owner's own installs and settings.
 - A new player-facing setting gets its line in `release/settings/bf3vr.ini` and its read in `src/config.cpp`, with a
   default that changes nothing for a player who never sets it; together-only settings go under `[together]`.

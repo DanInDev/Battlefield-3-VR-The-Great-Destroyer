@@ -1,4 +1,4 @@
-# Marks an unattended run (docs/UNATTENDED.md). While the mark exists the hooks are strict: no pushes, no work on main or vu/main,
+# Marks an unattended run (docs/UNATTENDED.md). While the mark exists the hooks are strict: no pushes, no work on main, vu/main or dev,
 # nothing from or to the original repository, and a turn cannot end while the gate is red or stale. Ported from bf4-vr.
 #   tools\agent\run.ps1 start [-Note "issues 21, 24"]
 #   tools\agent\run.ps1 stop

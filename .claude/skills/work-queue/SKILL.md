@@ -11,7 +11,7 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
 
 1. `tools\agent\run.ps1 start -Note "<what this run is for>"`. If it says BF3 or VU was already running, the owner may
    be using it: take only issues that need no game or server (`no-game`, minus any that start our server).
-2. `tools\check-env.ps1` (no MISSING line), then `tools\gate.ps1` on `vu/main`. If the gate is red on `vu/main`, stop the
+2. `tools\check-env.ps1` (no MISSING line), then `tools\gate.ps1` on `dev`. If the gate is red on `dev`, stop the
    run and report: nothing may be built on a red base.
 3. `gh issue list --label agent-ready --state open`. Order: the owner's list in `docs/ROADMAP.md`, then `priority:high`, then lowest number. Arguments to this
    skill (issue numbers) replace that list. `needs-headset` issues are taken only for the part the monitor can show.
@@ -19,13 +19,13 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
    holds it): take only issues labelled `no-game` (tests, a software graphics card, our server alone), in the same order,
    each after the issues its Notes name ("After #56"). A `bench` issue is not started then, and not counted as a failed
    attempt; say in the report which bench issues the `no-game` work has made ready.
-4. Create `night/<yyyy-mm-dd>` from `vu/main` and the report file `docs/runs/<yyyy-mm-dd>.md` on it.
+4. Create `night/<yyyy-mm-dd>` from `dev` and the report file `docs/runs/<yyyy-mm-dd>.md` on it.
 
 ## Per issue
 
 1. Read the issue and every comment, and the matching part of `docs/HANDOVER.md` and `docs/TOGETHER.md`. If it has no
    **Monitor check**, do not guess one: label it `agent-blocked`, comment what is missing, take the next.
-2. Branch `<area>/<short-name>` from `vu/main`. Write the check first where possible (a test program, or the bench command
+2. Branch `<area>/<short-name>` from `dev`. Write the check first where possible (a test program, or the bench command
    and the expected line), see it fail, then make it pass.
 3. `tools\gate.ps1` must be green.
 4. Run the issue's monitor check live and keep the raw output. On the bench: `tools\together-bench.ps1 install` first
@@ -48,7 +48,7 @@ The owner wants the run to keep going (2026-12-02). With no `agent-ready` issue 
 
 1. Look for more work, in this order: the open rows of `docs/research/together-parity.md`; what the run itself found
    (dead ends, a tool that misled, a test that skipped what it should check); `docs/ROADMAP.md`'s list; the original
-   repository's new commits since the last merge (`git log vu/main..upstream/main`, read only: no fetch during a run, use
+   repository's new commits since the last merge (`git log dev..upstream/main`, read only: no fetch during a run, use
    what is there).
 2. File each as its own issue with the agent-task template's sections, a real **Monitor check**, and the labels
    `agent-found` plus `agent-ready` (only with a monitor check the bench or a test can run; else `research` or
@@ -68,13 +68,13 @@ The owner wants the run to keep going (2026-12-02). With no `agent-ready` issue 
 
 1. Finish `docs/runs/<date>.md`: issues done, issues blocked and why, every open headset check in the order to do them
    (foundations first, no limit on how many), whether the work is now stuck on the headset (nothing left that the
-   monitor or a test can move), which branches to merge into `vu/main`, anything the owner must decide. Commit it on
+   monitor or a test can move), which branches to merge into `dev`, anything the owner must decide. Commit it on
    `night/<date>`.
 2. Leave the test install on a build of `night/<date>` or as it was; `together-bench.ps1 stop`; stop the server only if
    this run started it; remove test lines from `weapon.txt`, `depth3d.txt`, `freehands.txt`.
 3. `tools\agent\run.ps1 stop`.
 4. Final message: the report's summary in plain language.
 
-Never during a run: push, merge into `vu/main` or `main`, close issues, open pull requests, fetch or merge
+Never during a run: push, merge into `dev`, `vu/main` or `main`, close issues, open pull requests, fetch or merge
 upstream, package or release, change the server's setup, invite or mod list (bfvr-sync excepted), delete branches,
 touch a game or client the owner started. The hooks refuse most of these; the rule holds for the rest too.

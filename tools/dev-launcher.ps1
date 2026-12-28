@@ -1,11 +1,11 @@
 # The owner's launcher kept on the dev branch (the owner, 2026-12-06: "easily bootable ... up to date with the current dev branch"): from a checkout
-# of origin's vu/main of its own (a detached worktree beside this one, so a task branch checked out here never reaches it), each start fetches vu/main,
+# of origin's dev of its own (a detached worktree beside this one, so a task branch checked out here never reaches it), each start fetches dev,
 # builds what the package needs, stages the together package into %LOCALAPPDATA%\bf3vr-dev (that folder's bf3vr.ini and the live files kept: only the
 # programs, scripts and templates are replaced) and opens the launcher there. The desktop shortcut "BF3 VR (dev)" runs it.
 # Usage: tools\dev-launcher.ps1 [-Setup] [-NoUpdate]
-#   -Setup     make the worktree (..\bf3-vr-dev at origin/vu/main) and the desktop shortcut, then start as below
+#   -Setup     make the worktree (..\bf3-vr-dev at origin/dev) and the desktop shortcut, then start as below
 #   -NoUpdate  start from what is staged, no fetch and no build
-# Nothing while Battlefield 6 or EasyAntiCheat runs (docs/SAFETY.md). Never pushes, never touches vu/main itself.
+# Nothing while Battlefield 6 or EasyAntiCheat runs (docs/SAFETY.md). Never pushes, never touches dev itself.
 param([switch]$Setup, [switch]$NoUpdate)
 
 $ErrorActionPreference = 'Stop'
@@ -18,9 +18,9 @@ if ($blocked) { throw "Battlefield 6 or EasyAntiCheat is running ($(($blocked.Pr
 if ($Setup) {
 	$dev = Join-Path (Split-Path $here) 'bf3-vr-dev'
 	if (-not (Test-Path -LiteralPath $dev)) {
-		git -C $here fetch origin vu/main
+		git -C $here fetch origin dev
 		if ($LASTEXITCODE) { throw 'git fetch failed' }
-		git -C $here worktree add --detach $dev origin/vu/main
+		git -C $here worktree add --detach $dev origin/dev
 		if ($LASTEXITCODE) { throw 'git worktree add failed' }
 	}
 	$link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'BF3 VR (dev).lnk'
@@ -30,7 +30,7 @@ if ($Setup) {
 	$s.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dev 'tools\dev-launcher.ps1')`""
 	$s.WorkingDirectory = $dev
 	if (Test-Path -LiteralPath (Join-Path $stage 'bf3vr_launcher.exe')) { $s.IconLocation = Join-Path $stage 'bf3vr_launcher.exe' }
-	$s.Description = 'The BF3 VR launcher, built from vu/main'
+	$s.Description = 'The BF3 VR launcher, built from dev'
 	$s.Save()
 	Write-Host "Shortcut: $link"
 	& (Join-Path $dev 'tools\dev-launcher.ps1') -NoUpdate:$NoUpdate
@@ -38,12 +38,12 @@ if ($Setup) {
 }
 
 if (-not $NoUpdate) {
-	if (git -C $here status --porcelain) { throw "$here has changes of its own: this checkout only follows origin's vu/main." }
-	git -C $here fetch origin vu/main
+	if (git -C $here status --porcelain) { throw "$here has changes of its own: this checkout only follows origin's dev." }
+	git -C $here fetch origin dev
 	if ($LASTEXITCODE) { throw 'git fetch failed' }
 	git -C $here checkout -q --detach FETCH_HEAD
 	if ($LASTEXITCODE) { throw 'git checkout failed' }
-	Write-Host "vu/main at $(git -C $here log -1 --format='%h %s' | Select-Object -First 1)"
+	Write-Host "dev at $(git -C $here log -1 --format='%h %s' | Select-Object -First 1)"
 	Write-Host 'Building (the first time takes a few minutes)...'
 	& cmd /c "`"$(Join-Path $here 'tools\make.bat')`" bf3vr injector gamesounds bf3vr_launcher"
 	if ($LASTEXITCODE) { throw 'The build failed (see above).' }

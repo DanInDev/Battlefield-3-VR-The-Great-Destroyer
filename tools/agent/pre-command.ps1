@@ -43,7 +43,7 @@ if ($command -match "(?i)\bgh\b[^|;&]*$($script:UpstreamOwner)" -and $command -m
 	Deny 'the original repository is never written to. Issues, labels and pull requests are this fork''s (-R DanInDev/Battlefield-3-VR-The-Great-Destroyer).'
 }
 if ($command -match '(?i)\bgh\s+pr\s+create\b' -and $command -notmatch '(?i)(-R|--repo)\s+DanInDev/') {
-	Deny 'gh pr create opens against the original repository unless told otherwise: pass -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --base vu/main (a pull request to upstream is the owner''s to send).'
+	Deny 'gh pr create opens against the original repository unless told otherwise: pass -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --base dev (a pull request to upstream is the owner''s to send).'
 }
 
 # 4. Always: the server's key, passwords and the join link are never printed (docs/SAFETY.md).
@@ -57,10 +57,20 @@ $branch = ([string](& git -C $root branch --show-current 2>$null)).Trim()
 # 5. Always: main mirrors the original's main and moves only by a fast-forward to it (CLAUDE.md "Branches").
 if ($branch -in 'main', 'master') {
 	if ($command -match '(?i)\bgit\b[^|;&]*\b(commit|cherry-pick|rebase|revert)\b') {
-		Deny "$branch mirrors the original repository's main. Work on a branch from vu/main and merge it into vu/main."
+		Deny "$branch mirrors the original repository's main. Work on a branch from dev and merge it into dev."
 	}
 	if ($command -match '(?i)\bgit\b[^|;&]*\bmerge\b(?!-)' -and $command -notmatch '(?i)\bmerge\s+--ff-only\s+upstream/main\s*($|[|;&])') {
 		Deny "$branch changes only by git merge --ff-only upstream/main (CLAUDE.md ""Branches"")."
+	}
+}
+
+# 5b. Always: vu/main holds releases and moves only by a fast-forward to dev (CLAUDE.md "Branches").
+if ($branch -eq 'vu/main') {
+	if ($command -match '(?i)\bgit\b[^|;&]*\b(commit|cherry-pick|rebase|revert)\b') {
+		Deny 'vu/main holds releases only. Work on a branch from dev and merge it into dev.'
+	}
+	if ($command -match '(?i)\bgit\b[^|;&]*\bmerge\b(?!-)' -and $command -notmatch '(?i)\bmerge\s+--ff-only\s+dev\s*($|[|;&])') {
+		Deny 'vu/main changes only by git merge --ff-only dev, at a release (CLAUDE.md "Branches").'
 	}
 }
 
@@ -78,7 +88,7 @@ if ($command -match '(?i)vu-server\.ps1\s+(setup|invite|bots)\b' -or ($command -
 	Deny 'the server''s setup, its invite and its mod list are the owner''s; a run starts, stops, reads and uses the server, and installs only bfvr-sync.'
 }
 
-if ($branch -in 'main', 'master', 'vu/main' -and $command -match '(?i)\bgit\b[^|;&]*\b(commit|merge|rebase|cherry-pick)\b') {
+if ($branch -in 'main', 'master', 'vu/main', 'dev' -and $command -match '(?i)\bgit\b[^|;&]*\b(commit|merge|rebase|cherry-pick)\b') {
 	Deny "unattended runs never change $branch. Work on the issue's own branch; collect green branches on night/<date>."
 }
 exit 0

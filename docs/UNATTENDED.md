@@ -3,7 +3,7 @@
 How the agent works through a list of issues while the owner is away, and how the owner checks the result afterwards.
 Rules that matter are enforced by scripts and hooks, not by this text. The method is bf4-vr's (`docs/UNATTENDED.md` there),
 fitted to this fork: a 32-bit build with test programs instead of ctest, the together bench instead of BF4-VR's pipe,
-`vu/main` as the working branch and the original repository (upstream) never written to.
+`dev` as the working branch and the original repository (upstream) never written to.
 
 ## The idea
 
@@ -32,7 +32,7 @@ from the labels, the branches and the run report.
 
 ## What the agent does
 
-One issue at a time, each on its own branch from `vu/main`:
+One issue at a time, each on its own branch from `dev`:
 
 1. Check first: a test program or the monitor check, seen failing.
 2. Change, then `tools\gate.ps1` green.
@@ -65,7 +65,7 @@ gates at once (a run's verifiers) made a timing check read 14 times its normal. 
 normal value holds it against `tools/loadscale.h`'s reference, timed beside it, so load from anything (the game, a build) moves both; a new
 timing check does the same unless its margin is twenty times or more. recoilruntest runs on a clock of its own.
 
-`tools\gate-known.txt` lists tests that fail on `vu/main` for a reason of this PC, each with its issue and the most
+`tools\gate-known.txt` lists tests that fail on `dev` for a reason of this PC, each with its issue and the most
 failures allowed: up to that count the gate says KNOWN; one more is red. A fix removes its line.
 
 The result is stamped with a hash of the sources (`.claude\gate.json`). `tools\gate.ps1 -Status` says whether the last
@@ -85,7 +85,7 @@ after the build for a quick look (not stamped).
 | No dumps, executables, screenshots, logs or secrets in a commit | `tools/githooks/pre-commit` | Always |
 | No push, no PR, no closing issues, no destructive git | `pre-command.ps1` | During a run |
 | An issue a run files carries `agent-found` (the run files new work when the queue runs dry: the skill's "When the queue runs dry") | `pre-command.ps1` | During a run |
-| No commit, merge or rebase on `vu/main` | `pre-command.ps1` | During a run |
+| No commit, merge or rebase on `dev` or `vu/main` | `pre-command.ps1` | During a run |
 | No fetch or merge of upstream, no package or release | `pre-command.ps1` | During a run |
 | The server's setup, invite, bots and mod list stay as they are (bfvr-sync may be installed) | `pre-command.ps1` | During a run |
 | A turn cannot end with the gate red or stale | `tools/agent/stop-check.ps1` | During a run |
@@ -110,7 +110,7 @@ Honest limits of the enforcement:
 1. Read `docs/runs/<date>.md` on `night/<date>`: done, blocked, and the headset checks in order.
 2. Build `night/<date>` (`build.bat`, or `tools\together-bench.ps1 install` for the together test install); do the
    headset checks in the report's order (all of them; the owner takes the headset when the work can't move without it). Name results by their number in `docs/HEADSET-CHECKS.md` ("12 works, 15 still blurry").
-3. Say which branches to merge into `vu/main`. Blocked issues: answer the question in the comment, or re-label
+3. Say which branches to merge into `dev`. Blocked issues: answer the question in the comment, or re-label
    `agent-ready` with a better monitor check.
 
 ## Writing issues that work unattended

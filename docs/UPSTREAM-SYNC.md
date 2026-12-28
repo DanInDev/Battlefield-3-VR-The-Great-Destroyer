@@ -154,7 +154,7 @@ place on the map), so it is not this merge's, and it is open.
 
 ## For the next sync
 
-1. `git fetch upstream`, `main` by `--ff-only`, a branch `sync/upstream-<date>` from `vu/main`, merge `main`.
+1. `git fetch upstream`, `main` by `--ff-only`, a branch `sync/upstream-<date>` from `dev`, merge `main`.
 2. **Compare every struct both sides added fields to**, above all those filled by place, and every spare shader constant.
    **A merge without a conflict is not a merge without a fault**: look at every table both sides append to (`kNames`, `kGuns`,
    `kRows` and `recoilguns::Default()`, `kRound`, the `kOptIn` and gun-kind numbers) and at every new feature that writes to the game

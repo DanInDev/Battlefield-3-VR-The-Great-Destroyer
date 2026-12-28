@@ -90,7 +90,7 @@ try {
 	}
 	$testArgs = @{ buildinfotest = @("build-gate\bf3vr.dll") }
 
-	# tools\gate-known.txt: tests that fail on vu/main for a reason of this PC, each with its issue. "<test> <most failures> #<issue> <why>":
+	# tools\gate-known.txt: tests that fail on dev for a reason of this PC, each with its issue. "<test> <most failures> #<issue> <why>":
 	# up to that count it shows as KNOWN and passes; one failure more is red. A fixed test's line is removed in the fix's own branch.
 	$known = @{}
 	$knownFile = Join-Path $PSScriptRoot 'gate-known.txt'
