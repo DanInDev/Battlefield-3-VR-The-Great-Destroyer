@@ -58,7 +58,7 @@ means it doesn't run in together mode. **Unknown** is decided by one live check.
 | An unknown arms draw next to a known held gun | **Risk** | It may be moved by the gun's delta as one rigid piece (`skin.cpp:11708`, *inferred*) |
 | Holsters, weapon switch by hand, laid-back guns | **Off** | Slots unread (cause 1) |
 | Drawn kick (`kRecoilDrawn`), firing buzz | **Off** in effect | Policy says on, but shots are counted from the slot's rounds (`recoilrun.cpp:1221`, cause 1) |
-| Pickups by hand, use points by hand | **Off** (policy) | X held at a kit is the game's own pickup; a hand click with no prompt still taps E |
+| Pickups by hand, use points by hand | **Off** (policy) | X held (or the free hand's fist) at a kit is the game's own pickup, R held; a hand click with no prompt still taps E |
 | Head move (lean, duck, peek), stance on the stick | **Same** | Client-side reads (`poseread.h`) |
 | Look angles (the gun steers the aim) | **Likely same** | `[aim] game_camera` resolves under VU and is the player's camera (#32, bench); the search itself needs the headset |
 | Mounted guns, vehicles | **Differs** | Seat reader off as in the campaign; only the two campaign vehicles are known; turret aim by stick/mouse, by the hand with the cockpit on (docs/VEHICLES.md); seats change with the right A (#146) |

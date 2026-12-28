@@ -131,7 +131,7 @@ the **join link** from the host (`vu://join/<server id>/<password>`).
 > On a server your hands reload and the server sets the rounds: a magazine out puts its rounds back in your pouch, one pushed
 > home fills the gun at once (never fuller than the game's own reload), and an empty gun stays empty until you reload it (the
 > server keeps your spare rounds while you play in VR, so the game never reloads by itself). **B held** (half a second) is
-> the game's own reload, in the gun's own time. Take a dropped kit by its grip, with the hand; quick-time events are off.
+> the game's own reload, in the gun's own time. Take a dropped kit by its grip, with the hand, or hold the left X at it; quick-time events are off.
 
 **The deploy screen in VR:** after a death the headset shows a flat screen with the deploy screen; point at it with the right
 controller and click with its trigger (spawn point, kit, weapons, DEPLOY). The VR view comes back as you spawn. **Hold the

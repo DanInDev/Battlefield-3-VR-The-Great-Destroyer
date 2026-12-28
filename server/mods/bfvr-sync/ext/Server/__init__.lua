@@ -325,6 +325,52 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		p.soldier:SetTransform(bench.at)
 	end
 end)
+-- Dropped kits (#23): each one the server has, how long it has lain there, and the kits the game says were taken ('bfvr.sync kits').
+local kits = { seen = {}, gone = {}, taken = {}, clock = 0, next = 0, error = nil }
+Events:Subscribe('Player:KitPickup', function(player)
+	table.insert(kits.taken, 1, string.format('%s at %.1f', player and player.name or '?', kits.clock))
+	kits.taken[7] = nil
+end)
+local function kitsNow()
+	local now = {}
+	local iterator = EntityManager:GetIterator('ServerPickupEntity')
+	local entity = iterator ~= nil and iterator:Next() or nil
+	local count = 0
+	while entity ~= nil and count < 256 do
+		count = count + 1
+		if entity.data ~= nil and entity.data:Is('KitPickupEntityData') then
+			now[entity.instanceId] = entity
+		end
+		entity = iterator:Next()
+	end
+	return now
+end
+Events:Subscribe('Engine:Update', function(deltaTime)
+	kits.clock = kits.clock + deltaTime
+	if kits.clock < kits.next then
+		return
+	end
+	kits.next = kits.clock + 0.25
+	local ok, now = pcall(kitsNow)
+	if not ok then
+		kits.error = tostring(now)
+		return
+	end
+	for id, entity in pairs(now) do
+		local k = kits.seen[id]
+		if k == nil then
+			k = { since = kits.clock }
+			kits.seen[id] = k
+		end
+		k.at = SpatialEntity(entity).transform.trans:Clone()
+	end
+	for id, k in pairs(kits.seen) do
+		if now[id] == nil then
+			table.insert(kits.gone, 1, string.format('%.1f s', kits.clock - k.since))
+			kits.gone[9], kits.seen[id] = nil, nil
+		end
+	end
+end)
 Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, isRoadKill, isHeadShot)
 	local line = string.format('%s killed %s (%s%s)', inflictor and inflictor.name or 'nobody', player and player.name or '?',
 		tostring(weapon), isHeadShot and ', a headshot' or '')
@@ -1406,7 +1452,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.46' -- in step with mod.json (0.2.46: the others' elbows hang as arms do; 0.2.45: 'mirror me' and the headset's button for it, the stand-in's body copying a player's; 0.2.44: a VR player's free right hand, the magazine in the hand, the gun in the hand after a spawn or a switch and the pose rate up close, #21; 0.2.43: suppression and recoil each set for the server, what they do and what is seen; 0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.47' -- in step with mod.json (0.2.47: bfvr.sync kits, #23; 0.2.46: the others' elbows hang as arms do; 0.2.45: 'mirror me' and the headset's button for it, the stand-in's body copying a player's; 0.2.44: a VR player's free right hand, the magazine in the hand, the gun in the hand after a spawn or a switch and the pose rate up close, #21; 0.2.43: suppression and recoil each set for the server, what they do and what is seen; 0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -2017,6 +2063,17 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'bothits' then
 		return { 'OK', string.format('bothits: at bot health %d%%: %d hits, asked %.1f, lost %.1f: %.3f of it', botHealth, botHits.n, botHits.asked, botHits.lost,
 			botHits.asked > 0 and botHits.lost / botHits.asked or 0) }
+	elseif what == 'kits' then
+		-- (bfvr.sync kits: the dropped kits lying now, how far from the first human's feet and for how long; how long the last ones lay; who took one)
+		local human = firstHuman()
+		local feet = human ~= nil and human.soldier.worldTransform.trans or nil
+		local words = {}
+		for _, k in pairs(kits.seen) do
+			table.insert(words, string.format('%s m off for %.1f s at %.2f %.2f %.2f', feet and string.format('%.1f', k.at:Distance(feet)) or '?', kits.clock - k.since,
+				k.at.x, k.at.y, k.at.z))
+		end
+		return { 'OK', string.format('kits: at %.1f: %d lying (%s); gone after %s; taken: %s; error %s', kits.clock, #words, table.concat(words, ', '),
+			#kits.gone > 0 and table.concat(kits.gone, ', ') or '-', #kits.taken > 0 and table.concat(kits.taken, ', ') or 'none', tostring(kits.error)) }
 	elseif what == 'kills' then
 		-- (bfvr.sync kills: the last few kills on the server, killer, victim and weapon, newest first: a bench check of #68)
 		if #bench.kills == 0 then

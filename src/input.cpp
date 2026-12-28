@@ -641,17 +641,18 @@ bool g_aPressNow = false;
 // (a tap) or the game's reload (held), the right stick up a jump when standing. g_yAsRead: the left Y (the use action) as read this frame, for the menu;
 // g_xForUse: the left X as read last frame, given to the use mapping (E) while the menu is on Y. Their timed key taps let go at ...Until.
 bool g_yAsRead = false, g_xForUse = false;
-// #23: a dropped kit taken by the hand (kitgrab.h): the interact (E) held while a free hand's fist is closed on it. Only while the left X is the interact
-// (YMenuOn): in the other layout X held takes a kit through R (g_rForPickup), which the hand doesn't stand in for.
+// #23: a dropped kit taken by the hand (kitgrab.h): the game's pickup key (R) held while a free hand's fist is closed on it, or the left X is held with a
+// kit named (KitKey). Only while the left X is the interact (YMenuOn): in the other layout X held takes a kit through R by itself (g_rForPickup).
 bool g_kitGrabOn = true, g_kitHold = false;
 kitgrab::State g_kitGrab;
+kitgrab::KeyState g_kitKey;
 inputrules::TogetherAState g_togetherA;
 WORD g_aTapScan = 0;
 ULONGLONG g_aTapUntil = 0;
 bool YMenuOn() {
     return togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherYMenu;
 }
-// #23: a free hand reaching for the dropped kit the prompt names and gripping it holds the game's interact (E) next frame (g_kitHold), as X held
+// #23: a free hand reaching for the dropped kit the prompt names and gripping it holds the game's pickup key (R: g_kitHold, KitKey), as X held
 // does; the game's own pickup decides the rest. A buzz when a free hand comes over it. Each frame of Sync.
 void KitGrabStep(ULONGLONG now) {
     kitgrab::In in;
@@ -687,7 +688,7 @@ void KitGrabStep(ULONGLONG now) {
                 kitgrab::Distance(in.hand[h].at, in.kitAt), in.hand[h].empty, g_kitGrab.over[h], g_kitGrab.openSince[h], g_kitGrab.waitOpen[h]);
         }
     if (out.took >= 0)
-        Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
+        Log("Kit grab: the %s fist closed on the dropped kit: R held (the game's own pickup)", kSide[out.took]);
     if (out.letGo >= 0)
         Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
 }
@@ -5721,6 +5722,29 @@ void AAsX(bool a, bool seated) {
         Log("Input: A let go after %llu ms: %s", now - g_aSince, g_xHeld ? "held (X's hold)" : "a tap");
 }
 
+// Together mode, the left X the interact (#23, #128): X held, or a free hand's fist, at the dropped kit the prompt names is R held, the game's own pickup.
+// True while this press of X is the kit's. Each frame of Sync, before XButton (which lets R go at g_rUntil).
+bool KitKey(bool x, ULONGLONG now) {
+    float at[3];
+    const bool on = YMenuOn();
+    const kitgrab::KeyOut out = kitgrab::StepKey(g_kitKey, on && worldmarks::KitInRoom(at), on && x, on && g_kitHold, now);
+    static bool s_held = false;
+    if (out.r && (!g_rDown || g_rForPickup)) {
+        if (!g_rDown) {
+            const Sender who(g_kitHold ? "the hand's fist on a kit" : "the left X");
+            PressR(true);
+            Log("Input: %s at a dropped kit: R held, the game's own pickup", g_kitHold ? "the fist closed" : "the left X held");
+        }
+        g_rForPickup = true;
+        g_rUntil = now + 100;
+    } else if (!out.r && s_held && g_rDown && g_rForPickup) {
+        PressR(false);
+        Log("Input: the kit's R let go (%s)", g_kitKey.done ? "the kit taken or gone" : "the button or fist let go");
+    }
+    s_held = out.r;
+    return out.mute;
+}
+
 // The game's own pickup now (R held by a dropped gun) would take a holstered gun out of its slot for good (hands::TakeWouldSwapHolstered: one that
 // goes into the pickup stays on its shoulder, drawn back from there, so that one goes ahead; only a pickup that destroys it, takes every gun, or has
 // entries not read): said, and true, so X held sends no R. A holstered gun stays till a hand takes it out and drops it (the user, 2026-11-18).
@@ -6546,7 +6570,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (m.action == &g_use) {
             g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
             if (YMenuOn())
-                down = g_xForUse || g_kitHold || g_vehicleHold;
+                down = g_xForUse || g_vehicleHold;
         }
         const bool trigger = m.action == &g_fire || m.action == &g_ads;
         down = trigger ? down && !MenuHeld(*m.action) : MenuGate(*m.action, down);  // (a menu's presses are no play's: menunav.h's Gates)
@@ -6815,6 +6839,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
     KitGrabStep(now);
+    if (KitKey(x, now))
+        g_xForUse = false;  // (this press of X is the kit's: R, not the interact)
     VehicleGrabStep(now);
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
