@@ -1,8 +1,7 @@
-# BF3 VR together: the full guide
+# BF3 VR together: how it works
 
-Several VR players on one **private** Venice Unleashed (VU) server, each seeing the others' head, hands and gun. The short
-version is in the [README](../README.md#play-together-multiplayer); this page has every step, how it works, the test bench and
-what is still open.
+The technical side: how VR players see each other on a **private** Venice Unleashed (VU) server, the server's commands, the test
+bench and what is still open. **New here, and want to play? Follow [SETUP.md](SETUP.md)**: every step from nothing to playing.
 
 > [!IMPORTANT]
 > Only on a server **you host yourself**: started unlisted, with a password, for players who know about the mod. Never on
@@ -41,45 +40,21 @@ VR player's PC                                   your VU server                 
 
 ## Host your own server
 
-Everything runs from `server\` in this repository, in PowerShell.
+The steps are in [SETUP.md](SETUP.md#2-set-up-your-server-once). Everything runs from `server\` in this repository, in PowerShell. What they do:
 
-1. **Venice Unleashed** installed (veniceunleashed.net), signed in once. **Activate BF3 for VU** once: EA app running and
-   signed in, then the Start menu's *Activate BF3*.
-2. **A server key**: log in on https://veniceunleashed.net/keys and create one; it downloads as `server.key`. Its ID is the
-   server's GUID.
-3. **Set up the server folder** (default `Documents\Battlefield 3\Server`):
-   ```powershell
-   server\vu-server.ps1 setup -KeyPath $env:USERPROFILE\Downloads\server.key
-   ```
-   It copies `server\instance-template`, writes a random game password and RCON password into `Admin\Startup.txt` and copies
-   the key. The key and the passwords never go into the repository or a log.
-4. **The sync mod**:
-   ```powershell
-   server\vu-server.ps1 mod bfvr-sync
-   ```
-5. **Start** (Windows asks about the firewall the first time: allow *Private* networks only):
-   ```powershell
-   server\vu-server.ps1 start
-   server\vu-server.ps1 status
-   ```
-   `status` checks the running server's password against `Startup.txt` (never printed). The first start prints
-   `Server GUID: <32 hex digits>` in the server window: save those digits as `server-guid.txt` in the server folder.
-6. **Invite**: `server\vu-server.ps1 invite` writes the join link (`vu://join/<guid>/<password>`) to `invite.txt` in the server
-   folder. It holds the password: send it privately, never post it.
-7. **Friends outside your network**: forward UDP 7948 and 25200 on your router to the server PC.
-8. **Stop**: `server\vu-server.ps1 stop` (close the clients first).
-
-To play in VR on the server PC as well: build or unzip the together package (below) and run its `Join BF3 VR.bat` with your
-own invite link, or `server\vu-server.ps1 join -Mod <the package folder>`.
+- `vu-server.ps1 setup` copies `server\instance-template` to `Documents\Battlefield 3\Server`, writes a random game password and
+  RCON password into `Admin\Startup.txt` and copies the key. The key and the passwords never go into the repository or a log.
+- The server key's ID is the server's GUID. `server-guid.txt` holds it for `invite` and `join`.
+- `vu-server.ps1 status` checks the running server's password against `Startup.txt` (never printed).
+- `vu-server.ps1 invite` writes the join link (`vu://join/<guid>/<password>`) to `invite.txt` in the server folder.
+- Ports for players outside the network: UDP 7948 and 25200. RCON (TCP 47200) stays on the LAN.
+- `vu-server.ps1 join -Mod <the package folder>` starts a client on the server PC with the mod, without the pasted link.
 
 ### Bots
 
 [fun-bots](https://github.com/Joe91/fun-bots) fills the server with bots that also see the VR players' poses.
 
-1. Download its release source zip (3.6.0:
-   https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip) and unpack it into `<server folder>\Admin\Mods\`,
-   renamed to `fun-bots` (so `Admin\Mods\fun-bots\mod.json` exists). Its `fun-bots-helper` folder isn't needed.
-2. `server\vu-server.ps1 bots`, then restart the server.
+Installing it: [SETUP.md](SETUP.md#2-set-up-your-server-once), step 4 (3.6.0; its `fun-bots-helper` folder isn't needed).
 
 Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
 RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. `funbots.config.UseVehicles false` keeps the bots out of the vehicles, so the bench can sit in them (then a fresh round). They last until the server stops (fun-bots
@@ -98,25 +73,21 @@ loaded); the same command again worked.
 
 ## Each VR player
 
-1. Battlefield 3 (EA app or Steam), VU installed and signed in once, SteamVR with the headset.
-2. The together package: `build\bf3vr-together.zip`, made by `tools\package-together.ps1` after `build.bat`. Unzip it
-   anywhere (not into the game's folder).
-3. Double-click **`Join BF3 VR.bat`** and paste the host's link. It adds the server to `bf3vr.ini` `[together] servers`
-   (never the password), starts SteamVR, the injector in together mode and VU with the link. Close VU first if it's open: a
-   link handed to a running client loses its password.
-4. Pick your soldier, deploy. Logs for a report: `injector-together.log` and `bf3vr.log` beside the bat.
+Joining, step by step: [SETUP.md](SETUP.md#3-play). `Join BF3 VR.bat` adds the server to `bf3vr.ini` `[together] servers` (never the
+password), starts SteamVR, the injector in together mode and VU with the link. A link handed to a running client loses its
+password, so VU has to be closed first. Logs: `injector-together.log` and `bf3vr.log` beside the bat.
 
 **Reloading** is done by your hands and set by the server (issue #10). The mod writes no round counts on a server; it tells the
 server mod, which sets them on your soldier:
 
-- **Magazine out** (X tapped, pulled, or knocked out by a fresh one): its rounds go back to your pouch, the chambered one stays.
+- **Magazine out** (right B tapped, pulled, or knocked out by a fresh one): its rounds go back to your pouch, the chambered one stays.
 - **Magazine in** (pushed home): the gun fills at once, as full as the game's own reload fills it (31 with a round chambered on
   the M16A4, 30 from empty), never more. An "in" sooner than 0.8 s after the "out" waits till then.
 - **The pouch:** while you play in VR the server keeps your spare rounds (the game's count shows 0 spare). With none in the gun,
   the game never reloads by itself when the magazine runs dry: an empty gun stays empty until your hand reloads it. Ammo boxes
   and kits fill the pouch, up to what the gun came with. Take the headset off (no poses for 5 s) and the rounds go back into
   the gun's own count.
-- **X held** reloads from the pouch after the gun's own reload time (read from its data: 1.8 s with rounds left, 2.4 s from
+- **Right B held** reloads from the pouch after the gun's own reload time (read from its data: 1.8 s with rounds left, 2.4 s from
   empty on the M16A4). At a dropped kit or gun it is the game's own pickup (HOLD [R]).
 - Without the server mod, or with `ammo off` on the server, a magazine pushed home taps the game's own reload (R) instead.
 - The server tells your VR mod your gun's spare rounds and magazine size, the client Lua its loaded count: the belly gives a

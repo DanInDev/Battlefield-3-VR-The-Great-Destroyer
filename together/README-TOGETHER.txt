@@ -32,5 +32,5 @@ window in front. The join script puts it there; after a click elsewhere (SteamVR
 
 Logs (for a report): injector-together.log and bf3vr.log beside this file.
 
-Host: the server side is in this mod's repository, folder server\ (server\vu-server.ps1 setup, mod bfvr-sync, start, invite;
-docs/TOGETHER.md): github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer (branch vu/main).
+Step by step, with help when something goes wrong, and how to host your own server:
+https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/blob/vu/main/docs/SETUP.md

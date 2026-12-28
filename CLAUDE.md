@@ -19,7 +19,7 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
   sidearms #79; every gun with every attachment #96; gadgets #97). The verified half goes into `docs/research/mp-weapons.md`; which gun works how is
   `docs/WEAPONS.md`, where its rounds go `docs/research/shot-lines.md`. BF4-VR's `docs/tasks/all-weapons.md` is the model (five properties per gun).
 - **One home per topic**, the others link to it: rules `docs/SAFETY.md`; order of work `docs/ROADMAP.md`; controls the README's table; defaults
-  `release/settings/bf3vr.ini`; hosting, RCON words and the bench `docs/TOGETHER.md`. `tools/docscheck.ps1` (in the gate) finds dead links and doubled rows.
+  `release/settings/bf3vr.ini`; setting up to play `docs/SETUP.md` (new users, plain steps); RCON words and the bench `docs/TOGETHER.md`. `tools/docscheck.ps1` (in the gate) finds dead links and doubled rows.
 - `docs/SAFETY.md` is binding: the campaign and VU servers running bfvr-sync only (ours, or another host's that invited us
   or listed it in our VR directory; widened by the owner 2026-12-06), never official multiplayer; nothing while Battlefield 6 /
   EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
