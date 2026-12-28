@@ -3,6 +3,8 @@
 //   2  a fist closed before it got there never takes it (walking over a kit with a closed hand), nor a hand that holds something, nor an untracked one
 //   3  the hold ends at kMaxHoldMs, or when the kit is gone; after a take the grip must open before a new one
 //   4  a hand at the edge: no buzz over and over (the leave distance wider than the reach); the other hand can't take while one holds
+//   5  X held at a named kit is R held, never the interact, from kTapMs on; a tap sends nothing; let go, or the kit gone, lets R go and it doesn't come back
+//   6  X with no kit named is the interact as ever, also when a kit is named under it; the fist holds R at once
 // Usage: kitgrabtest
 #include <cstdio>
 
@@ -104,6 +106,35 @@ int main() {
         std::snprintf(what, sizeof(what), "an edge wobble 0.29-0.37 m: %d buzz; two hands: the left took %d, the right's fist after it took %d (holding %d)", buzzes,
                       left.took, both.took, b.holding);
         Check(buzzes == 1 && left.took == 0 && both.took < 0 && b.holding == 0, "4", what);
+    }
+    {
+        kitgrab::KeyState s;
+        const auto down = kitgrab::StepKey(s, true, true, false, 1000);
+        const auto early = kitgrab::StepKey(s, true, true, false, 1000 + kitgrab::kTapMs - 1);
+        const auto held = kitgrab::StepKey(s, true, true, false, 1000 + kitgrab::kTapMs);
+        const auto longer = kitgrab::StepKey(s, true, true, false, 2500);
+        const auto blink = kitgrab::StepKey(s, false, true, false, 2500 + kitgrab::kKitGoneMs);
+        const auto gone = kitgrab::StepKey(s, false, true, false, 2501 + kitgrab::kKitGoneMs);
+        const auto back = kitgrab::StepKey(s, true, true, false, 3100);
+        const auto up = kitgrab::StepKey(s, true, false, false, 3200);
+        kitgrab::StepKey(s, true, true, false, 3300);
+        const auto again = kitgrab::StepKey(s, true, true, false, 3600);
+        char what[200];
+        std::snprintf(what, sizeof(what), "X at a kit: R %d, %d, %d, %d; a blink %d; the kit gone %d, another under the same press %d; let go %d; pressed again %d", down.r, early.r,
+                      held.r, longer.r, blink.r, gone.r, back.r, up.r, again.r);
+        Check(!down.r && down.mute && !early.r && early.mute && held.r && held.mute && longer.r && blink.r && !gone.r && gone.mute && !back.r && back.mute && !up.r && !up.mute && again.r,
+              "5", what);
+    }
+    {
+        kitgrab::KeyState s;
+        const auto none = kitgrab::StepKey(s, false, true, false, 5000);
+        const auto under = kitgrab::StepKey(s, true, true, false, 5600);
+        kitgrab::KeyState f;
+        const auto fist = kitgrab::StepKey(f, true, false, true, 6000);
+        const auto open = kitgrab::StepKey(f, true, false, false, 7000);
+        char what[200];
+        std::snprintf(what, sizeof(what), "X with no kit: R %d mute %d, a kit named under it %d %d; the fist %d, opened %d", none.r, none.mute, under.r, under.mute, fist.r, open.r);
+        Check(!none.r && !none.mute && !under.r && !under.mute && fist.r && !fist.mute && !open.r, "6", what);
     }
     return g_failed;
 }

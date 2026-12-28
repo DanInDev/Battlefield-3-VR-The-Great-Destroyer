@@ -71,7 +71,7 @@ On a server, shown for Quest 3 controllers:
 | Trigger | Fire |
 | Right B | Tap: drop the magazine. Hold half a second: the game's own reload |
 | Right A | Tap: fire mode, or the next seat in a vehicle |
-| Left X | Use: M-COMs, doors, vehicles |
+| Left X | Use: M-COMs, doors, vehicles. Hold it at a dropped kit to swap yours |
 | Left Y | The game's menu |
 
 **Your gear is on your body:** reach there and squeeze the grip.
@@ -119,7 +119,7 @@ Look at [Something isn't working](docs/SETUP.md#something-isnt-working) first. S
 
 ## For developers
 
-Needs Visual Studio with the C++ workload (it brings CMake and Ninja). The work is on the `vu/main` branch; `main` follows the original.
+Needs Visual Studio with the C++ workload (it brings CMake and Ninja). Work and pull requests go to the `dev` branch; `vu/main` holds the releases and `main` follows the original.
 
 ```
 build.bat                          # build\bf3vr.dll, build\injector.exe and the tests

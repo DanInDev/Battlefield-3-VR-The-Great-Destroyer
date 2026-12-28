@@ -3,8 +3,9 @@
 //
 // In the campaign a dropped gun is taken by reaching for it and gripping (pickups.cpp, the campaign server's interaction update). On a server that
 // hook is off (togetherpolicy kPickupsByHand), and the game decides who may take what: the client Lua names the nearest dropped kit within 1.8 m of the
-// feet (worldmarks.lua, the prompt "K"), and the left X held is the game's interact (E) that swaps the kit. Here a free hand does it instead: a hand that
-// holds nothing comes within reach of the kit (a buzz says so, once), its grip closes there, and the interact is held for as long as the fist stays
+// feet (worldmarks.lua, the prompt "K"), and the game's reload key held (R, its "HOLD [R]") swaps the kit: the left X's while a kit is named (StepKey). Until
+// 2026-12-28 both sent the interact (E), which does nothing at a kit. Here a free hand does it instead: a hand that
+// holds nothing comes within reach of the kit (a buzz says so, once), its grip closes there, and the key is held for as long as the fist stays
 // closed (at most kMaxHoldMs, as the game's HOLD wants about a second). A fist closed before the hand got there never takes it (no grab by walking
 // over a kit with a closed hand), and after a take the grip must open before it can take again.
 //
@@ -35,12 +36,12 @@ struct In {
 struct State {
     bool over[2] = {};
     bool openSince[2] = {};  // the grip has been open since the hand came over the kit (a closing there is a take)
-    int holding = -1;        // the hand holding the interact, or -1
+    int holding = -1;        // the hand holding the key, or -1
     unsigned long long heldAt = 0;
     bool waitOpen[2] = {};   // after a take: no new one till this hand's grip opens
 };
 struct Out {
-    bool hold = false;  // the interact (E) held this frame
+    bool hold = false;  // the game's pickup key (R) held this frame
     int buzz = -1;      // a hand that just came over the kit
     int took = -1;      // a hand whose fist closed on it this frame
     int letGo = -1;     // the hand whose hold ended this frame
@@ -88,6 +89,36 @@ inline Out Step(State& s, const In& in) {
             }
     o.hold = s.holding >= 0;
     return o;
+}
+
+// ---- The key: X held (or the fist) at a named kit is the game's pickup key, R held ----
+
+constexpr unsigned kTapMs = 200;      // X let go sooner sends nothing: a short R is the game's reload
+constexpr unsigned kKitGoneMs = 400;  // the kit not named for this long: taken or gone, R let go (a longer hold would reload the new gun)
+
+struct KeyState {
+    bool xWas = false;
+    bool atKit = false;  // this press of X went down with a kit named: it stays the kit's till let go, never the interact
+    bool done = false;   // the kit went while the key was held: nothing more till X and the fist are let go
+    unsigned long long xSince = 0, kitAt = 0;
+};
+struct KeyOut {
+    bool r = false;     // R held this frame
+    bool mute = false;  // X isn't the interact (E) this frame
+};
+inline KeyOut StepKey(KeyState& s, bool kit, bool x, bool fist, unsigned long long now) {
+    if (kit)
+        s.kitAt = now;
+    if (x && !s.xWas)
+        s.atKit = kit, s.xSince = now;
+    if (!x)
+        s.atKit = false;
+    s.xWas = x;
+    if (!s.atKit && !fist)
+        s.done = false;
+    else if (now - s.kitAt > kKitGoneMs)
+        s.done = true;
+    return {!s.done && (fist || (s.atKit && now - s.xSince >= kTapMs)), s.atKit};
 }
 
 }  // namespace kitgrab
