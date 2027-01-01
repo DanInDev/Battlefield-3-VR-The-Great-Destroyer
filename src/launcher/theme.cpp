@@ -1,7 +1,7 @@
-// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.cpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame):
+// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.cpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, frame):
 // the BF3 VR launcher shares its look. The wallpaper (BF4-VR's decode_wallpaper and cut_wallpaper, with the owner's own BF3 VR art in
-// src/launcher/art/wallpaper.jpg) covers the whole page band here, dimmed (draw_wallpaper), with the panels as smoked glass over it and
-// draw_art's key art lit from the same crop; without the resource draw_art paints its own gradient and the panels stay solid, as before.
+// src/launcher/art/wallpaper.jpg) covers the whole page band here, dimmed (draw_wallpaper), with the panels as smoked glass over it;
+// without the resource the panels stay solid.
 #include "launcher/theme.hpp"
 
 #include <commctrl.h>
@@ -25,10 +25,8 @@ namespace bfvr::launcher::theme
 		HBRUSH brushes[3]{};
 		HICON brand_icon{};
 
-		// The decoded wallpaper; its last cut to cover the page band (full brightness, its pixels) and that cut dimmed.
+		// The decoded wallpaper; its last cut to cover the page band, dimmed.
 		IWICBitmapSource* wallpaper{};
-		HBITMAP wallpaper_cut{};
-		const BYTE* wallpaper_bits{};
 		HBITMAP wallpaper_dim{};
 		SIZE wallpaper_cut_size{};
 		// The window as painted (main.cpp's Paint): owner-drawn buttons fill their corners from it, aligned to their place.
@@ -45,17 +43,13 @@ namespace bfvr::launcher::theme
 			}
 		}
 
-		void drop_cuts()
+		void drop_cut()
 		{
-			for (HBITMAP* cut : { &wallpaper_cut, &wallpaper_dim })
+			if (wallpaper_dim)
 			{
-				if (*cut)
-				{
-					DeleteObject(*cut);
-					*cut = nullptr;
-				}
+				DeleteObject(wallpaper_dim);
+				wallpaper_dim = nullptr;
 			}
-			wallpaper_bits = nullptr;
 			wallpaper_cut_size = {};
 		}
 
@@ -93,19 +87,18 @@ namespace bfvr::launcher::theme
 
 		// BF3 VR: the wallpaper covers the whole page band (between the header and the footer), not only BF4-VR's key art panel.
 		// cut_wallpaper scales it to cover the band (cropped at the sides or top and bottom, anchored a little above the middle,
-		// where the soldier's head is) and keeps it at full brightness; wallpaper_dim is that copy dimmed for behind the pages,
-		// and draw_art lights its own part of the full copy again with BF4-VR's title shading.
+		// where the soldier's head is) and dims it for behind the pages.
 		HBITMAP cut_wallpaper(int width, int height)
 		{
 			if (!wallpaper || width <= 0 || height <= 0)
 			{
 				return nullptr;
 			}
-			if (wallpaper_cut && wallpaper_cut_size.cx == width && wallpaper_cut_size.cy == height)
+			if (wallpaper_dim && wallpaper_cut_size.cx == width && wallpaper_cut_size.cy == height)
 			{
-				return wallpaper_cut;
+				return wallpaper_dim;
 			}
-			drop_cuts();
+			drop_cut();
 
 			IWICImagingFactory* factory{};
 			if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
@@ -143,17 +136,13 @@ namespace bfvr::launcher::theme
 				}
 				return nullptr;
 			}
-			wallpaper_cut = result;
-			wallpaper_bits = static_cast<BYTE*>(pixels);
-			wallpaper_cut_size = { width, height };
-
 			// The dimmed copy: about half the picture's brightness at the top, less toward the bottom and the sides,
 			// so the panels' text and the server table read over it (judged on the --shot of each page).
 			void* dim_pixels{};
 			wallpaper_dim = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &dim_pixels, nullptr, 0);
 			if (wallpaper_dim)
 			{
-				const BYTE* from = wallpaper_bits;
+				const auto* from = static_cast<const BYTE*>(pixels);
 				auto* to = static_cast<BYTE*>(dim_pixels);
 				for (int y = 0; y < height; ++y)
 				{
@@ -170,7 +159,9 @@ namespace bfvr::launcher::theme
 					}
 				}
 			}
-			return wallpaper_cut;
+			DeleteObject(result);
+			wallpaper_cut_size = { width, height };
+			return wallpaper_dim;
 		}
 
 		void blit(HDC dc, HBITMAP picture, int x, int y, int width, int height, int from_x, int from_y)
@@ -198,7 +189,6 @@ namespace bfvr::launcher::theme
 			{ L"Bahnschrift SemiBold", 95, FW_NORMAL },
 			{ L"Bahnschrift SemiBold", 150, FW_NORMAL },
 			{ L"Bahnschrift SemiBold Condensed", 150, FW_NORMAL },
-			{ L"Bahnschrift Bold Condensed", 420, FW_NORMAL },
 		};
 		static_assert(std::size(specs) == static_cast<std::size_t>(font::count));
 
@@ -324,10 +314,6 @@ namespace bfvr::launcher::theme
 				FrameRect(dc, &area, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
 			}
 
-			const auto split = content.find(L'\n');
-			const std::wstring title = content.substr(0, split);
-			const std::wstring description = split == std::wstring::npos ? std::wstring() : content.substr(split + 1);
-
 			const int track_w = scale(36);
 			const int track_h = scale(20);
 			const int pad = scale(8);
@@ -335,20 +321,7 @@ namespace bfvr::launcher::theme
 			track.bottom = track.top + track_h;
 
 			RECT words{ area.left + pad, area.top, track.left - pad, area.bottom };
-			if (description.empty())
-			{
-				text(dc, title, words, font::body, disabled ? color::dim : color::text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-			}
-			else
-			{
-				const int middle = (area.top + area.bottom) / 2;
-				RECT top = words;
-				top.bottom = middle + scale(1);
-				RECT bottom = words;
-				bottom.top = middle + scale(1);
-				text(dc, title, top, font::body, disabled ? color::dim : color::text, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS);
-				text(dc, description, bottom, font::note, disabled ? color::dim : color::muted, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
-			}
+			text(dc, content, words, font::body, disabled ? color::dim : color::text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
 			const COLORREF track_fill = on ? (disabled ? mix(color::accent, backdrop, 2, 3) : color::accent) : color::raised;
 			const HGDIOBJ old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
@@ -431,7 +404,7 @@ namespace bfvr::launcher::theme
 			DestroyIcon(brand_icon);
 			brand_icon = nullptr;
 		}
-		drop_cuts();
+		drop_cut();
 		release(wallpaper);
 		for (HFONT& handle : fonts)
 		{
@@ -620,14 +593,11 @@ namespace bfvr::launcher::theme
 	namespace
 	{
 		std::wstring brand_game = L"BF4";
-		std::wstring brand_title = L"BATTLEFIELD 4";
 	}
 
-	void set_brand(const wchar_t* game, const wchar_t* title)
+	void set_brand(const wchar_t* game)
 	{
 		brand_game = game;
-		brand_title = title;
-		CharUpperW(brand_title.data());
 	}
 
 	void draw_header(HDC dc, const RECT& area)
@@ -716,112 +686,6 @@ namespace bfvr::launcher::theme
 			SelectObject(dc, old_pen);
 		}
 		fill_rect(dc, RECT{ area.left, area.top + scale(11), area.left + scale(3), area.top + scale(29) }, color::accent);
-	}
-
-	void draw_art(HDC dc, const RECT& area, const RECT& page)
-	{
-		const int saved = SaveDC(dc);
-		IntersectClipRect(dc, area.left, area.top, area.right, area.bottom);
-		const int width = area.right - area.left;
-		const int height = area.bottom - area.top;
-
-		BITMAPINFO info{};
-		info.bmiHeader = { sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB };
-		void* pixels{};
-		const HBITMAP picture = cut_wallpaper(page.right - page.left, page.bottom - page.top) && width > 0 && height > 0
-			? CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &pixels, nullptr, 0) : nullptr;
-		if (picture)
-		{
-			// The page's wallpaper at full brightness inside the panel (the same crop, so it lines up with the dimmed page round it),
-			// shaded as BF4-VR's cut_wallpaper shaded its own: 80% at the top fading to 12% at the bottom, darker still toward the
-			// lower left where the title sits.
-			const auto smooth = [](double value)
-			{
-				const double t = std::clamp(value, 0.0, 1.0);
-				return t * t * (3 - 2 * t);
-			};
-			auto* row = static_cast<BYTE*>(pixels);
-			for (int y = 0; y < height; ++y, row += width * 4)
-			{
-				const int from_y = std::clamp(static_cast<int>(area.top - page.top) + y, 0, static_cast<int>(wallpaper_cut_size.cy) - 1);
-				const double down = static_cast<double>(y) / height;
-				const double vertical = 0.8 - 0.68 * smooth((down - 0.3) / 0.7);
-				const double title_rows = smooth((down - 0.25) / 0.35);
-				for (int x = 0; x < width; ++x)
-				{
-					const int from_x = std::clamp(static_cast<int>(area.left - page.left) + x, 0, static_cast<int>(wallpaper_cut_size.cx) - 1);
-					const BYTE* from = wallpaper_bits + (static_cast<std::size_t>(from_y) * wallpaper_cut_size.cx + from_x) * 4;
-					const double side = 1 - 0.55 * title_rows * smooth(1 - static_cast<double>(x) / (width * 0.8));
-					const int keep = static_cast<int>(256 * vertical * side);
-					BYTE* pixel = row + x * 4;
-					pixel[0] = static_cast<BYTE>(from[0] * keep >> 8);
-					pixel[1] = static_cast<BYTE>(from[1] * keep >> 8);
-					pixel[2] = static_cast<BYTE>(from[2] * keep >> 8);
-				}
-			}
-			blit(dc, picture, area.left, area.top, width, height, 0, 0);
-			DeleteObject(picture);
-		}
-		else
-		{
-			// Without the wallpaper: a night-sky gradient, darkest at the bottom where the title sits,
-			// with diagonal hatching in the upper right.
-			for (int y = 0; y < height; ++y)
-			{
-				fill_rect(dc, RECT{ area.left, area.top + y, area.right, area.top + y + 1 }, mix(RGB(34, 40, 47), RGB(9, 10, 12), y, height));
-			}
-			const POINT band[] = { { area.left + width * 2 / 5, area.top }, { area.right, area.top }, { area.right, area.top + height * 3 / 4 } };
-			const HRGN region = CreatePolygonRgn(band, 3, WINDING);
-			ExtSelectClipRgn(dc, region, RGN_AND);
-			DeleteObject(region);
-			const int step = scale(11);
-			for (int x = area.left + width * 2 / 5; x < area.right + height; x += step)
-			{
-				line(dc, x, area.top, x - height, area.top + height, RGB(44, 51, 59), 1);
-			}
-		}
-		RestoreDC(dc, saved);
-
-		const int saved_again = SaveDC(dc);
-		IntersectClipRect(dc, area.left, area.top, area.right, area.bottom);
-
-		// HUD corner brackets.
-		const int inset = scale(12);
-		const int arm = scale(18);
-		const int thick = std::max(2, scale(2));
-		const RECT inner{ area.left + inset, area.top + inset, area.right - inset - 1, area.bottom - inset - 1 };
-		const COLORREF bracket = color::accent;
-		line(dc, inner.left, inner.top, inner.left + arm, inner.top, bracket, thick);
-		line(dc, inner.left, inner.top, inner.left, inner.top + arm, bracket, thick);
-		line(dc, inner.right, inner.top, inner.right - arm, inner.top, bracket, thick);
-		line(dc, inner.right, inner.top, inner.right, inner.top + arm, bracket, thick);
-		line(dc, inner.left, inner.bottom, inner.left + arm, inner.bottom, bracket, thick);
-		line(dc, inner.left, inner.bottom, inner.left, inner.bottom - arm, bracket, thick);
-		line(dc, inner.right, inner.bottom, inner.right - arm, inner.bottom, bracket, thick);
-		line(dc, inner.right, inner.bottom, inner.right, inner.bottom - arm, bracket, thick);
-
-		// Title block, laid out from the bottom up.
-		const int pad = scale(30);
-		const int left = area.left + pad;
-		int bottom = area.bottom - pad;
-		const auto place = [&](const std::wstring& words, font role, COLORREF ink, int lift)
-		{
-			const SIZE size = measure(dc, words, role);
-			text(dc, words, RECT{ left, bottom - size.cy, area.right - pad, bottom }, role, ink, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
-			bottom -= size.cy - lift;
-		};
-
-		place(L"Quest 3 through Steam Link or Meta Horizon Link", font::body, color::muted, -scale(10));
-
-		const int bar_top = bottom - scale(5);
-		const POINT bar[] = { { left, bar_top }, { left + scale(64), bar_top }, { left + scale(60), bottom }, { left, bottom } };
-		polygon(dc, bar, 4, color::accent, color::accent);
-		bottom = bar_top - scale(6);
-
-		place(L"VR", font::title, color::accent, scale(12));
-		place(brand_title, font::title, color::text, scale(4));
-		place(L"SINGLE-PLAYER CAMPAIGN", font::heading, color::text, 0);
-		RestoreDC(dc, saved_again);
 	}
 
 	void frame(HWND window)

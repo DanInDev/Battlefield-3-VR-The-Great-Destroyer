@@ -2211,7 +2211,7 @@ target_compile_definitions(gearsoundstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(injector injector/main.cpp)
 target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
-# The BF3 VR launcher (docs/LAUNCHER.md, #69): one window for the campaign and together, BF4-VR's launcher's look (src/launcher/theme.cpp, ported
+# The BF3 VR launcher (docs/LAUNCHER.md, #69): one window for playing together, BF4-VR's launcher's look (src/launcher/theme.cpp, ported
 # as is); the scripts beside it stay the engine behind its buttons. "bf3vr_launcher.exe --page together --shot x.bmp" draws it off-screen.
 # BF3VR_VERSION: the multiplayer package's version, in the launcher (its updates compare it with the releases' tags, v<version>-multiplayer) and the
 # installer (tools/package-together.ps1 reads it from here). Raised with each release.
@@ -2222,7 +2222,7 @@ add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp
     src/launcher/update.cpp src/launcher/launcher.manifest)
 target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(bf3vr_launcher PRIVATE NOMINMAX UNICODE _UNICODE)
-target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32 msimg32)
+target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp crypt32 msimg32)
 # (The art the resources embed: a changed picture rebuilds the exe.)
 set_property(SOURCE src/launcher/launcher.rc APPEND PROPERTY OBJECT_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/launcher/art/launcher.ico ${CMAKE_SOURCE_DIR}/src/launcher/art/wallpaper.jpg)

@@ -1,7 +1,7 @@
 #pragma once
 
 // The BF3 VR launcher's resources (docs/LAUNCHER.md). Plain #defines: the resource compiler reads this too.
-// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup), the rest always shown; a caption's
+// As BF4-VR's launcher: control IDs 1200-1799 belong to a page (12xx Together, 13xx Settings, 14xx Host, 15xx its Advanced, 16xx Setup, 17xx the Host page's Game rules), the rest always shown; a caption's
 // style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
 #define IDD_MAIN 100
 #define IDI_APP 101        // art/launcher.ico: the exe's, the window's and the tray's icon (16 to 256 px, the owner's art)
@@ -14,16 +14,6 @@
 #define IDC_MESSAGE 1005
 #define IDC_TAB_HOST 1006
 #define IDC_TAB_READY 1008
-
-#define IDC_C_HEADING 1140
-#define IDC_C_MOD_LABEL 1150
-#define IDC_C_RUNTIME_LABEL 1151
-#define IDC_C_GAME_LABEL 1152
-#define IDC_C_MOD 1110
-#define IDC_C_RUNTIME 1111
-#define IDC_C_GAME 1112
-#define IDC_C_START 1113
-#define IDC_C_LOG 1114
 
 #define IDC_T_SEL_LABEL 1252
 #define IDC_T_LIST 1210
@@ -54,12 +44,6 @@
 #define IDC_S_DEFAULT 1319
 #define IDC_S_UNDO 1320
 
-#define IDC_W_LIST 1510      // every gun and how it reloads (src/gunstatus.h)
-#define IDC_W_COUNT 1511     // how many of them by hand
-#define IDC_W_HOW 1512       // a reload by hand, step by step
-#define IDC_W_HEADING 1540
-#define IDC_W_HOW_LABEL 1550
-
 #define IDC_H_HEADING 1440
 #define IDC_H_SIDE_HEADING 1441
 #define IDC_H_PLAY_HEADING 1442
@@ -87,32 +71,30 @@
 #define IDC_H_SETPASS 1428
 #define IDC_H_RANDOM 1429
 #define IDC_H_RULES 1430
-#define IDC_L_BACK 1810      // (Game rules': its list and editor are the Settings page's)
-#define IDC_A_HEADING 1640
-#define IDC_A_SIDE_HEADING 1641
-#define IDC_A_FOLDER_LABEL 1651
-#define IDC_A_PORTS_LABEL 1652
-#define IDC_A_GAME_LABEL 1653
-#define IDC_A_VU_LABEL 1654
-#define IDC_A_ADMIN_LABEL 1655
-#define IDC_A_HINT 1670
-#define IDC_A_FOLDER 1613
-#define IDC_A_BROWSE 1614
-#define IDC_A_GAMEPORT 1615
-#define IDC_A_VUPORT 1616
-#define IDC_A_ADMINPORT 1617
-#define IDC_A_SETPORTS 1618
-#define IDC_A_USUAL 1619
-#define IDC_A_BACK 1620
+#define IDC_L_BACK 1710      // (Game rules': its list and editor are the Settings page's)
+#define IDC_A_HEADING 1540
+#define IDC_A_SIDE_HEADING 1541
+#define IDC_A_FOLDER_LABEL 1551
+#define IDC_A_PORTS_LABEL 1552
+#define IDC_A_GAME_LABEL 1553
+#define IDC_A_VU_LABEL 1554
+#define IDC_A_ADMIN_LABEL 1555
+#define IDC_A_HINT 1570
+#define IDC_A_FOLDER 1513
+#define IDC_A_BROWSE 1514
+#define IDC_A_GAMEPORT 1515
+#define IDC_A_VUPORT 1516
+#define IDC_A_ADMINPORT 1517
+#define IDC_A_SETPORTS 1518
+#define IDC_A_USUAL 1519
+#define IDC_A_BACK 1520
 
-// Setup (src/launcher/ready.h): five rows, each its label, what it says and its button, in ready::Item's order.
-#define IDC_R_SAYS 1710      // to 1714
-#define IDC_R_FIX 1720       // to 1724
-#define IDC_R_BOTS 1730
-#define IDC_R_FRIEND 1731
-#define IDC_R_UPDATE 1732
-#define IDC_R_HEADING 1740
-#define IDC_R_SIDE_HEADING 1741
-#define IDC_R_LABEL 1750     // to 1754
-#define IDC_R_VERSION 1755
-#define IDC_R_HINT 1770
+// Setup (src/launcher/ready.h): four rows, each its label, what it says and its button, in ready::Item's order.
+#define IDC_R_SAYS 1610      // to 1613
+#define IDC_R_FIX 1620       // to 1623
+#define IDC_R_UPDATE 1632
+#define IDC_R_HEADING 1640
+#define IDC_R_SIDE_HEADING 1641
+#define IDC_R_LABEL 1650     // to 1653
+#define IDC_R_VERSION 1655
+#define IDC_R_HINT 1670

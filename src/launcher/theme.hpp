@@ -1,4 +1,4 @@
-// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.hpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame):
+// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.hpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, frame):
 // the BF3 VR launcher shares its look. Its wallpaper (src/launcher/art/wallpaper.jpg, the owner's art) covers the page band: theme.cpp's head.
 #pragma once
 
@@ -32,13 +32,12 @@ namespace bfvr::launcher::theme
 	enum class font
 	{
 		label,   // small uppercase captions above values
-		note,    // descriptions under switch titles
+		note,    // hints
 		body,
 		heading, // panel headings and tabs
 		button,
 		launch,  // the big start button
 		brand,
-		title,   // the key art's game title
 		count,
 	};
 
@@ -78,15 +77,13 @@ namespace bfvr::launcher::theme
 	void set_checked(HWND control, bool on);
 
 	void draw_button(const DRAWITEMSTRUCT& item, button style, surface backdrop);
-	// The game's short name in the header ("BF4", before the orange "VR") and its full name on the key art.
-	void set_brand(const wchar_t* game, const wchar_t* title);
+	// The game's short name in the header ("BF4", before the orange "VR").
+	void set_brand(const wchar_t* game);
 	void draw_header(HDC dc, const RECT& area);
 	void draw_footer(HDC dc, const RECT& area);
 	// The wallpaper, dimmed, over the page band (false without one: the caller keeps its plain background).
 	bool draw_wallpaper(HDC dc, const RECT& page);
 	void draw_panel(HDC dc, const RECT& area);
-	// The key art in area, lit from the same crop of the wallpaper that draw_wallpaper put over page.
-	void draw_art(HDC dc, const RECT& area, const RECT& page);
 	// The window as last painted, as a pattern brush: owner-drawn buttons fill under their shapes from it (nullptr: their backdrop's colour).
 	void set_backdrop(HBRUSH picture, HWND owner);
 

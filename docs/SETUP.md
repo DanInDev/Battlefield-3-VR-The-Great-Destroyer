@@ -4,15 +4,15 @@
 > **Private servers only.** On official Battlefield 3 or public Venice Unleashed servers you could be banned. Close Battlefield 6 and other
 > games with EasyAntiCheat first.
 
-1. Install **Battlefield 3** (EA app or Steam) and [SteamVR](https://store.steampowered.com/app/250820/SteamVR/). Start each once.
+1. Install **Battlefield 3** (EA app or Steam) and start it once.
 2. Install **Venice Unleashed** (free) and sign in once: [their guide](https://docs.veniceunleashed.net/general/playing/).
 3. Download **[BF3-VR-Setup.exe](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (the newest, under **Assets**), run it and open **BF3 VR**.
 
-The launcher's **Setup** page ticks off what you have and has a button for what's missing.
+**To check your installation,** look at the icon in the launcher's header: a green checkmark means everything is there. At a red X, click it to see what's missing.
 
 ## Play solo
 
-Against bots, on a server of your own. Press **Play solo**, then the big button three times:
+Against bots, on a server of your own. Open the **Host** tab and press the big button three times:
 
 1. **Set up server** (only the first time). It asks for a server key: free, from [Venice Unleashed](https://veniceunleashed.net/keys).
 2. **Start session**. Allow **private networks** if Windows asks, and wait a minute or two.
@@ -22,7 +22,7 @@ Hold the right stick's click for 1 second to recenter. The rest is in the [contr
 
 ## Join a friend's server
 
-Press **Join a friend**, paste the link they sent you, press **Add invite**, then **Join in VR**. You need the same version they have.
+Open the **Multiplayer** tab, paste the link they sent you, press **Add invite**, then **Join in VR**. You need the same version they have.
 
 Want friends on yours? See [Host for friends](HOSTING.md).
 
@@ -31,7 +31,7 @@ Want friends on yours? See [Host for friends](HOSTING.md).
 | What you see | What to do |
 | --- | --- |
 | "Windows protected your PC" | The installer isn't signed yet. If you got it from the page above: **More info**, **Run anyway** |
-| Your antivirus took `injector.exe` | It loads the mod into the game, which antivirus programs distrust. Press **How to fix** on the Setup page. Don't switch your antivirus off |
+| Your antivirus took `injector.exe` | It loads the mod into the game, which antivirus programs distrust. Click the red X, then **How to fix**. Don't switch your antivirus off |
 | "Venice Unleashed is open" | Close the VU game window, then join again |
 | VU opens and closes right away | Join once more |
 | The game doesn't react, or red bands show | Click into the game's window once on the monitor |
