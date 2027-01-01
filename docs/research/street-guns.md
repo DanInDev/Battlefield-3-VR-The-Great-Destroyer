@@ -10,7 +10,8 @@ One branch, three builders in turn: (1) the shared ground and the F2000, (2) the
 and the runbook's steps were run on all five on 2026-12-12 by scripts, nobody in the headset (section 7, "Run so far": what passed and what didn't).
 On 2026-12-16 all five were filmed in Comrades on the day's builds, both eyes, their hands, reloads, handles and sights looked at picture by picture
 (section 7, "Filmed on 2026-12-16").
-**Each is the game's own by default till its runbook passes** (its header's `kOnByDefault`, false: with no line in weapon.txt the game's own gun, as
+**All five are the mod's by default now** (each header's `kOnByDefault` is true, so "off by default" in the table below is from before). Until then
+each was the game's own till its runbook passed (its header's `kOnByDefault`, false: with no line in weapon.txt the game's own gun, as
 before this lane; `f2000 1`, `sg553 1`, `mp7 1`, `g36c 1`, `p90 1` give the mod's): the review of 2026-12-09, section 1.2.
 
 | Gun | Word | Header | Body | State on this branch |
