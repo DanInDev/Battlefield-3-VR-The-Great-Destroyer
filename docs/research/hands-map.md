@@ -105,7 +105,7 @@ Two blockers, in `HeldMagGun`'s order (`skin.cpp` ~18650 then ~18671): `reloadUn
 and even past that `partRequired` would refuse it with no magazine drawn. And Z2 (its own reload recorded with `allrec`) can't be taken on our server
 till a magazine is drawn: the bare unlock path likely gives the gun with no magazine accessory (`Weapons/Common/NoSecondaryAccessory` draws
 the regular one, street-guns.md). Next: give it with its accessory (the server mod's `give` takes one unlock path), or record it in the campaign
-(the PLR SMG men's). Headset row 125.
+(the PLR SMG men's). Headset row 155.
 Later the same day: **given with `Weapons/Common/NoSecondaryAccessory`** (`bfvr.sync give Morsien Weapons/MP7/U_MP7 0 Weapons/Common/NoSecondaryAccessory`),
 its regular magazine is drawn (576/468, its rounds 468/0, depth 1044/1044), so the bare unlock was the cause. Its own reload is recorded in
 `build\mp7live\MP7_partial.bin` (`allrec 9` with `ammo pouch off`, `ammo <me> out`, the bench's `key R`: 1/125 -> 21/105; the magazine out by 5.0 s,
