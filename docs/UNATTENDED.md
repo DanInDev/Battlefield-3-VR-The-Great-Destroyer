@@ -57,6 +57,9 @@ was tried and what to try next. Then the next issue.
   the dumps and recordings in `build\` are found; each SKIPs what it lacks. Up to four run at once; those that
   write files run one after another beside them, and those that time something alone at the end (2026-12-25; the gate
   finds which by each test's source);
+- of those, only the ones something changed for since they last passed: their program, or a file, dump or recording their sources
+  name (`tools/agent/testkeys.ps1`; 2027-01-01). `tools\gate.ps1 -All` runs every one, and guntopstest and deskguntest in full (else
+  only their rows that count): before a release, and after merging the original's updates;
 - the PowerShell tools parse.
 
 One gate at a time on this PC (#52; a `Global\bf3vr-gate` lock, every logon session): a second gate, in any checkout or copy, waits for the

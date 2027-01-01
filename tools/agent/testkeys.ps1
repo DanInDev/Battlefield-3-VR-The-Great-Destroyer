@@ -1,8 +1,8 @@
 # What each test program depends on, as one hash a test (tools\gate.ps1 runs a test again only when its hash changed since it last passed).
 # A test's hash covers: its .exe (so every header and source compiled in), and every file its own sources name in a string: a tracked file by its
-# name ("skin.cpp", "bf3vr.ini"), a dump or recording in build\ by its folder's or file's name (told by size and time). A test that lists folders
-# itself depends on all of src, server, release and together. Naming too much only runs a test once more; so a name is matched anywhere.
-function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
+# name ("skin.cpp", "bf3vr.ini"; one in tools\, or a list, *_tables.h, with what it names itself), a built program or the DLL, a dump or recording in build\ by its folder's or file's name (told by size and time). A test that lists folders
+# itself depends on all of src, server, release, together and injector. Naming too much only runs a test once more; so a name is matched anywhere.
+function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests, [switch]$Show) {
 	$sha = [Security.Cryptography.SHA1]::Create()
 	$hashes = @{}
 	$hashFile = {
@@ -20,7 +20,7 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
 		$byName[$name].Add($file)
 		if ($file -match '^(src|server|release|together|injector)/') { $listed.Add($file) }
 	}
-	# What the game left in build\ (dumps, recordings): by name, as sizes and times. Programs, objects and logs aren't data.
+	# What the game left in build\ (dumps, recordings): by name, as sizes and times. Objects and logs aren't data (a program is: the game's image, bf3_mem.exe).
 	$data = @{}
 	$build = Join-Path $Root 'build'
 	if (Test-Path $build) {
@@ -28,7 +28,7 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
 			if ($item.PSIsContainer) {
 				if ($item.Name -in 'CMakeFiles', '_deps') { continue }
 				$data[$item.Name.ToLowerInvariant()] = (Get-ChildItem -LiteralPath $item.FullName -Recurse -File | Where-Object { $_.Extension -ne '.log' } | ForEach-Object { "$($_.Name):$($_.Length):$($_.LastWriteTimeUtc.Ticks)" }) -join '|'
-			} elseif ($item.Extension -notin '.exe', '.obj', '.pdb', '.ilk', '.lib', '.exp', '.log', '.dll') { $data[$item.Name.ToLowerInvariant()] = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)" }
+			} elseif ($item.Extension -notin '.obj', '.pdb', '.ilk', '.lib', '.exp', '.log') { $data[$item.Name.ToLowerInvariant()] = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)" }
 		}
 	}
 	$loose = ($data.GetEnumerator() | Where-Object { $_.Key -match '\.(bin|dds|raw|dat|csv|rec)$' } | Sort-Object Key | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '|'
@@ -42,11 +42,11 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
 		if (-not $words.ContainsKey($file)) {
 			$text = [IO.File]::ReadAllText((Join-Path $Root $file))
 			$names = New-Object Collections.Generic.HashSet[string]
-			foreach ($m in [regex]::Matches($text, '"((?:[^"\\\r\n]|\\.)*)"')) { foreach ($part in $m.Groups[1].Value.ToLowerInvariant() -split '[\\/\s*?<>|:;,()]+') { if ($part) { [void]$names.Add($part) } } }
+			foreach ($m in [regex]::Matches($text, '"((?:[^"\\\r\n]|\\.)*)"|''([\w.\\/-]+\.\w+)''')) { foreach ($part in ($m.Groups[1].Value + $m.Groups[2].Value).ToLowerInvariant() -split '[\\/\s*?<>|:;,()]+') { if ($part) { [void]$names.Add($part) } } }
 			$words[$file] = @{
 				Names = $names
 				Includes = @([regex]::Matches($text, '(?m)^\s*#\s*include\s+"(?:\.\./tools/)?([\w./-]+)"') | ForEach-Object { "tools/$($_.Groups[1].Value)" } | Where-Object { [IO.File]::Exists((Join-Path $Root $_)) })
-				Lists = $text -match 'directory_iterator|FindFirstFile'
+				Lists = $text -match 'directory_iterator|FindFirstFile|Get-ChildItem'
 			}
 		}
 		$words[$file]
@@ -68,8 +68,9 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
 			$w = & $read $file
 			foreach ($i in $w.Includes) { $todo.Enqueue($i) }
 			foreach ($name in $w.Names) {
-				if ($byName.ContainsKey($name)) { foreach ($f in $byName[$name]) { [void]$parts.Add("$f " + (& $hashFile (Join-Path $Root $f))) } }
-				if ($name.Contains('%')) { [void]$parts.Add("loose $loose") }  # (a dump's name made by a format: mesh_%d_...)
+				if ($byName.ContainsKey($name)) { foreach ($f in $byName[$name]) { [void]$parts.Add("$f " + (& $hashFile (Join-Path $Root $f))); if ($f -match '^tools/.*\.(ps1|bat|h|cpp|py)$|_tables\.h$') { $todo.Enqueue($f) } } }
+				if ($name -match '\.(exe|dll)$' -and $name -ne "$test.exe" -and [IO.File]::Exists((Join-Path $Out $name))) { [void]$parts.Add("built $name " + (& $hashFile (Join-Path $Out $name))) }
+				if ($name -match '%.*\.(bin|dds|raw|dat|csv|rec)$|^mesh_\w*%') { [void]$parts.Add("loose $loose") }  # (a dump's name made by a format: mesh_%d_...)
 				if ($data.ContainsKey($name)) { [void]$parts.Add("build $name $($data[$name])") }
 			}
 			if ($w.Lists) {
@@ -77,6 +78,7 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests) {
 				[void]$parts.Add("all $all")
 			}
 		}
+		if ($Show) { $keys[$test] = @($parts); continue }  # (what it found, to look at)
 		$keys[$test] = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($parts -join "`n")))) -replace '-', ''
 	}
 	return $keys

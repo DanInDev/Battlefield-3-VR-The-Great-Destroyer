@@ -90,8 +90,8 @@ try {
 		$tests = @($tests | Where-Object { $_ -in $Only })
 	}
 	$testArgs = @{ buildinfotest = @("build-gate\bf3vr.dll") }
-	# (72 pictures a second, answers one late: what counts. -All adds 40 and 90 and how it was before, eight minutes of it.)
-	if (-not $All) { $testArgs.guntopstest = @('quick') }
+	# (72 pictures a second, answers one late: what counts. -All adds 40 and 90 and how it was before, eight minutes of it; deskguntest's the same way.)
+	if (-not $All) { $testArgs.guntopstest = $testArgs.deskguntest = @('quick') }
 
 	# tools\gate-known.txt: tests that fail on dev for a reason of this PC, each with its issue. "<test> <most failures> #<issue> <why>":
 	# up to that count it shows as KNOWN and passes; one failure more is red. A fixed test's line is removed in the fix's own branch.
@@ -113,6 +113,7 @@ try {
 	if ($script:built) {
 		. (Join-Path $PSScriptRoot 'agent\testkeys.ps1')
 		$keys = Get-TestKeys $root $out $tests
+		$keys.Remove('buildinfotest')  # (it reads the DLL just built: always run)
 		$every = $tests.Count
 		if (-not $All -and -not $Only) { $tests = @($tests | Where-Object { -not ($keys[$_] -and $passed[$_] -and $passed[$_].key -eq $keys[$_]) }) }
 		Step "tests ($($tests.Count) of $every programs$(if ($tests.Count -lt $every -and -not $Only) { '; the rest unchanged since they passed' }))" {
