@@ -306,7 +306,8 @@ void Racing() {
         Skip("g5b", "the read as it was, at it the same way", "this program couldn't be run a second time");
     else if (!code)
         Skip("g5b", "the read as it was, at it the same way", "met no fault this time");
-    else if (code == EXCEPTION_ACCESS_VIOLATION || code == static_cast<DWORD>(EXCEPTION_STACK_OVERFLOW))
+    // (C0000028, STATUS_BAD_STACK: the same fault, met where Windows could no longer walk the stack to hand it on; about 1 run in 6, 2027-01-01)
+    else if (code == EXCEPTION_ACCESS_VIOLATION || code == static_cast<DWORD>(EXCEPTION_STACK_OVERFLOW) || code == 0xC0000028)
         Report("g5b", "the read as it was, at it the same way", true, "its process gone with %08X, as the game was", static_cast<unsigned>(code));
     else  // (a count, or some other end than a fault's: 1 million threads in a second there aren't)
         Report("g5b", "the read as it was, at it the same way", code < 1000000, "%u threads faulted", static_cast<unsigned>(code));
