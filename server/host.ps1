@@ -31,7 +31,21 @@ else {
 	Write-Host "Directory: started on TCP $DirectoryPort (its own window; forward TCP $DirectoryPort for players outside the network)"
 }
 
+# A newer bfvr-sync beside this script than in the instance goes in before the server starts (an updated mod, an instance made before it).
+function Get-ModVersion([string]$Folder) {
+	$json = Join-Path $Folder 'mod.json'
+	if (-not (Test-Path -LiteralPath $json)) { return $null }
+	try { return [version](([IO.File]::ReadAllText($json) | ConvertFrom-Json).Version) } catch { return $null }
+}
+$instance = if ($InstancePath) { $InstancePath } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server' }
+$ours = Get-ModVersion (Join-Path $PSScriptRoot 'mods\bfvr-sync')
+$theirs = Get-ModVersion (Join-Path $instance 'Admin\Mods\bfvr-sync')
+
 # 2. The server.
+if (-not (Test-ServerUp) -and $ours -and $theirs -and $ours -gt $theirs) {
+	if ($Check) { Write-Host "VR: would update bfvr-sync $theirs to $ours" }
+	else { $r = Invoke-Server @('mod', 'bfvr-sync'); Write-Host "VR: $(if ($r.Ok) { "bfvr-sync $theirs updated to $ours" } else { $r.Text })" }
+}
 if (Test-ServerUp) { Write-Host 'Server: already running' }
 elseif ($Check) { Write-Host "Server: would run vu-server.ps1 start$(if ($Headless) { ' -Headless' })" }
 else {
@@ -50,6 +64,8 @@ while (-not $up -and (Get-Date) -lt $deadline) {
 }
 if (-not $up) { Write-Host "Server: RCON didn't answer in 4 minutes (vu-server.ps1 status says more)."; exit 1 }
 Write-Host 'Server: RCON answers.'
+$r = Invoke-Server @('guid')  # (the invite link and the directory need it)
+Write-Host "ID: $(($r.Text -split "`n")[0])"
 
 # 4. The instance's game (vu-server.ps1 game, the launcher's Host page): its tickets, and the squad against its bots; then the heartbeat.
 $r = Invoke-Server @('game')

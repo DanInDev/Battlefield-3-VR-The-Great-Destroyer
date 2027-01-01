@@ -1,6 +1,8 @@
 # The multiplayer package: one folder for a VR player joining a private VU server (together\README-MULTIPLAYER.txt), from this build.
-# Usage: tools\package-together.ps1 [-Out <folder>]   (default build\bf3vr-multiplayer, and build\bf3vr-multiplayer.zip beside it)
-param([string]$Out)
+# Usage: tools\package-together.ps1 [-Out <folder>] [-Installer]   (default build\bf3vr-multiplayer, and build\bf3vr-multiplayer.zip beside it)
+#   -Installer   BF3-VR-Setup.exe beside it too (tools\installer\bf3vr.iss, Inno Setup 6: winget install JRSoftware.InnoSetup): what players download
+# Our programs and the installer are signed when a certificate is set up (tools\sign.ps1, docs/CODE-SIGNING.md).
+param([string]$Out, [switch]$Installer)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -14,6 +16,8 @@ foreach ($file in $binaries) {
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item ($binaries | ForEach-Object { Join-Path $root $_ }) $Out
+$ours = @($binaries | ForEach-Object { Join-Path $Out (Split-Path -Leaf $_) })
+$signed = & (Join-Path $root 'tools\sign.ps1') @ours  # (the copies: build\ stays as built)
 Get-ChildItem (Join-Path $root 'release\settings') -File | Where-Object { $_.Name -ne 'README.txt' } | Copy-Item -Destination $Out
 Get-ChildItem (Join-Path $root 'together') -File | Copy-Item -Destination $Out  # (together\gamesettings.txt over release's: #65)
 Copy-Item (Join-Path $root 'tools\gamesettings.ps1') $Out  # join.ps1 sets the game's graphics with it (#65)
@@ -42,3 +46,16 @@ $zip = "$Out.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zip
 Write-Host "Package: $Out ($((Get-ChildItem $Out -Recurse -File).Count) files) and $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
+if ($Installer) {
+	$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+	if (-not $iscc) { throw 'Inno Setup 6 is not installed: winget install JRSoftware.InnoSetup' }
+	$version = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'CMakeLists.txt')), 'set\(BF3VR_VERSION "([\d.]+)"\)').Groups[1].Value
+	$built = (Get-Item (Join-Path $Out 'bf3vr_launcher.exe')).VersionInfo.ProductVersion
+	if (-not $version -or $built -ne $version) { throw "The launcher was built as '$built', CMakeLists.txt says '$version': run build.bat first." }
+	$words = @('/Qp', "/DAppVersion=$version", "/DPackage=$Out", "/O$(Split-Path $Out)")
+	if ($signed) { $words += '/DSign=1', "/Sbf3vr=powershell.exe -NoProfile -ExecutionPolicy Bypass -File `$q$(Join-Path $root 'tools\sign.ps1')`$q `$f" }
+	& $iscc @words (Join-Path $root 'tools\installer\bf3vr.iss') | Out-Host
+	if ($LASTEXITCODE) { throw "Inno Setup: exit $LASTEXITCODE" }
+	$setup = Get-Item (Join-Path (Split-Path $Out) 'BF3-VR-Setup.exe')
+	Write-Host "Installer: $($setup.FullName), version $version, $([math]::Round($setup.Length / 1MB, 1)) MB, SHA-256 $((Get-FileHash $setup.FullName).Hash.ToLowerInvariant())"
+}

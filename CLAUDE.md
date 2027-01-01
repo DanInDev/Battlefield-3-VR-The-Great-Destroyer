@@ -19,7 +19,7 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
   sidearms #79; every gun with every attachment #96; gadgets #97). The verified half goes into `docs/research/mp-weapons.md`; which gun works how is
   `docs/WEAPONS.md`, where its rounds go `docs/research/shot-lines.md`. BF4-VR's `docs/tasks/all-weapons.md` is the model (five properties per gun).
 - **One home per topic**, the others link to it: rules `docs/SAFETY.md`; order of work `docs/ROADMAP.md`; controls the README's table; defaults
-  `release/settings/bf3vr.ini`; setting up to play `docs/SETUP.md` (new users, plain steps); RCON words and the bench `docs/TOGETHER.md`. `tools/docscheck.ps1` (in the gate) finds dead links and doubled rows.
+  `release/settings/bf3vr.ini`; setting up to play `docs/SETUP.md` (new users: keep it this short; hosting goes in `docs/HOSTING.md`); RCON words and the bench `docs/TOGETHER.md`. `tools/docscheck.ps1` (in the gate) finds dead links and doubled rows.
 - `docs/SAFETY.md` is binding: the campaign and VU servers running bfvr-sync only (ours, or another host's that invited us
   or listed it in our VR directory; widened by the owner 2026-12-06), never official multiplayer; nothing while Battlefield 6 /
   EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
@@ -66,8 +66,9 @@ any further without it: keep going on everything else, and collect the requests 
 - **`dev`** is the working branch (the owner, 2026-12-28, as in bf4-vr): every task branches from it and merges back into it.
   Pull requests on this fork target `dev`.
 - **`vu/main`** (the fork's default) holds releases only: what players read and download the server scripts from. It changes only at a
-  release: `git switch vu/main`, `git merge --ff-only dev`, a tag `vx.y.z-multiplayer` (the first release was `v0.1.0-together`) on it, push both, the zip from
-  `tools\package-together.ps1` tested in the game and put on the Releases page. Nothing is committed on it directly.
+  release: `git switch vu/main`, `git merge --ff-only dev`, a tag `vx.y.z-multiplayer` (the first release was `v0.1.0-together`) on it, push both, `BF3-VR-Setup.exe` and the zip from
+  `tools\package-together.ps1 -Installer` tested in the game and put on the Releases page under those names (the launcher's update looks for that one).
+  `BF3VR_VERSION` in `CMakeLists.txt` is the tag's version: raise it in `dev` first. Nothing is committed on it directly.
 - **`main`** mirrors the original's `main` and moves only by `git merge --ff-only upstream/main`
   (`tools/agent/pre-command.ps1` refuses anything else). The original's new work reaches us by merging `main` into
   `dev` on a branch `sync/upstream-<date>`, `tools\gate.ps1 -All` green there, then into `dev` (as "Merge main (a17eb6f ...)" did).

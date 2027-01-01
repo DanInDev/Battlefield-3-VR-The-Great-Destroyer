@@ -339,7 +339,7 @@ inline bool InviteLink(std::string_view guidText, const std::string& password, s
         if (c != '-' && c != ' ' && c != '\t' && c != '\r' && c != '\n')
             guid.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
     if (guid.size() != 32 || guid.find_first_not_of("0123456789abcdef") != std::string::npos) {
-        why = "server-guid.txt doesn't hold the server's 32-digit GUID (start the server once and copy it from its window)";
+        why = "server-guid.txt doesn't hold the server's 32-digit GUID (press Start session once: it's saved then)";
         return false;
     }
     bool plain = password.size() >= 12 || password.empty();  // (empty: a server without one, its link the GUID alone)
