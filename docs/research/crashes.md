@@ -2,6 +2,28 @@
 
 `python tools\crashdump.py` lists them; with a dump's name it also shows the other threads in the same calls.
 
+## Every dump there is, and what became of it (2027-01-01)
+
+Look here before reading one again. Crashes up to 2026-12-24 without a dump are in the issues (#137: `+D8C3E2`, `+9EB9F7`).
+
+| Where | Whose | When | What it was | State |
+| --- | --- | --- | --- | --- |
+| `vu.exe+133C137` | client | 12-26 14:06, 12-27 15:28 | two eyes filling one gun's slots (below) | fixed, to be seen on the bench (#137) |
+| `veniceext.dll+72E1F4` | both | 12-25 to 12-26, four | game data held by our scripts past a level's end | fixed (bfvr-sync 0.2.40, #139) |
+| `nvwgf2um.dll+CA2E2E` | client | 12-22 07:51, 07:55 | the settings panel handed the driver an empty picture, in a test build | fixed before it was merged (9fb782b, #26) |
+| `vu.exe+671B5A` | server | 12-03, two | a speed written to a grenade the server had made | the lab's command refuses it (#62) |
+| `vu.exe+18F52` | server | 12-02 to 12-20, seven | a damaged free block in the heap (below) | none since 12-20 (#156, #139) |
+| `vu.exe+20001`, `+20022`, `+2000A` | server | 12-18, 12-25, 12-26 | `0041FFB0` gives a block back and joins it with its neighbour: a link or a size there was overwritten earlier. The last two come the same way in (`+5E8CD3` to `+5EA81E`), as the bench's player left or the round began again | not explained (#156) |
+| `vu.exe+AB404A` | server | 12-26 12:19 | the animation blend handed a number that isn't one | not explained (#143) |
+| `vu.exe+18C404` | server | 12-27 18:29 | Lua on the stack after a hot reload of the mods: CLAUDE.md's pitfalls | known, bench only |
+| `vu.exe+11B778E` | client | 12-24 14:08 | a physics body without a shape | not explained, seen once (#137) |
+| `vu.exe+134E5F2`, `+318721` | client | 12-28 00:43, 12-24 00:13 | below | not explained, seen once each |
+| `vu.exe+137DD3B` | server | 12-14 16:52 | `0177DD10` asks an object for its place through a pointer to memory that isn't there any more | not explained, seen once |
+| `vu.exe+4CE5` | server | 11-12 21:08 | a null read two calls below a script's (Lua on the stack), the first day of the server | not explained, seen once |
+
+And without a dump: `vu.exe+B857E7` (client, 12-23 06:44, 0.7 s after a gun was given) goes over a soldier's parts and meets an empty pointer, as `+D8C3E2` did the same
+day. The mod's undo written over such a pointer was that one's cause, fixed hours later; likely the same.
+
 ## Two threads filling one gun's mesh slots: `vu.exe+133C137` (fixed in together mode)
 
 Found on 2027-01-01 from the two dumps of it (2026-12-26 14:06, 2026-12-27 15:28; #137). Read in `build\vu_mem.exe`; VU's client is BF3's own image at 0x400000.
