@@ -1,0 +1,9 @@
+# Checks of the game's code that fail against VU's client (tools\vuimagecheck.ps1), each because VU has changed the code there (a hook of its own, nearly always) (read in
+# build\vu_mem.exe, 2027-01-01): "<test> <check,check> <why>". Every one belongs to a part of the campaign's, off on a server (src/togetherpolicy.h).
+eyefxtest c1 VU hooks the icons' update (0094AB90): kMarkers, off
+hudplacetest p8 VU hooks the count of rounds loaded (0091EAB0): kCampaignHud, off
+levelfixtest L2 VU hooks the making of a reference's own bus (005555C0): kCampaignFixes, off
+nametagstest n1 VU hooks the name tags' step (00927A30): kCampaignHud, off
+ownglowtest i1,h1,h4 VU hooks the lamps' glow asked for (0178BFD0), so the mod refuses to hook it: kGameLights, off
+pickpartstest T11 VU hooks the allocator's aligned allocation and its free (0041BE10, 00418290): kPickupsByHand, off
+pickruntest R1 a rigid body's setTransform reads its time step from VU's own memory (005CA4E1, 005CA5CA): kPickupsByHand, off

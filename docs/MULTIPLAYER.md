@@ -26,7 +26,8 @@ squad of VR against bots." Who may join where: `docs/SAFETY.md` rules 1-3 (widen
   up: name, GUID, map, mode, players, VR players, bots, the mod's version, open or by invite. No password, no address.
 - **The VR directory** (`server/vr-directory.ps1`, TCP 47300): a list kept in memory of the servers heard from in the last
   90 s, served as JSON. It runs beside the server on the dedicated machine at first; the same two paths can move to a hosted
-  service later (an account the owner would create) so the list survives the machine being off.
+  service later (an account the owner would create) so the list survives the machine being off. It is open to the internet, so a
+  visitor gets 3 seconds and 8 KB for their request and never holds another up, and a server's token is compared exactly.
 - **The launcher** reads the directory and joins: an open server with `vu://join/<guid>`, an invite-only one with the link
   its host gave. Joining adds the server to `[together] servers`, the only way the mod loads (SAFETY 1). Until the launcher
   window exists, `together\join.ps1 -Browse` lists the directory in the console.

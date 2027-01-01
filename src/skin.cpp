@@ -81,6 +81,7 @@
 #include "gunrumblerun.h"
 #include "shotplace.h"
 #include "gunmechrun.h"
+#include "gunmeshlock.h"
 #include "barestate.h"
 #include "depth3d.h"
 #include "dimaarms.h"
@@ -23880,6 +23881,7 @@ void Update() {
     JavelinFrame();  // (the Javelin in the hands: its lock with no zoom, its data looked for; half a second out, both put back)
     scopezoom::OnFrame();
     scopeview::OnFrame();
+    gunmeshlock::OnFrame();  // (together mode: a gun's meshes looked up by one eye's job at a time, #137)
     // The next frame's draws all learn the game's hands by this frame's verdict (see g_holdNormal).
     g_learnHold.store(g_holdNormal.load(std::memory_order_relaxed) && !input::Sprinting(), std::memory_order_relaxed);
     const ownmag::Follower::In ownMagAsked = OwnMagAsked();

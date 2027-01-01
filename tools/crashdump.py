@@ -1,7 +1,7 @@
 # Venice Unleashed's crash dumps read without a debugger: whose each is (our server's, or the client's with the mod in it), the fault, the registers and the
 # code addresses on the crashed thread's stack, as module+offset. Prints nothing else of the dump (it may hold the join link).
 #   python tools/crashdump.py              every dump, a line each, the newest last
-#   python tools/crashdump.py b7c38b2c     that one (the start of its name; several can be given) with its registers and stack
+#   python tools/crashdump.py b7c38b2c     that one (the start of its name; several can be given) with its registers and stack, and the other threads in the same calls
 #   python tools/crashdump.py <file.dmp>   a dump elsewhere
 import datetime
 import glob
@@ -34,9 +34,19 @@ class Dump:
         if 5 in streams:
             at = streams[5]
             self.memory = [struct.unpack_from('<QII', b, at + 4 + 16 * i) for i in range(struct.unpack_from('<I', b, at)[0])]
+        self.threads = []  # (id, its stack pointer, its stack's base, the words there)
+        if 3 in streams:
+            at = streams[3]
+            for i in range(struct.unpack_from('<I', b, at)[0]):
+                t = at + 4 + 48 * i
+                base, size, rva, _, context = struct.unpack_from('<QIIII', b, t + 24)
+                words = struct.unpack_from(f'<{size // 4}I', b, rva) if size else ()
+                self.threads.append((struct.unpack_from('<I', b, t)[0], struct.unpack_from('<I', b, context + 0xC4)[0], base, words))
         self.code = None
+        self.thread = None
         if 6 in streams:
             at = streams[6]
+            self.thread = struct.unpack_from('<I', b, at)[0]
             self.code, _, _, self.address, params = struct.unpack_from('<IIQQI', b, at + 8)
             self.info = struct.unpack_from('<15Q', b, at + 40)[:params]
             context = struct.unpack_from('<I', b, at + 164)[0]
@@ -77,6 +87,24 @@ class Dump:
                 found.append(name)
         return found
 
+    # The other threads in the crashed one's calls: at least two of its newest few addresses in the game or VU are on their stacks too. Two threads at
+    # one piece of work is how a race looks (#137: both eyes' jobs filling one gun's slots). depth: how many of its addresses are looked for.
+    def beside(self, depth=6):
+        mine = []
+        for name in self.stack():
+            if not name.lower().startswith(('bf3vr', 'awc')) and name not in mine:
+                mine.append(name)
+        mine = mine[:depth]
+        found = []
+        for thread, esp, base, words in self.threads:
+            if thread == self.thread:
+                continue
+            on = {self.where(w) for i, w in enumerate(words) if base + 4 * i >= esp and w >= 0x10000}
+            shared = [m for m in mine if m in on]
+            if len(shared) >= 2:
+                found.append((thread, shared))
+        return found
+
 
 def main(words):
     paths = sorted(glob.glob(os.path.join(FOLDER, '*.dmp')), key=os.path.getmtime)
@@ -98,6 +126,10 @@ def main(words):
             stack = dump.stack()
             for i in range(0, len(stack), 5):
                 print('    ' + '  '.join(stack[i:i + 5]))
+            beside = dump.beside()
+            print('  other threads in the same calls: ' + ("(the two eyes' jobs often stand side by side; a race only if they hold the same object)" if beside else 'none'))
+            for thread, shared in beside:
+                print(f'    thread {thread}: ' + '  '.join(shared))
     return 0
 
 

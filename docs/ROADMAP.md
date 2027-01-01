@@ -64,11 +64,11 @@ after searching for one that already covers them (CLAUDE.md, "One issue per prob
 | Group | Issues | Where it stands |
 | --- | --- | --- |
 | Shooting | #167, #126, #125, #166 | in `vu/main`, waits for the headset (rows 225, 226) |
-| Crashes | #137, #138, #139, #143, #144, #156 | #144 fixed; the others seen, causes not all known |
+| Crashes | #137, #138, #139, #143, #144, #156 | #144 fixed; #137's crash at `+133C137` found and fixed, not seen in the game yet (2027-01-01, [crashes.md](research/crashes.md)); the others seen, causes not all known |
 | Guns in the hands | #136 | in `vu/main`, waits for the headset |
 | Vehicles, moving and fighting | #140, #141, #142, #145, #146, #148, #151, #155, #157 to #160 | in `vu/main`, waits for the headset (rows 206 to 220) |
 | Vehicles, the look and comfort | #147, #149, #150, #152, #153, #161 to #163 | in `vu/main`, waits for the headset |
-| Vehicles, still open | #154, #164, #165 | #154's cause not known; #164 to verify on the bench; #165 works on the bench (`climbin`, 2026-12-27), waits for the headset (row 233) |
+| Vehicles, still open | #154, #164, #165 | #154's cause not known, a lead in [vu-step.md](research/vu-step.md) that the next bad session's log settles; #164 to verify on the bench; #165 works on the bench (`climbin`, 2026-12-27), waits for the headset (row 233) |
 
 What a step needs decides when it can run:
 
