@@ -1,4 +1,4 @@
-# Battlefield 3's graphics for VR together (issue #65): the campaign's (release\settings\gamesettings.txt) with multisample
+# Battlefield 3's graphics for VR multiplayer (issue #65): the campaign's (release\settings\gamesettings.txt) with multisample
 # anti-aliasing off. The owner's headset test of 2026-12-04: post anti-aliasing (AntiAliasingPost 3) blurred the whole picture, and at 2900
 # pixels an eye the scope ran 36-43 frames a second with MSAA 2: both off. Set in Documents\Battlefield 3\settings\PROF_SAVE_profile by
 # join.ps1 (and server\vu-server.ps1 join -Mod) before the client starts; your old file is kept once as PROF_SAVE_profile.before-bf3vr.

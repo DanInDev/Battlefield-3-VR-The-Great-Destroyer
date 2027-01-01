@@ -107,6 +107,9 @@ inline Decoded DecodePacket(std::string_view in, uint32_t& header, std::vector<s
 // salt isn't hex.
 std::string LoginHash(const std::string& saltHex, const std::string& password);
 
+// A new game password as vu-server.ps1 setup makes one: 14 letters and digits, no look-alikes, from Windows' random numbers.
+std::string RandomPassword();
+
 // One RCON session on 127.0.0.1: the hashed login, then each command in turn. Events the server sends meanwhile are acknowledged and skipped.
 struct Answers {
     bool ok = false;
@@ -339,14 +342,14 @@ inline bool InviteLink(std::string_view guidText, const std::string& password, s
         why = "server-guid.txt doesn't hold the server's 32-digit GUID (start the server once and copy it from its window)";
         return false;
     }
-    bool plain = password.size() >= 12;
+    bool plain = password.size() >= 12 || password.empty();  // (empty: a server without one, its link the GUID alone)
     for (char c : password)
         plain = plain && std::isalnum(static_cast<unsigned char>(c));
     if (!plain) {
-        why = "vars.gamePassword in Startup.txt is missing, shorter than 12, or has characters a link can't carry";
+        why = "vars.gamePassword in Startup.txt is shorter than 12, or has characters a link can't carry";
         return false;
     }
-    link = "vu://join/" + guid + "/" + password;
+    link = "vu://join/" + guid + (password.empty() ? "" : "/" + password);
     return true;
 }
 

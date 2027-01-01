@@ -17,8 +17,10 @@ together work's ground rules (`docs/HANDOVER.md`).
    in VU's own browser: VR players find them through our directory and launcher. The goal: a dedicated server, joined from
    this PC and by others through the launcher's browser; the first milestone a squad of VR players against bots, the
    ultimate 64 players all in VR. **Passwords** (the owner, 2026-12-06): the end goal is an open server anyone with a VR
-   headset and a valid game can join; for now every server keeps its game password (`vu-server.ps1 start` refuses one
-   without, and the directory lists ours as `invite`). Dropping the password is the owner's call when the time comes.
+   headset and a valid game can join; a server has a game password by default. **Changed by the owner, 2027-01-01:** the host may turn it off with
+   the launcher's Game password switch, after a warning that BF3 VR Multiplayer is in early development and has no security guarantees yet;
+   the directory then lists the server as `open`. `vu-server.ps1 start` still refuses one whose Startup.txt doesn't say so
+   (`vars.gamePassword ""`).
 3. **Secrets are never read, printed, logged or committed:** server keys, admin and RCON passwords, a passworded server's
    join link, a directory host's token. `vu-server.ps1` checks that the key exists and copies it; the passwords live in the
    instance's `Admin\Startup.txt`, outside the repository; `invite.txt` is the owner's to hand out. The directory holds no

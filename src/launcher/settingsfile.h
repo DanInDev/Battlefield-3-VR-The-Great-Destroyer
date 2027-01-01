@@ -123,29 +123,29 @@ inline const std::vector<Entry>& Catalog() {
         add({"CAMPAIGN WORLD", "world", "frame_memory_mb", "Frame memory", Kind::kNumber, "64", 16, 256, 16, true, "MB", {},
              "The game's memory for one frame's draws: both eyes and a scope draw from it, and the game stops when it runs out. 0 = the game's 16."});
         // ---- Together ----
-        add({"TOGETHER", "together", "directory", "VR directory", Kind::kText, "", 0, 0, 0, false, "", {},
-             "The address your group's VR directory runs at, such as http://<host>:47300 (docs/MULTIPLAYER.md). Empty: the Together page lists "
+        add({"MULTIPLAYER", "together", "directory", "VR directory", Kind::kText, "", 0, 0, 0, false, "", {},
+             "The address your group's VR directory runs at, such as http://<host>:47300 (docs/MULTIPLAYER.md). Empty: the Multiplayer page lists "
              "your invites only."});
-        add({"TOGETHER", "together", "holsters", "Holsters and sling", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "holsters", "Holsters and sling", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "A grip squeezed at a place on the body draws what your kit carries there: the rifle at the sling, the pistol at the right hip, "
              "gadgets over the shoulders. Letting go of the rifle puts it on the sling, never on the ground."});
-        add({"TOGETHER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "The HUD shown by a natural movement: look at the inside of your left wrist for the minimap, into a magazine you hold for your ammo, "
              "and hold a hand flat at your brow for the objectives, friends and spotted enemies. Hits are marked on the enemy, points come up beside the barrel; "
              "the squad list, kill feed, chat, crosshair and name tags are out of the view."});
-        add({"TOGETHER", "together", "scout_look", "Objectives at the brow", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "scout_look", "Objectives at the brow", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "With HUD by gesture on: a hand held flat at your brow shows the flags or M-COMs where they are, with their distance."});
-        add({"TOGETHER", "together", "height", "Your height", Kind::kNumber, "0", 1.2, 2.3, 0.01, true, "m", {},
+        add({"MULTIPLAYER", "together", "height", "Your height", Kind::kNumber, "0", 1.2, 2.3, 0.01, true, "m", {},
              "Your height in metres: the body's places (holsters, sling) fitted to it. 0 = a 1.78 m body."});
-        add({"TOGETHER", "together", "first_person_fov", "Arms FOV", Kind::kNumber, "55", 30, 120, 1, true, "\xc2\xb0", {},
+        add({"MULTIPLAYER", "together", "first_person_fov", "Arms FOV", Kind::kNumber, "55", 30, 120, 1, true, "\xc2\xb0", {},
              "The field of view multiplayer draws your arms and gun at. 55 as the campaign's; 0 = the world's."});
-        add({"TOGETHER", "together", "lens_flare", "Lens flares", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "lens_flare", "Lens flares", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "The sun's and lamps' lens flares in multiplayer. Off: left out of both eyes; the sun itself stays."});
-        add({"TOGETHER", "together", "light_glare", "Lights' and lasers' glare", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "light_glare", "Lights' and lasers' glare", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "The glare of a flashlight or laser sight pointed at you in multiplayer. Off: left out; its light and its dot stay."});
-        add({"TOGETHER", "together", "suppression_blur", "Suppression blur", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+        add({"MULTIPLAYER", "together", "suppression_blur", "Suppression blur", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "The blur while you're shot at in multiplayer, as strong as the server has it (none unless its host says so). Off: never, whatever the server says."});
-        add({"TOGETHER", "together", "aim_offset", "Aim limit", Kind::kNumber, "60", 5, 85, 5, false, "\xc2\xb0", {},
+        add({"MULTIPLAYER", "together", "aim_offset", "Aim limit", Kind::kNumber, "60", 5, 85, 5, false, "\xc2\xb0", {},
              "How far from where you look your shots still follow the gun in multiplayer."});
         // ---- Hosting (the Host page applies them to the server on this PC over RCON) ----
         add({"HOSTING", "host", "soldier_health", "Soldier health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},

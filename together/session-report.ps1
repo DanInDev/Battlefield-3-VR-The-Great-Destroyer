@@ -1,4 +1,4 @@
-# BF3 VR together: a session report to send after a test with others (docs/MULTIPLAYER.md, "Testing with others").
+# BF3 VR Multiplayer: a session report to send after a test with others (docs/MULTIPLAYER.md, "Testing with others").
 # Usage: double-click "Make a report.bat" after playing, or: session-report.ps1 [-Name <your name>] [-Server <path to server\vu-server.ps1>]
 # It zips the mod's logs and settings from this folder into reports\ beside it, with what must never be shared taken out first: join
 # links (they carry the password), server GUIDs (cut to 4 characters), passwords and tokens, IP addresses, your Windows user name in
@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 # tokens, account ids, long codes, each also when URL- or JSON-encoded) does most of it: one cleaner to keep right, not two. In the
 # package it sits beside this as report-cleaner.ps1 (tools\package-together.ps1). Its file only defines functions when dot-sourced.
 $cleaner = @((Join-Path $PSScriptRoot 'report-cleaner.ps1'), (Join-Path $PSScriptRoot '..\tools\report.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $cleaner) { throw 'report-cleaner.ps1 is missing beside this script: unpack the whole together package again.' }
+if (-not $cleaner) { throw 'report-cleaner.ps1 is missing beside this script: unpack the whole package again.' }
 . $cleaner
 $script:repNames = @(@($env:USERNAME, $env:COMPUTERNAME, (Split-Path -Leaf $env:USERPROFILE)) + @(RepFullNames) |
     Where-Object { $_ -and $_.Length -ge 3 } | Select-Object -Unique | Sort-Object Length -Descending)

@@ -15,7 +15,7 @@ How the together work's pieces fit and what was learned building them. Not here:
 | Server mod (VeniceEXT Lua) | `server/mods/bfvr-sync/ext/Server/__init__.lua` (relay, checks, pouch, round, RCON `bfvr.sync`) and `ext/Client/__init__.lua` + `skeleton.lua` + `qmath.lua` (bridge, posing, health watch, counts) |
 | Server script | `server/vu-server.ps1` (setup, start, stop, status, mod, rcon, join, invite); the instance is `Documents\Battlefield 3\Server` |
 | Test install | `%LOCALAPPDATA%\bf3vr-together` (DLL, injector, `bf3vr.ini`, `weapon.txt`, logs `bf3vr.log`, `injector-together.log`); owner's desktop shortcuts "BF3 VR test" (`start-test.ps1`) and "BF3 VR mirror me" (`mirror-me.ps1`) |
-| Friend package | `tools\package-together.ps1` -> `build\bf3vr-together.zip` (`together\join.ps1`, `Join BF3 VR.bat`, README) |
+| Friend package | `tools\package-together.ps1` -> `build\bf3vr-multiplayer.zip` (`together\join.ps1`, `Join BF3 VR.bat`, README) |
 | Bench | `tools\together-bench.ps1` (TOGETHER.md "Test bench") |
 | Tests | `tools\gate.ps1` runs them all; `tools\make.bat <name>` builds one into `build\`; what each checks is above it in `CMakeLists.txt` |
 

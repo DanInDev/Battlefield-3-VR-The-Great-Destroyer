@@ -33,7 +33,7 @@ criminalvictory, the VR mod for the Battlefield 3 campaign. This fork adds **mul
 multiplayer also Venice Unleashed, which is free.
 
 > [!NOTE]
-> **[Download the newest version](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (`bf3vr-together.zip`), then follow the [setup guide](docs/SETUP.md).
+> **[Download the newest version](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (`bf3vr-multiplayer.zip`), then follow the [setup guide](docs/SETUP.md).
 
 ## What you can do
 
@@ -59,7 +59,7 @@ This is a **pre-alpha**: expect rough edges.
 
 On a server, shown for Quest 3 controllers:
 
-![Quest 3 controllers in BF3 VR together: what each button and gesture does on a server](docs/img/quest3-controls-together.svg)
+![Quest 3 controllers in BF3 VR Multiplayer: what each button and gesture does on a server](docs/img/quest3-controls-together.svg)
 
 **The basics**
 
@@ -85,7 +85,7 @@ On a server, shown for Quest 3 controllers:
 | Your right chest | A grenade: pull the pin with the other hand or your teeth, then throw |
 | Your shoulders | Your gadgets |
 
-![Your body in BF3 VR together: the reach zones, and what the other players see of you](docs/img/body-together.svg)
+![Your body in BF3 VR Multiplayer: the reach zones, and what the other players see of you](docs/img/body-together.svg)
 
 **Gestures**
 
@@ -106,7 +106,8 @@ The campaign's buttons differ a little: see [its controls](README-CAMPAIGN.md#co
 
 > [!IMPORTANT]
 > **Never use this on official Battlefield 3 servers or on public VU servers: you could be banned.** Multiplayer is for private
-> servers with a password, where everyone knows about the mod. The mod only loads for the campaign and for servers you added
+> servers running this mod, where everyone knows about it. They have a password unless the host turns it off, and there are no
+> security guarantees yet. The mod only loads for the campaign and for servers you added
 > yourself. Never try to get round that.
 
 Close Battlefield 6 and other games with EasyAntiCheat first: the scripts refuse to run beside them. The full rules are in
@@ -123,7 +124,7 @@ Needs Visual Studio with the C++ workload (it brings CMake and Ninja). Work and 
 
 ```
 build.bat                          # build\bf3vr.dll, build\injector.exe and the tests
-tools\package-together.ps1         # build\bf3vr-together(.zip): the package VR players join with
+tools\package-together.ps1         # build\bf3vr-multiplayer(.zip): the package VR players join with
 ```
 
 | Where | What |
@@ -143,9 +144,9 @@ The campaign mod's developer notes are in [README-CAMPAIGN.md](README-CAMPAIGN.m
 - **[criminalvictory](https://github.com/criminalvictory)**: author of
   [BF3 VR: The Great Destroyer](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer), the whole campaign
   mod this fork is built on, with its contributors (listed in [README-CAMPAIGN.md](README-CAMPAIGN.md#contributors-and-credits)).
-- **[DanInDev](https://github.com/DanInDev)**: the together fork (together mode, the pose bridge, the `bfvr-sync` server mod,
+- **[DanInDev](https://github.com/DanInDev)**: the multiplayer fork (multiplayer, the pose bridge, the `bfvr-sync` server mod,
   hosting and joining), alongside [BF4-VR](https://github.com/DanInDev/bf4-vr).
-- **[Venice Unleashed](https://veniceunleashed.net)**: the BF3 server platform and Lua API the together mode runs on.
+- **[Venice Unleashed](https://veniceunleashed.net)**: the BF3 server platform and Lua API the multiplayer runs on.
 - **[fun-bots](https://github.com/Joe91/fun-bots)** (optional bots) and its way of aiming bots, which settled this fork's
   yaw convention.
 - Built with the [OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK) (Apache 2.0) and

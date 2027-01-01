@@ -1,11 +1,11 @@
-BF3 VR together (pre-alpha): Battlefield 3 in VR with friends, on a private Venice Unleashed (VU) server
+BF3 VR Multiplayer (pre-alpha): Battlefield 3 in VR with friends, on a private Venice Unleashed (VU) server
 =========================================================================================================
 
 What you need
 - Battlefield 3 (EA app), Venice Unleashed installed and signed in once (veniceunleashed.net).
 - A PC VR headset through SteamVR (Quest: Steam Link, Air Link or a cable).
-- The host's join link: vu://join/<server id>/<password>. Only private servers run this mod: the host's own, unlisted, with a
-  password, and players who know about the mod (bf3-vr docs/SAFETY.md). Never on public VU servers.
+- The host's join link: vu://join/<server id>/<password> (no password part when the host turned it off). Only private servers run this mod: the host's own, unlisted, with a
+  password unless the host turned it off, and players who know about the mod (bf3-vr docs/SAFETY.md). Never on public VU servers.
 
 Join
 1. Unzip this folder anywhere (not into the Battlefield 3 folder).
@@ -13,7 +13,7 @@ Join
    VU. The mod loads into VU only when it joins a server listed in bf3vr.ini ([together] servers).
 3. Pick your soldier, deploy. Others see your head turn, your hands and your gun where your controllers are; you see theirs.
 
-Or with the launcher (new, being built): double-click bf3vr_launcher.exe. Together lists your group's VR directory (its address under
+Or with the launcher (new, being built): double-click bf3vr_launcher.exe. Multiplayer lists your group's VR directory (its address under
 Settings) and the invite links you added there (kept encrypted for your Windows user, passwords never shown); pick one, Join in VR.
 It runs the same join.ps1 as "Join BF3 VR.bat". After a session, Settings > Make a report.
 
