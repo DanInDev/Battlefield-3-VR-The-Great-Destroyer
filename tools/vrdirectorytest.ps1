@@ -5,6 +5,7 @@
 #   2  expiry after 90 s silent, then the GUID free for another token; at most 64 servers; bad GUID, short token refused
 #   3  the request line: /servers JSON, /heartbeat 200 or 403, others 404, garbage 400
 #   4  live: the directory served on 127.0.0.1, a heartbeat and the list over HTTP
+#   5  live: visitors who never end their request (silent, a header now and then, a line without end) hold nobody up, and are shown out
 # Usage: powershell -File tools\vrdirectorytest.ps1
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\server\vr-directory.ps1') -Load
@@ -25,6 +26,7 @@ $e = $list.servers[0]
 Check ($list.servers.Count -eq 1 -and $e.name -eq 'VR Squad b' -and $e.max -eq 128 -and $e.vr -eq 4 -and $e.join -eq 'open' -and $e.age -eq 1) "listed: name cleaned ('$($e.name)'), max clamped ($($e.max)), 4 VR, open, 1 s old"
 Check (-not ((DirList $s 1) -match 'token|secret')) 'no token in the list'
 Check ((Beat $s $g1 'another-token-12345' 10) -like 'refused claimed*') 'another token for the same server: refused'
+Check ((Beat $s $g1 $tok.ToUpper() 10) -like 'refused claimed*') 'the same token in capitals: another token, refused'
 Check ((Beat $s $g1 $tok 3) -eq 'refused too often') 'again within 5 s: refused'
 Check ((Beat $s ($g1.ToUpper() -replace '^(.{8})', '$1-') $tok 10) -eq 'ok') 'the same GUID in capitals with a dash, the same token: ok'
 
@@ -61,6 +63,25 @@ try {
         $hb = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/heartbeat?guid=$g1&token=$tok&name=Live&players=1&vr=1&join=invite" -TimeoutSec 2
         $ls = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/servers" -TimeoutSec 2).Content | ConvertFrom-Json
         Check ($hb.Content -eq 'ok' -and $ls.servers.Count -eq 1 -and $ls.servers[0].name -eq 'Live' -and $ls.servers[0].join -eq 'invite') 'a heartbeat over HTTP, then listed'
+
+        Write-Host '5  visitors who never end their request'
+        $slow = @(foreach ($i in 1..6) { New-Object Net.Sockets.TcpClient '127.0.0.1', $port })
+        $send = { param($client, $text) $b = [Text.Encoding]::ASCII.GetBytes($text); try { $client.GetStream().Write($b, 0, $b.Length); $true } catch { $false } }
+        foreach ($i in 2..4) { [void](& $send $slow[$i] "GET /servers HTTP/1.1`r`nX: 1`r`n") }
+        [void](& $send $slow[5] ('A' * 20000))
+        $worst = 0; $answered = 0
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while ($clock.Elapsed.TotalSeconds -lt 5) {
+            foreach ($i in 2..4) { [void](& $send $slow[$i] "X: 1`r`n") }
+            $one = [Diagnostics.Stopwatch]::StartNew()
+            try { $null = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/servers" -TimeoutSec 2; $answered++ } catch {}
+            $worst = [Math]::Max($worst, $one.ElapsedMilliseconds)
+            Start-Sleep -Milliseconds 400
+        }
+        Check ($answered -ge 5 -and $worst -lt 1000) "six of them there for 5 s: $answered others answered, the slowest in $worst ms"
+        $out = @($slow | Where-Object { $_.Client.Poll(0, [Net.Sockets.SelectMode]::SelectRead) -and $_.Available -eq 0 -or -not $_.Connected }).Count
+        Check ($out -eq 6) "all six shown out ($out)"
+        $slow | ForEach-Object { $_.Close() }
     }
 } finally {
     Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
