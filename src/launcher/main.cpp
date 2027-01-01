@@ -1,7 +1,6 @@
-// The BF3 VR launcher (docs/LAUNCHER.md, issue #69): one window for the campaign and for VR together. Its look and its window's frame are BF4-VR's
+// The BF3 VR launcher (docs/LAUNCHER.md, issue #69): one window for playing together in VR. Its look and its window's frame are BF4-VR's
 // launcher's (DanInDev/bf4-vr src/launcher/main.cpp: the dialog's paint, fit, show_page, backdrop_of, ink_of, apply_fonts and dialog_proc's
 // theme messages, ported; theme.cpp as is). The pages are BF3's own:
-//   Campaign  the mod's state, SteamVR and the game; Start runs "Start BF3 VR.bat" beside the launcher (tools/launch_vr.ps1 stays the engine)
 //   Together  the VR directory's servers and the player's invites (serverlist.h, invites.h); Join runs join.ps1 beside the launcher with the link
 //   Settings  bf3vr.ini's player settings, each with what it does and its range (settingsfile.h), edited in place; the folder, a session report
 // What it never does (SAFETY.md): list or join a server that isn't in the VR directory or invited, show or log a password, touch the game's guards.
@@ -9,8 +8,9 @@
 //
 //   Host      the server on this PC (server/vu-server.ps1's instance) read over RCON (hosting.h); Start runs server\host.ps1, the game's buttons and Stop
 //             vu-server.ps1, the invite link to the clipboard
-//   Setup     what this PC still needs, each with its button (ready.h), and the updates (update.h); the first page until all is there
-// Usage: bf3vr_launcher.exe [--page setup|campaign|together|host|rules|advanced|settings|weapons] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
+//   Setup     a check of the installation (ready.h), and the updates (update.h); the first page while something is missing
+// The campaign is the original mod's (the greyed tab says so): this launcher has no page for it.
+// Usage: bf3vr_launcher.exe [--page setup|together|host|rules|advanced|settings] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
 //   --change and --save: the Settings page (or rules, for [host]) given each value as if typed, then Save pressed (the bench's check of the page without a click).
 //   --shot draws the window off-screen (never activated, never in front of anything), saves it as a bitmap and closes: the bench's look at it.
 
@@ -39,7 +39,6 @@
 #include "launcher/hostgame.h"
 #include "launcher/hosting.h"
 #include "launcher/invites.h"
-#include "gunstatus.h"
 #include "launcher/ready.h"
 #include "launcher/resource.hpp"
 #include "launcher/serverlist.h"
@@ -49,7 +48,6 @@
 #include "launcherversion.h"
 
 #pragma comment(lib, "winhttp.lib")
-#pragma comment(lib, "version.lib")
 
 namespace bf3vr::launcher {
 namespace {
@@ -63,22 +61,19 @@ constexpr UINT kHostMessage = WM_APP + 3;  // lparam: a HostLook* (the Host page
 constexpr UINT kUpdateMessage = WM_APP + 6;  // lparam: an UpdateSaid* (the releases' answer, or the installer fetched), owned by the receiver
 constexpr UINT kSaidMessage = WM_APP + 4;  // lparam: a std::wstring* what a hidden script said last, owned by the receiver
 
-// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup, 18xx the Host page's Game rules (with the 13xx controls).
-// Weapons has no tab for now (the owner, 2027-01-01; launcher.rc): --page weapons still shows it. The tabs' order is launcher.rc's.)
-enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kAdvanced, kReady, kRules, kPageCount };
+// (In the order of the controls' hundreds, PageOf: 12xx Together, 13xx Settings, 14xx Host, 15xx its Advanced, 16xx Setup, 17xx the Host page's Game rules, with
+// the 13xx controls. The tabs' order is launcher.rc's.)
+enum Page { kTogether, kSettings, kHost, kAdvanced, kReady, kRules, kPageCount };
 
 // Dialog units, as in launcher.rc.
 constexpr RECT kHeaderBand{0, 0, 420, 22};
 constexpr RECT kFooterBand{0, 226, 420, 262};
-constexpr RECT kArt{10, 32, 260, 218};
 constexpr RECT kPanels[kPageCount][3] = {
-    {{270, 32, 410, 178}},
     {{10, 30, 410, 160}, {10, 164, 290, 222}, {300, 164, 410, 222}},  // the toolbar and the table; the selected server; Join
     {{10, 32, 250, 218}, {256, 32, 410, 218}},  // the settings; the picked one
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's state; the session's buttons
-    {{10, 32, 270, 218}, {276, 32, 410, 218}},  // every gun; a reload by hand
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's password, folder and ports; what to know
-    {{10, 32, 290, 218}, {300, 32, 410, 218}},  // what this PC needs; where to go from here
+    {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the installation's check; its result and the updates
     {{10, 32, 250, 218}, {256, 32, 410, 218}},  // the server's rules; the picked one (as Settings)
 };
 
@@ -86,7 +81,7 @@ enum class Tone { kNormal, kGood, kBad };
 
 struct App {
     std::filesystem::path dir;  // the launcher's own folder: the package's
-    Page current = kCampaign;
+    Page current = kHost;
     std::map<int, Tone> tones;
     std::vector<serverlist::Server> servers;
     std::vector<invites::Invite> invites;
@@ -109,6 +104,7 @@ struct App {
     hostgame::Game game;         // what the server plays, as the instance's files said at the last look
     std::vector<std::string> mapfiles;  // fun-bots' "<level>_<mode>" with paths, the game's own levels' when it isn't there
     bool ready = false;          // this PC has all it needs (ready.h): the header's checkmark, else its X
+    ULONGLONG readyAt = 0;       // when that was last looked at
     HWND readyTip = nullptr;     // what that icon means, when pointed at
     unsigned hostChange = 0;     // counts the page's own changes: a look begun before one says what was
     bool hostListed = false;     // it reports to a VR directory
@@ -167,7 +163,7 @@ RECT ToPixels(HWND dialog, RECT area) {
     return area;
 }
 
-int PageOf(int control) { return control >= 1100 && control < 1900 ? control / 100 - 11 : -1; }
+int PageOf(int control) { return control >= 1200 && control < 1800 ? control / 100 - 12 : -1; }
 
 template <typename Visit>
 void ForEachChild(HWND dialog, Visit&& visit) {
@@ -215,29 +211,6 @@ bool Running(const wchar_t* exe) {
         found = _wcsicmp(entry.szExeFile, exe) == 0;
     CloseHandle(snap);
     return found;
-}
-
-// bf3vr.dll's build as its version resource names it ("commit <hash> of <date>", tools/buildinfo.cmake).
-std::wstring DllBuild() {
-    const std::wstring dll = Beside(L"bf3vr.dll").wstring();
-    DWORD ignored = 0;
-    const DWORD size = GetFileVersionInfoSizeW(dll.c_str(), &ignored);
-    if (!size)
-        return L"";
-    std::vector<BYTE> data(size);
-    wchar_t* text = nullptr;
-    UINT length = 0;
-    if (GetFileVersionInfoW(dll.c_str(), 0, size, data.data()) &&
-        VerQueryValueW(data.data(), L"\\StringFileInfo\\040904b0\\ProductVersion", reinterpret_cast<void**>(&text), &length) && text) {
-        // ("commit <40 hex> of <date>[, with changes not committed]": the hash cut to 7, as tools/report.ps1's RepDllBuild says it)
-        std::wstring build = text;
-        if (build.rfind(L"commit ", 0) == 0 && build.size() > 14) {
-            const size_t end = build.find(L' ', 7);
-            build = build.substr(0, 14) + (end == std::wstring::npos ? L"" : build.substr(end));
-        }
-        return build;
-    }
-    return L"";
 }
 
 // A script beside the launcher in its own console window (they ask questions and say what went wrong there).
@@ -1879,86 +1852,6 @@ LRESULT DrawSettingsRows(NMLVCUSTOMDRAW& draw) {
     }
 }
 
-// ---- Weapons (#107): every gun and how it reloads, from the mod's own table (src/gunstatus.h, docs/WEAPONS.md's) ----
-
-struct WeaponRow {
-    int gun;  // gunstatus::kGuns' row, -1 for a class's heading
-    std::string text;
-};
-std::vector<WeaponRow> weaponRows;
-
-LRESULT DrawWeaponRows(NMLVCUSTOMDRAW& draw) {
-    const HWND list = draw.nmcd.hdr.hwndFrom;
-    const HDC dc = draw.nmcd.hdc;
-    if (draw.nmcd.dwDrawStage == CDDS_PREPAINT)
-        return CDRF_NOTIFYITEMDRAW;
-    const int r = static_cast<int>(draw.nmcd.dwItemSpec);
-    if (draw.nmcd.dwDrawStage != CDDS_ITEMPREPAINT || r < 0 || r >= static_cast<int>(weaponRows.size()))
-        return CDRF_DODEFAULT;
-    const WeaponRow& row = weaponRows[static_cast<size_t>(r)];
-    RECT whole{};
-    ListView_GetItemRect(list, r, &whole, LVIR_BOUNDS);
-    SetBkMode(dc, TRANSPARENT);
-    const bool heading = row.gun < 0, selected = !heading && ListView_GetItemState(list, r, LVIS_SELECTED) != 0;
-    SetDCBrushColor(dc, selected ? theme::color::accent : theme::color::surface);
-    FillRect(dc, &whole, heading ? theme::brush(theme::surface::chrome) : static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-    const HGDIOBJ old = SelectObject(dc, heading ? theme::get(theme::font::label) : reinterpret_cast<HFONT>(SendMessageW(list, WM_GETFONT, 0, 0)));
-    RECT cell = whole;
-    InflateRect(&cell, -theme::scale(heading ? 6 : 10), 0);
-    SetTextColor(dc, heading ? theme::color::accent : selected ? theme::color::on_accent : theme::color::text);
-    DrawTextW(dc, Widen(row.text).c_str(), -1, &cell, DT_LEFT | (heading ? DT_BOTTOM : DT_VCENTER) | DT_SINGLELINE | DT_NOPREFIX);
-    if (!heading) {
-        cell.left = whole.left + (whole.right - whole.left) * 45 / 100;
-        if (!selected)
-            SetTextColor(dc, theme::color::muted);
-        DrawTextW(dc, Widen(gunstatus::ReloadWords(gunstatus::kGuns[row.gun].reload)).c_str(), -1, &cell, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-    }
-    SelectObject(dc, old);
-    return CDRF_SKIPDEFAULT;
-}
-
-void InitWeapons(HWND dialog) {
-    const HWND list = GetDlgItem(dialog, IDC_W_LIST);
-    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
-    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);
-    ListView_SetBkColor(list, theme::color::surface);
-    ListView_SetTextBkColor(list, theme::color::surface);
-    if (HIMAGELIST rows = ImageList_Create(1, theme::scale(20), ILC_COLOR32, 0, 0))
-        ListView_SetImageList(list, rows, LVSIL_SMALL);
-    RECT area{};
-    GetClientRect(list, &area);
-    LVCOLUMNW column{};
-    column.mask = LVCF_WIDTH, column.cx = area.right - area.left - GetSystemMetrics(SM_CXVSCROLL);
-    ListView_InsertColumn(list, 0, &column);
-    // Under each class's heading, the classes in the order the table first has them.
-    const int guns = static_cast<int>(std::size(gunstatus::kGuns));
-    int byHand = 0;
-    std::vector<std::string> classes;
-    for (const gunstatus::Gun& g : gunstatus::kGuns) {
-        byHand += g.reload == gunstatus::Reload::kByHand || g.reload == gunstatus::Reload::kBelt;
-        if (std::find(classes.begin(), classes.end(), g.kind) == classes.end())
-            classes.push_back(g.kind);
-    }
-    weaponRows.clear();
-    for (const std::string& kind : classes) {
-        weaponRows.push_back({-1, kind});
-        for (int g = 0; g < guns; ++g)
-            if (kind == gunstatus::kGuns[g].kind)
-                weaponRows.push_back({g, gunstatus::kGuns[g].name});
-    }
-    for (size_t r = 0; r < weaponRows.size(); ++r) {
-        std::wstring name = Widen(weaponRows[r].text);
-        LVITEMW item{};
-        item.mask = LVIF_TEXT, item.iItem = static_cast<int>(r), item.pszText = name.data();
-        ListView_InsertItem(list, &item);
-    }
-    SetDlgItemTextW(dialog, IDC_W_COUNT, (std::to_wstring(byHand) + L" of " + std::to_wstring(guns) + L" guns reload by hand on our servers.").c_str());
-    SetDlgItemTextW(dialog, IDC_W_HOW, L"1. Tap B: the magazine drops, on a gun with a magazine button. On the others pull it out with your free hand.\r\n"
-                                       L"2. Take a fresh one at your belly and push it in.\r\n"
-                                       L"3. If the gun was empty, draw its handle or slide.\r\n\r\n"
-                                       L"Hold B on any gun for the game's own reload.");
-}
-
 // A heading picked (by a click or the arrow keys) passes the pick on to the setting below it, or above it going up.
 void SettingPicked(HWND dialog, const NMLISTVIEW& change) {
     if (settings.filling || !(change.uNewState & LVIS_SELECTED) || change.iItem < 0 || change.iItem >= static_cast<int>(settings.rows.size()))
@@ -2002,7 +1895,7 @@ void BenchChanges(HWND dialog) {
         SaveSettings(dialog);
 }
 
-// ---- The Setup page: what this PC still needs (ready.h), and the updates (update.h) ----
+// ---- The Setup page: the installation's check (ready.h), and the updates (update.h) ----
 
 std::filesystem::path KnownFolder(const KNOWNFOLDERID& id) {
     PWSTR text = nullptr;
@@ -2026,10 +1919,6 @@ ready::Facts LookAtPc() {
     const std::filesystem::path licences = KnownFolder(FOLDERID_ProgramData) / L"Electronic Arts" / L"EA Services" / L"License";
     for (const wchar_t* name : ready::kLicences)
         f.activated = f.activated || Exists(licences / name);
-    DWORD installed = 0;
-    size = sizeof(installed);
-    f.steamVr = (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\Apps\\250820", L"Installed", RRF_RT_REG_DWORD, nullptr, &installed, &size) ==
-                     ERROR_SUCCESS && installed) || Running(L"vrserver.exe");
     f.injector = Exists(Beside(L"injector.exe"));
     f.files = !ServerScript(L"vu-server.ps1").empty();
     for (const wchar_t* name : {L"bf3vr.dll", L"bf3vr.ini", L"join.ps1", L"gamesounds.exe"})
@@ -2051,13 +1940,11 @@ void ShowReady(HWND dialog) {
         ShowWindow(fix, app.current == kReady && !button.empty() ? SW_SHOWNA : SW_HIDE);
     }
     const int missing = ready::Missing(facts);
-    const std::wstring hint = missing == 0 ? L"You're ready. Solo is against bots, on a server of your own."
-                              : missing == 1 ? L"One thing left to do. Then pick one of these."
-                                             : std::to_wstring(missing) + L" things left to do. Then pick one of these.";
+    const std::wstring hint = missing == 0 ? L"Everything is installed."
+                              : missing == 1 ? L"One thing is missing."
+                                             : std::to_wstring(missing) + L" things are missing.";
     if (WindowText(dialog, IDC_R_HINT) != hint)
         SetDlgItemTextW(dialog, IDC_R_HINT, hint.c_str()), InvalidateRect(GetDlgItem(dialog, IDC_R_HINT), nullptr, TRUE);
-    for (const int id : {IDC_R_BOTS, IDC_R_FRIEND})
-        EnableWindow(GetDlgItem(dialog, id), missing == 0);
     EnableWindow(GetDlgItem(dialog, IDC_R_UPDATE), !app.updating);
 }
 
@@ -2071,10 +1958,7 @@ void Fix(HWND dialog, ready::Item item) {
     switch (item) {
     case ready::kGame: Browse(dialog, L"https://store.steampowered.com/app/1238820"); break;
     case ready::kVu:
-        if (facts.vu)
-            OpenPath(dialog, VuClient(), false);
-        else
-            Browse(dialog, L"https://docs.veniceunleashed.net/general/playing/");
+        Browse(dialog, L"https://docs.veniceunleashed.net/general/playing/");
         break;
     case ready::kActivated:
         if (!Running(L"EADesktop.exe")) {
@@ -2086,9 +1970,6 @@ void Fix(HWND dialog, ready::Item item) {
             Fail(dialog, L"Venice Unleashed didn't start.");
         else
             Say(dialog, L"Venice Unleashed's own window says how it went.");
-        break;
-    case ready::kSteamVr:
-        Browse(dialog, Running(L"steam.exe") ? L"steam://install/250820" : L"https://store.steampowered.com/app/250820");
         break;
     case ready::kMod:
         if (!facts.files) {
@@ -2186,11 +2067,11 @@ void UpdateAnswered(HWND dialog, const UpdateSaid& said) {
     });
 }
 
-// ---- The Campaign page and the status ----
+// ---- The header's status, and the timer's look ----
 
 constexpr wchar_t kOriginal[] = L"https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer";
 
-// The campaign isn't played from here for now (the owner, 2027-01-01): its greyed tab names the original mod. The page stays behind --page campaign.
+// The campaign isn't played from here for now (the owner, 2027-01-01): its greyed tab names the original mod.
 void OfferOriginal(HWND dialog) {
     if (MessageBoxW(dialog, (std::wstring(L"This launcher is for multiplayer.\n\nThe campaign in VR is the original mod, BF3 VR: The Great Destroyer by criminalvictory:\n") + kOriginal +
                              L"\n\nOpen its page?").c_str(),
@@ -2223,18 +2104,17 @@ void ShowReadyIcon(HWND dialog) {
     InvalidateRect(icon, nullptr, TRUE);
 }
 
+constexpr ULONGLONG kReadyEvery = 15000;  // the installation looked at again this often (ms) for the header's icon; on its own page each time
+
+void KeepHosting(HWND dialog) {
+    if ((app.current == kHost || app.current == kAdvanced || app.current == kRules) && !app.hostLooking && (app.hostAt == 0 || GetTickCount64() - app.hostAt > kHostEvery))
+        StartHostLook(dialog);
+}
+
 void Refresh(HWND dialog) {
-    const bool dll = Exists(Beside(L"bf3vr.dll")) && Exists(Beside(L"injector.exe"));
-    const std::wstring build = DllBuild();
-    Show(dialog, IDC_C_MOD, dll ? (build.empty() ? L"bf3vr.dll beside the launcher" : build) : L"bf3vr.dll or injector.exe missing: unpack the package again",
-         dll ? Tone::kNormal : Tone::kBad);
-    const bool steamvr = Running(L"vrserver.exe");
-    Show(dialog, IDC_C_RUNTIME, steamvr ? L"SteamVR is running" : L"SteamVR isn't running: the start scripts start it", steamvr ? Tone::kGood : Tone::kNormal);
-    const bool bf3 = Running(L"bf3.exe"), vu = Running(L"vu.exe");
-    Show(dialog, IDC_C_GAME, bf3 ? L"Battlefield 3 is running" : vu ? L"Venice Unleashed is running" : L"not running", bf3 || vu ? Tone::kGood : Tone::kNormal);
-    EnableWindow(GetDlgItem(dialog, IDC_C_START), Exists(Beside(L"Start BF3 VR.bat")));
     UpdateButtons(dialog);
-    ShowReadyIcon(dialog);
+    if (app.current == kReady || app.readyAt == 0 || GetTickCount64() - app.readyAt > kReadyEvery)
+        ShowReadyIcon(dialog), app.readyAt = GetTickCount64();
     if (app.current == kReady)
         ShowReady(dialog);
     if (app.current == kTogether) {
@@ -2242,21 +2122,7 @@ void Refresh(HWND dialog) {
             StartFetch(dialog);
         ShowStatus(dialog);
     }
-    if ((app.current == kHost || app.current == kAdvanced || app.current == kRules) && !app.hostLooking && (app.hostAt == 0 || GetTickCount64() - app.hostAt > kHostEvery))
-        StartHostLook(dialog);
-}
-
-void StartCampaign(HWND dialog) {
-    if (Running(L"vu.exe")) {
-        Fail(dialog, L"Venice Unleashed is running: close it before the campaign.");
-        return;
-    }
-    const std::wstring bat = Beside(L"Start BF3 VR.bat").wstring();
-    if (reinterpret_cast<INT_PTR>(ShellExecuteW(dialog, L"open", bat.c_str(), nullptr, app.dir.c_str(), SW_SHOWNORMAL)) <= 32) {
-        Fail(dialog, L"\"Start BF3 VR.bat\" isn't beside the launcher (the campaign's package has it).");
-        return;
-    }
-    Show(dialog, IDC_MESSAGE, L"Starting the campaign: its window says each step (Battlelog's PLAY CAMPAIGN comes next).", Tone::kGood);
+    KeepHosting(dialog);
 }
 
 // ---- The window (BF4-VR's launcher's, ported) ----
@@ -2271,11 +2137,10 @@ void ShowPage(HWND dialog, Page shown) {
             ShowWindow(child, owner == shown || lent ? SW_SHOWNA : SW_HIDE);
     });
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_READY), shown == kReady);
-    theme::set_checked(GetDlgItem(dialog, IDC_TAB_CAMPAIGN), shown == kCampaign);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_TOGETHER), shown == kTogether);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_SETTINGS), shown == kSettings);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost || shown == kAdvanced || shown == kRules);
-    SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : shown == kAdvanced ? IDC_A_BACK : shown == kReady ? IDC_R_BOTS : IDC_S_SAVE, 0);
+    SendMessageW(dialog, DM_SETDEFID, shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : shown == kAdvanced ? IDC_A_BACK : shown == kReady ? IDC_R_UPDATE : IDC_S_SAVE, 0);
     if (shown == kReady)
         ShowReady(dialog);
     if (shown == kHost)
@@ -2312,10 +2177,7 @@ theme::button StyleOf(int control) {
     case IDC_TAB_HOST: return theme::button::tab;
     case IDC_MINIMIZE: return theme::button::minimize;
     case IDCANCEL: return theme::button::close;
-    case IDC_C_START:
     case IDC_T_JOIN:
-    case IDC_R_BOTS:
-    case IDC_R_FRIEND:
     case IDC_H_START: return theme::button::launch;
     case IDC_H_PASSON:
     case IDC_T_VRONLY: return theme::button::toggle;
@@ -2381,8 +2243,6 @@ void Paint(HWND dialog, HDC target) {
     // The owner's wallpaper behind every page, dimmed (theme::draw_wallpaper), between the header and the footer.
     const RECT page{0, ToPixels(dialog, kHeaderBand).bottom, client.right, footer.top};
     const bool wallpaper = theme::draw_wallpaper(dc, page);
-    if (app.current == kCampaign)
-        theme::draw_art(dc, ToPixels(dialog, kArt), page);
     for (const RECT& panel : kPanels[app.current])
         if (panel.right > panel.left)
             theme::draw_panel(dc, ToPixels(dialog, panel));
@@ -2483,7 +2343,7 @@ bool SaveShot(HWND dialog, const std::filesystem::path& path) {
 }
 
 void InitWindow(HWND dialog) {
-    theme::set_brand(L"BF3", L"BATTLEFIELD 3");
+    theme::set_brand(L"BF3");
     theme::create(dialog);
     ApplyFonts(dialog);
     ForEachChild(dialog, [](HWND child, int) {
@@ -2517,7 +2377,6 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         InitList(dialog);
         InitSettingsList(dialog);
         SizeSettingsColumns(dialog);
-        InitWeapons(dialog);
         LoadSettings(dialog);
         LoadInvites(dialog);
         FillList(dialog);
@@ -2531,7 +2390,11 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         }
         return TRUE;
     case WM_TIMER:
-        Refresh(dialog);
+        // (Out of sight, in the tray or minimized: only the Host tab's work goes on, which holds a running server to its rules.)
+        if (IsWindowVisible(dialog) && !IsIconic(dialog))
+            Refresh(dialog);
+        else
+            KeepHosting(dialog);
         return TRUE;
     case kListMessage: {
         std::unique_ptr<std::string> answer(reinterpret_cast<std::string*>(lparam));
@@ -2594,8 +2457,6 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 SettingPicked(dialog, *reinterpret_cast<const NMLISTVIEW*>(lparam));
             return FALSE;
         }
-        if (note.idFrom == IDC_W_LIST)
-            return note.code == NM_CUSTOMDRAW ? Answer(dialog, DrawWeaponRows(*reinterpret_cast<NMLVCUSTOMDRAW*>(lparam))) : FALSE;
         if (note.idFrom != IDC_T_LIST)
             return FALSE;
         switch (note.code) {
@@ -2697,17 +2558,10 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 StartSession(dialog);
             break;
         case IDC_TAB_READY: ShowPage(dialog, kReady); break;
-        case IDC_R_BOTS: ShowPage(dialog, kHost); break;
-        case IDC_R_FRIEND:
-            ShowPage(dialog, kTogether);
-            StartFetch(dialog);
-            Say(dialog, L"Paste the link your friend sent you, press Add invite, then Join in VR.");
-            break;
         case IDC_R_UPDATE: CheckForUpdates(dialog); break;
         case IDC_R_FIX + ready::kGame:
         case IDC_R_FIX + ready::kVu:
         case IDC_R_FIX + ready::kActivated:
-        case IDC_R_FIX + ready::kSteamVr:
         case IDC_R_FIX + ready::kMod: Fix(dialog, static_cast<ready::Item>(LOWORD(wparam) - IDC_R_FIX)); break;
         case IDC_H_PASSON: TogglePassword(dialog); break;
         case IDC_H_ROUND:
@@ -2737,13 +2591,6 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_A_SETPORTS: SetPorts(dialog, false); break;
         case IDC_A_USUAL: SetPorts(dialog, true); break;
         case IDC_MINIMIZE: ShowWindow(dialog, SW_MINIMIZE); break;
-        case IDC_C_START: StartCampaign(dialog); break;
-        case IDC_C_LOG:
-            if (Exists(Beside(L"bf3vr.log")))
-                OpenPath(dialog, Beside(L"bf3vr.log"), true);
-            else
-                Say(dialog, L"No bf3vr.log yet: the mod writes it when the game starts with it.");
-            break;
         case IDC_T_SEARCH:
             if (HIWORD(wparam) != EN_CHANGE)
                 return FALSE;
@@ -2840,15 +2687,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
     app.dir = length && length < MAX_PATH ? std::filesystem::path(path).parent_path() : std::filesystem::current_path();
 
-    // Setup till this PC has all it needs and a server of its own; then the Host page.
-    const bool server = Exists(InstancePath() / L"Admin" / L"Startup.txt");
-    Page page = ready::Missing(LookAtPc()) || !server ? kReady : kHost;
+    // Setup while something is missing, else the Host page.
+    Page page = ready::Missing(LookAtPc()) ? kReady : kHost;
     int count = 0;
     wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     for (int i = 1; arguments && i + 1 < count; ++i) {
         if (_wcsicmp(arguments[i], L"--page") == 0) {
             const wchar_t* p = arguments[++i];
-            page = _wcsicmp(p, L"setup") == 0 ? kReady : _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : _wcsicmp(p, L"rules") == 0 ? kRules : kCampaign;
+            page = _wcsicmp(p, L"setup") == 0 ? kReady : _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : _wcsicmp(p, L"rules") == 0 ? kRules : page;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
         } else if (_wcsicmp(arguments[i], L"--change") == 0 && i + 3 < count) {

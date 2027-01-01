@@ -1,5 +1,5 @@
 // The launcher's Setup page and its updates without a window or a network (src/launcher/ready.h, update.h; docs/LAUNCHER.md "Setup", "Updates").
-//   r1 a PC with nothing: five things missing, each row saying what to do; one with everything: none
+//   r1 a PC with nothing: four things missing, each row saying what to do; one with everything: none
 //   r2 each thing alone missing counts as one, and only its own row says so; activation waits for Venice Unleashed
 //   r3 a game never started, and injector.exe gone while the other files are there, told apart from not installed
 //   r4 the Host page's big button: set up, start, wait, join; a server that is up without its ID is waited for, never joined
@@ -36,11 +36,11 @@ std::string Rel(const std::string& tag, bool draft, const std::string& assets) {
 int main() {
     using namespace ready;
     Facts none, all;
-    all.game = all.started = all.vu = all.activated = all.steamVr = all.injector = all.files = true;
+    all.game = all.started = all.vu = all.activated = all.injector = all.files = true;
     bool said = true;
     for (int i = 0; i < kItemCount; ++i)
         said = said && !Look(static_cast<Item>(i), none).ok && Look(static_cast<Item>(i), none).says[0] && Look(static_cast<Item>(i), all).ok;
-    Check(Missing(none) == 5 && Missing(all) == 0 && said, "r1", "nothing there: five rows, each says what to do; everything there: none missing");
+    Check(Missing(none) == 4 && Missing(all) == 0 && said, "r1", "nothing there: four rows, each says what to do; everything there: none missing");
 
     bool alone = true;
     const auto without = [&](bool Facts::*one, Item item) {
@@ -49,7 +49,7 @@ int main() {
         alone = alone && Missing(f) == 1 && !Look(item, f).ok;
     };
     without(&Facts::game, kGame), without(&Facts::started, kGame), without(&Facts::vu, kVu), without(&Facts::activated, kActivated);
-    without(&Facts::steamVr, kSteamVr), without(&Facts::injector, kMod), without(&Facts::files, kMod);
+    without(&Facts::injector, kMod), without(&Facts::files, kMod);
     Facts activate = all, early = none;
     activate.activated = false;
     Check(alone && std::string(Look(kActivated, activate).button) == "Activate" && !Look(kActivated, early).button[0], "r2",

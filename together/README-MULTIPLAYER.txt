@@ -8,9 +8,9 @@ What you need
   password unless the host turned it off, and players who know about the mod (bf3-vr docs/SAFETY.md). Never on public VU servers.
 
 Play
-Open bf3vr_launcher.exe (not from inside the zip). Its Setup page ticks off what you have and has a button for what is missing.
-- Play solo: against bots on a server of your own. Press the big button: Set up server (once), Start session, Join in VR.
-- Join a friend: paste the link they sent you, Add invite, Join in VR.
+Open bf3vr_launcher.exe (not from inside the zip). The icon in its header checks your installation: a checkmark, or an X to click.
+- Solo: against bots on a server of your own. On the Host tab press the big button: Set up server (once), Start session, Join in VR.
+- With a friend: on the Multiplayer tab paste the link they sent you, Add invite, Join in VR.
 Without the launcher: double-click "Join BF3 VR.bat" and paste the link.
 
 What is different from the campaign mod

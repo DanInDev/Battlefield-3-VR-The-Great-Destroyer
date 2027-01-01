@@ -81,9 +81,8 @@ What to build for these tests (desk work, no game needed):
 ## Built (2026-12-06, vu/main)
 
 `bf3vr_launcher.exe` (`src/launcher/`, in the together package): BF4-VR's launcher window and theme (`theme.cpp` ported; the owner's
-wallpaper and icon since, below), three pages:
+wallpaper and icon since, below). Its Campaign and Weapons pages were removed on 2027-01-01 (the owner; git has them before `launcher/housekeeping`). Pages:
 
-- **Campaign:** the mod's build (bf3vr.dll's commit), SteamVR, the game; Start runs `Start BF3 VR.bat` beside it (greyed without).
 - **Multiplayer:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
   `invites.cpp`, `%LOCALAPPDATA%\bf3vr\invites.dat`): Join runs `join.ps1 -Link` beside it in its own console (an open server by its
   GUID, an invited one with its kept link; an invite-only one without a link says to ask the host). Forget drops an invite.
@@ -167,8 +166,7 @@ under `[world]`) and into a `bf3vr.player.ini` holding the FOV (both files took 
 embedded by `launcher.rc` (nothing read from outside the exe):
 - `wallpaper.jpg` (1672x941, the soldier walking out of the rain; from the owner's PNG at JPEG quality 88) covers the page band behind
   every page, dimmed to about half its brightness at the top and less toward the bottom and the sides (`theme::draw_wallpaper`). BF4-VR's
-  `decode_wallpaper` and `cut_wallpaper` (its `theme.cpp`) were already in the port; its cut now covers the whole band, and the Campaign
-  page's key art (`draw_art`) lights its own part of the same crop with BF4-VR's title shading, so the two line up. The panels are smoked
+  `decode_wallpaper` and `cut_wallpaper` (its `theme.cpp`) were already in the port; its cut now covers the whole band. The panels are smoked
   glass over it (their colour at 72%, `draw_panel`); the captions and the owner-drawn buttons fill from the window's painted picture (a
   pattern brush aligned to each control), so the wallpaper runs on behind their words; the server table, the settings list and the edit
   boxes stay solid. Without the resource the old look comes back (the gradient, solid panels).
@@ -195,17 +193,16 @@ would write into the owner's own invites file).
 
 Next in it: the campaign package's copy; each script step moved into the launcher itself.
 
-**The Weapons page (#107, 2026-12-25):** a tab with every gun by its class and how it reloads on our servers, and beside it how a reload by hand goes. It is built from
-`src/gunstatus.h`, the same table that writes [WEAPONS.md](WEAPONS.md) (which has the notes too), so the two can't differ. `--page weapons --shot` pictures it.
-Its tab is hidden for now (the owner, 2027-01-01).
+
 
 **Setup in three steps (2027-01-01, the owner: "I want to make the setup WAY shorter for new players"):**
-- **The header** (the owner, 2027-01-01): Setup is an icon after the tabs, a green checkmark when the PC has everything and a red X when not (looked at every 2 s;
-  what it means shows when pointed at). Campaign is first and greyed: a click names the original mod and offers its page; `--page campaign` still shows ours.
-- **Setup:** the first page until the PC has all it needs and a server of its own (`ready.h`): Battlefield 3 (its registry folder, and its settings file: started
-  once), Venice Unleashed, the game activated (EA's licence file for a content id of BF3's own installerdata.xml), SteamVR (Steam's registry), the mod's files (an
-  `injector.exe` taken by an antivirus told apart). Each missing one has a button: VU's own guide, its activation, Steam, Windows Security's page. Nothing is changed
-  for the player there. VU's sign-in can't be seen from outside: the row only says it.
+- **The header** (the owner, 2027-01-01): Setup is an icon after the tabs, a green checkmark when the PC has everything and a red X when not (looked at every 15 s;
+  what it means shows when pointed at). Campaign is first and greyed: a click names the original mod and offers its page.
+- **Setup** only checks the installation (the owner, 2027-01-01; `ready.h`): Battlefield 3 (its registry folder, and its settings file: started once), Venice
+  Unleashed, the game activated (EA's licence file for a content id of BF3's own installerdata.xml), the mod's files (an `injector.exe` taken by an antivirus told
+  apart). A missing one has a button that opens where to get it. Playing starts on the Host and Multiplayer tabs. SteamVR is taken as given. It is the first page
+  only while something is missing. VU's sign-in can't be seen from outside.
+- **In the background:** out of sight (tray, minimized) the launcher looks at nothing, but for the Host tab's work, which holds a running server to its rules.
 - **The Host page's big button** is the next step: **Set up server** (`vu-server.ps1 easy`: the key picked once, the instance, fun-bots fetched, bfvr-sync), **Start
   session**, **Join in VR** (this PC's own server, no link to paste). `host.ps1` saves the server's ID itself and puts a newer bfvr-sync into the instance first.
 - **The installer** (`tools/installer/bf3vr.iss`, Inno Setup 6): for this Windows user, no administrator rights; the player's own files written only when missing, so

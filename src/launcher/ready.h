@@ -1,17 +1,16 @@
 #pragma once
-// The launcher's Setup page without a window (docs/LAUNCHER.md "Setup"): what a new player's PC still needs, one row each with what to say and its
-// one button, and the Host page's one big button (set up, start, join). main.cpp looks at the PC and fills Facts; tools/launcherreadytest.cpp runs this.
+// The launcher's Setup page without a window (docs/LAUNCHER.md "Setup"): a check of the installation, one row each with what to say and,
+// where something is missing, its button; and the Host page's one big button (set up, start, join). main.cpp looks at the PC and fills Facts; tools/launcherreadytest.cpp runs this.
 
 namespace ready {
 
-enum Item { kGame, kVu, kActivated, kSteamVr, kMod, kItemCount };
+enum Item { kGame, kVu, kActivated, kMod, kItemCount };
 
 struct Facts {
     bool game = false;      // bf3.exe in the folder the EA app or Steam wrote down
     bool started = false;   // the game's settings file is there: it has run once
     bool vu = false;        // Venice Unleashed's client
     bool activated = false; // the EA app's licence file for Battlefield 3 on this PC
-    bool steamVr = false;
     bool injector = false;  // injector.exe beside the launcher: what an antivirus takes first
     bool files = false;     // the mod's other files
 };
@@ -29,14 +28,12 @@ inline Row Look(Item item, const Facts& f) {
             return {false, "Not found. Install it from the EA app or Steam.", "Open Steam"};
         return f.started ? Row{true, "Installed", ""} : Row{false, "Start it once the normal way, then close it.", ""};
     case kVu:
-        return f.vu ? Row{true, "Installed. Sign in there once.", "Open"}
+        return f.vu ? Row{true, "Installed", ""}
                     : Row{false, "Free, runs the servers. Install it and sign in once.", "Show me how"};
     case kActivated:
         if (f.activated)
             return {true, "Done", ""};
         return f.vu ? Row{false, "Open the EA app, sign in, then press Activate.", "Activate"} : Row{false, "Comes after Venice Unleashed.", ""};
-    case kSteamVr:
-        return f.steamVr ? Row{true, "Installed", ""} : Row{false, "Free on Steam.", "Install"};
     case kMod:
         if (!f.files)
             return {false, "Files are missing. Install BF3 VR again.", "Download"};
