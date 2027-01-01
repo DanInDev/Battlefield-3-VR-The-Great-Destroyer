@@ -108,6 +108,8 @@ struct App {
     int botLevel = -1;           // the Bots button's difficulty (botlevels.h), -1 none chosen: the instance's remembered one when it has one
     hostgame::Game game;         // what the server plays, as the instance's files said at the last look
     std::vector<std::string> mapfiles;  // fun-bots' "<level>_<mode>" with paths, the game's own levels' when it isn't there
+    bool ready = false;          // this PC has all it needs (ready.h): the header's checkmark, else its X
+    HWND readyTip = nullptr;     // what that icon means, when pointed at
     unsigned hostChange = 0;     // counts the page's own changes: a look begun before one says what was
     bool hostListed = false;     // it reports to a VR directory
     bool hostBusy = false;       // something answers or listens on the server's admin port: its ports and folder are left alone
@@ -1215,6 +1217,9 @@ void ShowPassword(HWND dialog, bool setUp, bool on) {
     EnableWindow(GetDlgItem(dialog, IDC_H_PASSON), setUp);
     for (const int id : {IDC_H_PASS, IDC_H_SETPASS, IDC_H_RANDOM})
         EnableWindow(GetDlgItem(dialog, id), setUp && on);
+    // (The box is always empty, as the password is never shown: it says whether there is one.)
+    SendDlgItemMessageW(dialog, IDC_H_PASS, EM_SETCUEBANNER, TRUE,
+                        reinterpret_cast<LPARAM>(!setUp ? L"Made for you by Set up server" : on ? L"Set. Type here to change it" : L"No password"));
     InvalidateRect(GetDlgItem(dialog, IDC_H_PASSON), nullptr, TRUE);
 }
 
@@ -2183,6 +2188,41 @@ void UpdateAnswered(HWND dialog, const UpdateSaid& said) {
 
 // ---- The Campaign page and the status ----
 
+constexpr wchar_t kOriginal[] = L"https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer";
+
+// The campaign isn't played from here for now (the owner, 2027-01-01): its greyed tab names the original mod. The page stays behind --page campaign.
+void OfferOriginal(HWND dialog) {
+    if (MessageBoxW(dialog, (std::wstring(L"This launcher is for multiplayer.\n\nThe campaign in VR is the original mod, BF3 VR: The Great Destroyer by criminalvictory:\n") + kOriginal +
+                             L"\n\nOpen its page?").c_str(),
+                    L"BF3 VR launcher", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+        Browse(dialog, kOriginal);
+}
+
+std::wstring ReadyWords(int missing) {
+    return missing == 0 ? L"Setup: everything is there" : L"Setup: " + std::to_wstring(missing) + (missing == 1 ? L" thing" : L" things") + L" missing";
+}
+
+// The header's Setup icon: a checkmark or an X, and its words when pointed at (and for a screen reader: the button's own text).
+void ShowReadyIcon(HWND dialog) {
+    const int missing = ready::Missing(LookAtPc());
+    const HWND icon = GetDlgItem(dialog, IDC_TAB_READY);
+    std::wstring words = ReadyWords(missing);
+    TTTOOLINFOW tip{sizeof(tip)};
+    tip.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    tip.hwnd = dialog, tip.uId = reinterpret_cast<UINT_PTR>(icon), tip.lpszText = words.data();
+    if (!app.readyTip) {
+        app.readyTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                                       CW_USEDEFAULT, dialog, nullptr, GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(app.readyTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tip));
+    } else if (WindowText(dialog, IDC_TAB_READY) == words) {
+        return;  // (every 2 s: only a change is drawn)
+    }
+    SendMessageW(app.readyTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tip));
+    app.ready = missing == 0;
+    SetWindowTextW(icon, words.c_str());
+    InvalidateRect(icon, nullptr, TRUE);
+}
+
 void Refresh(HWND dialog) {
     const bool dll = Exists(Beside(L"bf3vr.dll")) && Exists(Beside(L"injector.exe"));
     const std::wstring build = DllBuild();
@@ -2194,6 +2234,7 @@ void Refresh(HWND dialog) {
     Show(dialog, IDC_C_GAME, bf3 ? L"Battlefield 3 is running" : vu ? L"Venice Unleashed is running" : L"not running", bf3 || vu ? Tone::kGood : Tone::kNormal);
     EnableWindow(GetDlgItem(dialog, IDC_C_START), Exists(Beside(L"Start BF3 VR.bat")));
     UpdateButtons(dialog);
+    ShowReadyIcon(dialog);
     if (app.current == kReady)
         ShowReady(dialog);
     if (app.current == kTogether) {
@@ -2264,8 +2305,8 @@ theme::surface BackdropOf(HWND dialog, HWND control) {
 
 theme::button StyleOf(int control) {
     switch (control) {
-    case IDC_TAB_READY:
-    case IDC_TAB_CAMPAIGN:
+    case IDC_TAB_READY: return app.ready ? theme::button::tab_done : theme::button::tab_todo;
+    case IDC_TAB_CAMPAIGN: return theme::button::tab_off;
     case IDC_TAB_TOGETHER:
     case IDC_TAB_SETTINGS:
     case IDC_TAB_HOST: return theme::button::tab;
@@ -2638,7 +2679,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
-        case IDC_TAB_CAMPAIGN: ShowPage(dialog, kCampaign); break;
+        case IDC_TAB_CAMPAIGN: OfferOriginal(dialog); break;
         case IDC_TAB_TOGETHER: ShowPage(dialog, kTogether); StartFetch(dialog); break;
         case IDC_TAB_SETTINGS: ShowPage(dialog, kSettings); break;
         case IDC_TAB_HOST: ShowPage(dialog, kHost); break;
@@ -2650,6 +2691,8 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 SetUpServer(dialog);
             else if (app.step == ready::Step::kJoin)
                 JoinOwn(dialog);
+            else if (app.step == ready::Step::kStart && GetWindowTextLengthW(GetDlgItem(dialog, IDC_H_PASS)) > 0)
+                Fail(dialog, L"You typed a password that isn't set yet: press Set, or empty the box to keep the one you have.");
             else if (app.step == ready::Step::kStart)
                 StartSession(dialog);
             break;
@@ -2797,9 +2840,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
     app.dir = length && length < MAX_PATH ? std::filesystem::path(path).parent_path() : std::filesystem::current_path();
 
-    // Setup till this PC has all it needs and a server of its own; then the campaign where its package is, else the Host page.
+    // Setup till this PC has all it needs and a server of its own; then the Host page.
     const bool server = Exists(InstancePath() / L"Admin" / L"Startup.txt");
-    Page page = ready::Missing(LookAtPc()) || !server ? kReady : Exists(Beside(L"Start BF3 VR.bat")) ? kCampaign : kHost;
+    Page page = ready::Missing(LookAtPc()) || !server ? kReady : kHost;
     int count = 0;
     wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     for (int i = 1; arguments && i + 1 < count; ++i) {

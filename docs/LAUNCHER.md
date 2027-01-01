@@ -200,6 +200,8 @@ Next in it: the campaign package's copy; each script step moved into the launche
 Its tab is hidden for now (the owner, 2027-01-01).
 
 **Setup in three steps (2027-01-01, the owner: "I want to make the setup WAY shorter for new players"):**
+- **The header** (the owner, 2027-01-01): Setup is an icon after the tabs, a green checkmark when the PC has everything and a red X when not (looked at every 2 s;
+  what it means shows when pointed at). Campaign is first and greyed: a click names the original mod and offers its page; `--page campaign` still shows ours.
 - **Setup:** the first page until the PC has all it needs and a server of its own (`ready.h`): Battlefield 3 (its registry folder, and its settings file: started
   once), Venice Unleashed, the game activated (EA's licence file for a content id of BF3's own installerdata.xml), SteamVR (Steam's registry), the mod's files (an
   `injector.exe` taken by an antivirus told apart). Each missing one has a button: VU's own guide, its activation, Steam, Windows Security's page. Nothing is changed

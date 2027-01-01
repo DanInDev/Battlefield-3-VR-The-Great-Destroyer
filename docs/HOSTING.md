@@ -25,7 +25,7 @@ Everything is on the launcher's **Host** page, and it remembers your choices:
 
 Health, recoil and suppression are under **Game rules** on the Host page. Keep the Host tab open for those to reach the server.
 
-**Game password** (on the Host page) is on from the start, with a random password. Type your own (12 to 32 letters and digits) and press
+**Game password** (on the Host page) is on from the start: **Set up server** makes a random one, so the empty box means "unchanged", not "none". Type your own (12 to 32 letters and digits) and press
 **Set**, or press **New random one**. Old invite links then stop working, so send your friends a new one. The password is never shown.
 You can tick it off, but then anyone who finds your server can join. BF3 VR Multiplayer is in early development and has no security
 guarantees yet, so we recommend leaving it on.

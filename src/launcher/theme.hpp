@@ -25,6 +25,7 @@ namespace bfvr::launcher::theme
 		constexpr COLORREF accent_pressed = RGB(205, 108, 18);
 		constexpr COLORREF on_accent = RGB(16, 16, 16);
 		constexpr COLORREF error = RGB(255, 122, 98);
+		constexpr COLORREF good = RGB(104, 200, 120); // the header's checkmark only
 		constexpr COLORREF close_hot = RGB(196, 43, 28);
 	}
 
@@ -54,6 +55,9 @@ namespace bfvr::launcher::theme
 		primary,
 		launch,
 		tab,
+		tab_off,  // a tab for something this launcher doesn't have: greyed, but it still answers a click
+		tab_done, // a checkmark in a disc instead of the words: all is there
+		tab_todo, // an X in a disc: something is missing
 		minimize,
 		close,
 		toggle,
