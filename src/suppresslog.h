@@ -59,7 +59,7 @@ bool Take(Read&& read, uint32_t soldier, Live& out) {
 
 constexpr uint64_t kEvery = 10000;  // ms between two lines at the least
 
-// What came since the last line: a line every ten seconds while fire comes near, none while none does.
+// What came since the last line: a line every ten seconds while fire comes near, none while none does (one more for suppression left over).
 struct Tally {
     bool seen = false, open = false;
     float since = 0.0f, most = 0.0f;
