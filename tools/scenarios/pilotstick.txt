@@ -1,0 +1,44 @@
+title a pilot's hand is drawn on the drawn stick when it closed near it, and where it is when it closed far off (docs/VEHICLES.md, #164)
+# Written at the desk on 2027-01-01 and NOT YET RUN: a check that fails the first time may be the script's fault.
+# Caspian Border. It restarts the round: the Mi-28 is free only for the first half minute or so (heligun.txt). Its drawn stick is 59 cm below the pilot's eye and 17
+# ahead. The pictures are what judges it: stick_near (the hand closed round the stick), stick_moved (with it, tipped), stick_free (at the controller), stick_far.
+needs server MP_007
+bench set "cockpit 1"
+rcon mapList.restartRound
+wait 16
+bench deploy
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+sim 0 left -0.35 -0.55 -0.25 0 0 0
+wait 1
+rcon bfvr.sync stand beside me mi28
+wait 3
+rcon bfvr.sync stand seat 0 me mi28
+log 8 Cockpit: .*mi28
+log 5 Cockpit: sat down
+# the first seat of a run also says VU's physics step (#154): 0.03333 in a good session
+# down at the stick, the hand on it
+sim 0 head 0 0 0 0 -45 0 over 0.3
+sim 0 right 0.02 -0.57 -0.18 0 0 0 over 0.3
+mark
+sim 0.8 right squeeze 1
+log 3 Cockpit: the right hand took its control 0\.[0-2]\d m from the drawn one: drawn on it
+sim 0.6 save stick_near
+sim 0 right 0.10 -0.57 -0.18 0 0 0 over 0.3
+sim 0.8 save stick_moved
+sim 0 right squeeze 0
+log 3 Cockpit: the right hand lets go of the controls
+sim 0.5 save stick_free
+# far from it: it flies all the same, drawn where it is
+sim 0 right 0.25 -0.20 -0.55 0 0 0 over 0.3
+mark
+sim 0.8 right squeeze 1
+log 3 Cockpit: the right hand took its control 0\.[4-9]\d m from the drawn one: drawn where it is
+sim 0.6 save stick_far
+sim 0 right squeeze 0
+log 3 Cockpit: the right hand lets go of the controls
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"
