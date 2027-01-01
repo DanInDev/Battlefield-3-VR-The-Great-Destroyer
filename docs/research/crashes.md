@@ -28,6 +28,10 @@ above the arguments of that lookup). That each thread is one eye's is a deductio
 **The fix:** `src/gunmeshlock.h`, together mode: `01034B90` one thread at a time. The second finds the slots filled and passes over them. `bf3vr.log` counts how often a
 second thread came ("Gun meshes: two threads came ..."). The campaign draws two eyes the same way, so it may have the same crash; it isn't changed here.
 
+**Can the new lock and the renderer's own hold each other up?** Not on any path of direct calls. The renderer's (`0046FF80` takes it, `0046FF90` lets it go) is taken and let go inside
+the fill (`017398C0`, `0173C100`), and none of the five functions that lead to the fill takes one (`0103A100`, `010461E0`, `01050430`, `01025730`, `01050C90`). The last two are called through tables,
+and who calls those wasn't followed. **Not seen in the game yet:** the fix rests on the dumps, the code and the model test.
+
 ## Beside it: `vu.exe+134E5F2` (the client, 2026-12-28 00:43)
 
 Not the same, and not explained. `0174E5B0` goes over a material's textures to ask for those still missing (`[texture+98h]` 0) and found an empty entry in the

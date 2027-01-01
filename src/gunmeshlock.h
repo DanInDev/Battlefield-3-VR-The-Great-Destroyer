@@ -6,7 +6,8 @@
 // is looked up (0x004CA210) and the renderer told of the mesh (0x0173C100). Nothing keeps two threads apart there, and the lookup empties a slot that has been
 // filled meanwhile before it fills it again: the other thread reads its mesh back in that moment, gets null, and the renderer reads [null+0Ch]. In both dumps the
 // second thread stands in the same call, with the same gun, the same slot and the same name. One at a time, the second finds the slot filled and passes it over.
-// Nothing of the game's is waited for inside, and the renderer's own lock is taken only inside: so the lock can't close a circle.
+// Nothing of the game's is waited for inside, and the renderer's own lock is taken only inside: so the lock can't close a circle (on any path of
+// direct calls: crashes.md).
 // Pure: gunmeshlock.cpp hooks it, tools/gunmeshlocktest.cpp runs it.
 #include <atomic>
 #include <cstdint>
