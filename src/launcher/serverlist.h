@@ -208,7 +208,7 @@ struct Link {
 };
 
 // A join link pasted or clicked: vu://join/<guid>[/<password>] (spaces and a trailing slash round it forgiven, the GUID with or without its dashes,
-// in any case). false for anything else (a public VU server's address, a web link, a GUID alone).
+// in any case). false for anything else (a public VU server's address, a web link, a GUID alone, a password with other than letters and digits).
 inline bool ReadLink(std::string_view text, Link& out) {
     out = Link{};
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())))
@@ -237,10 +237,12 @@ inline bool ReadLink(std::string_view text, Link& out) {
     out.guid = guid;
     if (slash != std::string_view::npos)
         out.password = std::string(text.substr(slash + 1));
-    if (out.password.find('/') != std::string::npos) {
-        out = Link{};  // (nothing of a refused link kept)
-        return false;
-    }
+    // Letters and digits alone, as join.ps1 and vu-server.ps1 have it: the link goes on join.ps1's command line, where a quote would begin arguments of its own.
+    for (const char c : out.password)
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
+            out = Link{};  // (nothing of a refused link kept)
+            return false;
+        }
     return true;
 }
 

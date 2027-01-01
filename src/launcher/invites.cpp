@@ -90,7 +90,12 @@ bool Load(const std::wstring& path, std::vector<Invite>& out, std::string* why) 
         const size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
         Invite v;
         if (t2 == std::string::npos || !serverlist::ReadLink("vu://join/" + line.substr(0, t1) + (t2 > t1 + 1 ? "/" + line.substr(t1 + 1, t2 - t1 - 1) : ""), v.link)) {
+            // (a password no link can carry, kept by a launcher before 2027-01-01: join.ps1 never took it. That one left out, the others read)
+            serverlist::Link id;
+            const bool odd = t2 != std::string::npos && serverlist::ReadLink("vu://join/" + line.substr(0, t1), id);
             SecureZeroMemory(line.data(), line.size());
+            if (odd)
+                continue;
             ok = false;
             break;
         }

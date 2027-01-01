@@ -82,6 +82,14 @@ int main() {
               !le && !lf && f.password.empty(),
           "l3", "the link with a password, the dashed GUID without; a web link, a GUID alone, a short GUID and an extra part refused (nothing kept)");
 
+    // (the link goes on join.ps1's command line: a quote in it would begin arguments of its own)
+    bool odd1 = false;
+    for (const char* tail : {"x\" -IniOnly \"", "a b", "a-b", "a%20b", "a\tb", "p\xc3\xa9"}) {
+        Link g;
+        odd1 = odd1 || ReadLink(std::string("vu://join/0123456789abcdef0123456789abcdef/") + tail, g) || !g.guid.empty() || !g.password.empty();
+    }
+    Check(!odd1, "l3b", "a password with anything but letters and digits refused, as join.ps1 and the server have it (nothing kept)");
+
     Check(Shown(a).find("s3cret") == std::string::npos && Shown(a) == "vu://join/01234567... (password kept)" && Shown(b) == "vu://join/01234567... (open)" &&
               Full(a) == "vu://join/0123456789abcdef0123456789abcdef/s3cretPass99" && Full(b) == "vu://join/0123456789abcdef0123456789abcdef",
           "l4", Shown(a) + "; " + Shown(b));
@@ -90,6 +98,18 @@ int main() {
               MapName("MyMod_Level") == "MyMod_Level" && ModeName("ConquestLarge0") == "Conquest Large" && ModeName("NewMode9") == "NewMode9" &&
               Line(list.empty() ? Server{} : list[0]) == "BF3 VR Squad - Operation Metro, Team Deathmatch - 3 players of 12 (2 in VR), 8 bots - invite",
           "l5", list.empty() ? "-" : Line(list[1]));
+
+    {
+        // An invite kept by an older launcher with such a password: left out, the others read.
+        wchar_t folder[MAX_PATH];
+        GetTempPathW(MAX_PATH, folder);
+        const std::wstring file = std::wstring(folder) + L"bf3vr-launcherlisttest-odd-" + std::to_wstring(GetCurrentProcessId()) + L".dat";
+        std::vector<invites::Invite> kept;
+        const bool read = invites::Save(file, {{"Odd", Link{"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "x\" -Browse"}}, {"Good", a}}) && invites::Load(file, kept);
+        DeleteFileW(file.c_str());
+        Check(read && kept.size() == 1 && kept[0].name == "Good" && kept[0].link.password == a.password, "l5b",
+              "a kept invite whose password no link can carry is left out, the one after it read: " + std::to_string(kept.size()));
+    }
 
     wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);

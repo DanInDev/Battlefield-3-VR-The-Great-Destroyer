@@ -641,7 +641,7 @@ void AddInvite(HWND dialog) {
     SecureZeroMemory(text.data(), text.size());
     SetWindowTextW(edit, L"");
     if (!ok) {
-        Fail(dialog, L"That isn't an invite link: it starts vu://join/ and has the server's 32-digit ID (its host makes it with vu-server.ps1 invite).");
+        Fail(dialog, L"That isn't an invite link: it starts vu://join/, has the server's 32-digit ID and a password of letters and digits (its host makes it with vu-server.ps1 invite).");
         return;
     }
     v.name = "Invited server " + v.link.guid.substr(0, 8);
