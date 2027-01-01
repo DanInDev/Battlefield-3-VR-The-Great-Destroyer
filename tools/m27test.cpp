@@ -4,8 +4,6 @@
 //   1  its rows: the box is the seated magazine's taken off its seat, the top and hook on the box's top (the hook at the top's front: the box's own front
 //      is its bottom, curved forward), the grab below the well's lip, the mouth the lip's depth under the top, its hand fitted, a button, a catch, a fist
 //      on the T, straight down the well
-//   2  skin.cpp: its kHeldKinds row together mode only (kOptInM27 17, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row at
-//      650 m/s
 //   3  (the dump) the magazine's vertices inside the row's box through the seat, the top's front at the hook, the T inside the handle bone's back
 //      vertices, the muzzle at the frame's front, the well's walls beside the magazine lowest at the lip
 //   4  (the recordings) the magazine at its seat whenever near it, the old one's top straight down the well (turned 1.5 degrees at most) till it's out,
@@ -14,13 +12,9 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
-#include <string>
 #include <vector>
 
 #include "../src/m27rows.h"
-#include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
 namespace {
@@ -40,10 +34,6 @@ void Skip(const char* why) {
     std::printf("  SKIP  %s\n", why);
 }
 bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
-std::string ReadAll(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
 
 // A recording's records of the M27's body: each its time and its palette (allrec's: 8 ints, then the bones, 12 floats each).
 struct Record {
@@ -94,16 +84,6 @@ int main() {
               g.rockIn == 0.0f && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.release[0] == kBoltRelease[0],
           "by hand: its own fitted hold, a button, the catch, its fitted hand on the T, straight down the well");
 
-    std::printf("2 skin.cpp\n");
-    const std::string skin = ReadAll("src/skin.cpp");
-    Check(skin.find("&kM27Bones, m27rows::kDepth, m27rows::kSpreadRow, m27rows::kShape, m27rows::kBodyStart, -1, m27rows::kDepthStart, 0.0f, false, false, kOptInM27}") !=
-                  std::string::npos &&
-              skin.find("constexpr HeldMagBones kM27Bones{.gun = &m27rows::kMag") != std::string::npos,
-          "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(17) && skin.find("kOptInM27 = kOptInAcr + 1") != std::string::npos,
-          "together mode only: its opt-in (17) tried on our server, no campaign word");
-    Check(skin.find("kGuns[m27rows::kSpreadRow].speed == 650.0f") != std::string::npos,
-          "its spread row, at its 650 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

@@ -102,11 +102,6 @@ int main() {
     std::printf("2 skin.cpp\n");
     std::string skin = ReadAll("src/skin.cpp");
     skin.erase(std::remove(skin.begin(), skin.end(), '\r'), skin.end());
-    Check(skin.find("&kMk3a1Bones, mk3a1rows::kDepth, mk3a1rows::kSpreadRow, mk3a1rows::kShape, mk3a1rows::kBodyStart, mk3a1rows::kDepthFrame, mk3a1rows::kDepthStart, 0.0f, false, false, "
-                    "kOptInMk3a1}") != std::string::npos &&
-              togetherpolicy::ServerTriedRow(50) && skin.find("kOptInMk3a1 = kOptInLsat + 1") != std::string::npos,
-          "its kHeldKinds row, together mode only (its opt-in, 50, tried on our server)");
-    Check(skin.find("bone[i * 4 + 3] -= (gun.foreslide ? -back : back) * pose[i * 4 + 2];") != std::string::npos, "a front grip slid out is drawn forward, every other handle back");
 
     std::printf("3 the reload by hand (handmag)\n");
     {

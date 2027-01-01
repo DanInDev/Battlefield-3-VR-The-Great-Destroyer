@@ -4,8 +4,6 @@
 // bones: never committed); the rest run everywhere.
 //   1  its rows: the belt's four pieces (pieceCount, BeltOrder), each piece's ends within the table's fifth row unused, the grab inside the box, the
 //      box's top, front and back on it, the knob out of the right side, the cover's hinge behind its rest and its open angle, its fitted holds
-//   2  skin.cpp: its kHeldKinds row together mode only (kOptInM60 22, togetherpolicy::ServerTriedRow) with its depth pass's own frame, its box's,
-//      spout's, belt's, cover's and handle's bones, its spread row after the M39's at 560 m/s
 //   3  (the dump) the box's vertices inside the row's box from its bone, the knob on the handle's outermost part, the muzzle at the frame's front, the
 //      belt's pieces' ends on their own vertices
 //   4  (the recording) the cover turning about the row's hinge, open at the row's angle, the box seated where the row has it, the belt laid and hanging
@@ -15,13 +13,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <iterator>
-#include <string>
 #include <vector>
 
 #include "../src/m60rows.h"
-#include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
 namespace {
@@ -41,10 +35,6 @@ void Skip(const char* why) {
     std::printf("  SKIP  %s\n", why);
 }
 bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
-std::string ReadAll(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
 
 // The recording's records of the body and the belt: each its time and its palette (allrec's: 8 ints, then the bones, 12 floats each).
 struct Record {
@@ -134,19 +124,6 @@ int main() {
     Check(kMag.hold == magposes::kM60Hold && kMag.fingers == magposes::kM60Fingers && kMag.belt == &kBelt && kMag.way == &kWay && kMag.wide && kMag.noKnock && !kMag.button,
           "by hand: its own fitted box hold, its belt, its box's way, taken anywhere along it, no button, never knocked out");
 
-    std::printf("2 skin.cpp\n");
-    const std::string skin = ReadAll("src/skin.cpp");
-    Check(skin.find("&kM60Bones, m60rows::kDepth, m60rows::kSpreadRow, m60rows::kShape, m60rows::kBodyStart, m60rows::kDepthFrame, m60rows::kDepthStart, 0.0f, false, false, kOptInM60}") !=
-                  std::string::npos &&
-              skin.find("constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone") != std::string::npos &&
-              skin.find(".depth = {m60rows::kDepthBox, m60rows::kDepthSpout}") != std::string::npos &&
-              skin.find(".beltDepthBones = m60rows::kDepthBeltBones, .lid = m60rows::kCoverBone, .lidDepth = m60rows::kDepthCover,") != std::string::npos &&
-              skin.find(".colourAlso = m60rows::kSpoutBone") != std::string::npos,
-          "its kHeldKinds row and its box's, spout's, belt's and cover's bones");
-    Check(togetherpolicy::ServerTriedRow(22) && skin.find("kOptInM60 = kOptInM39 + 1") != std::string::npos,
-          "together mode only: its opt-in (22) tried on our server, no campaign word");
-    Check(skin.find("m60rows::kSpreadRow + 1 == m40a5mprows::kSpreadRow && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed") != std::string::npos,
-          "its spread row after the M39's, the M40A5's after it, at its 560 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

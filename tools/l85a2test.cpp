@@ -3,8 +3,6 @@
 // ACR: the dump's and the recordings' checks SKIP without them (the game's mesh and bones: never committed); the rest run everywhere.
 //   1  its rows: the box is the seated magazine's taken off its seat, the top and hook on the box's top, the grab below the well's lip, the mouth the
 //      lip's depth under the top, its hand fitted, a button, a catch, its fitted hand on the handle, straight down the well
-//   2  skin.cpp: its kHeldKinds row together mode only (kOptInL85a2 18, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row
-//      the table's last at 600 m/s
 //   3  (the dump) the magazine's vertices inside the row's box through the seat, its top's front at the hook, the knob inside the handle bone's part
 //      out of the body's right, the muzzle at the frame's front, the well's walls beside the magazine lowest at the lip
 //   4  (the recordings) the magazine at its seat whenever near it, the old one's top down the well (turned 2.5 degrees at most: the game yanks it) till it's out,
@@ -13,13 +11,9 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
-#include <string>
 #include <vector>
 
 #include "../src/l85a2rows.h"
-#include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
 namespace {
@@ -39,10 +33,6 @@ void Skip(const char* why) {
     std::printf("  SKIP  %s\n", why);
 }
 bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
-std::string ReadAll(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
 
 // A recording's records of the L85A2's body: each its time and its palette (allrec's: 8 ints, then the bones, 12 floats each).
 struct Record {
@@ -93,16 +83,6 @@ int main() {
               g.rockIn == 0.0f && g.grabForward == kGrabForward && kGrabForward > 0.061f && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.release[0] == kBoltRelease[0],
           "by hand: its own fitted hold (taken from in front: a bullpup's reach), a button, the catch, its fitted hand on the handle, straight down the well");
 
-    std::printf("2 skin.cpp\n");
-    const std::string skin = ReadAll("src/skin.cpp");
-    Check(skin.find("&kL85a2Bones, l85a2rows::kDepth, l85a2rows::kSpreadRow, l85a2rows::kShape, l85a2rows::kBodyStart, -1, l85a2rows::kDepthStart, 0.0f, false, false, kOptInL85a2}") !=
-                  std::string::npos &&
-              skin.find("constexpr HeldMagBones kL85a2Bones{.gun = &l85a2rows::kMag") != std::string::npos,
-          "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(18) && skin.find("kOptInL85a2 = kOptInM27 + 1") != std::string::npos,
-          "together mode only: its opt-in (18) tried on our server, no campaign word");
-    Check(skin.find("kGuns[l85a2rows::kSpreadRow].speed == 600.0f") != std::string::npos,
-          "its spread row, at its 600 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

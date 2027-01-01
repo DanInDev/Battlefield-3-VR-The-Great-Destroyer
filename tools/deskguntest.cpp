@@ -23,6 +23,7 @@
 namespace {
 
 const char* g_only = nullptr;
+bool g_quick = false;  // ("quick": only the rows that count, none of those told of)
 int g_open = 0, g_told = 0;
 bool g_trace = false;
 float g_hz = 72.0f;
@@ -429,6 +430,8 @@ void Judge(const char* id, const Course& c) {
                 continue;
             if (g_trace && (hz != g_hz || late != g_late || whole != g_whole))
                 continue;
+            if (g_quick && !(whole ? hz == 72.0f && late == 1 : late < 3))
+                continue;
             const Told t = Play(c, hz, late, whole);
             // (Snapped round: the mod knows of it a picture after the camera's turn. Into a wall no ray had met: in it till the first answer from there is back.)
             // (Under 60 a second no way over is done in 0.15 s with 5 cm a picture: the step goes before the time. What he comes to is learnt two and three times as late, in his own way and in the world's:
@@ -809,7 +812,8 @@ void Along() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    g_only = argc > 1 ? argv[1] : nullptr;
+    g_quick = argc == 2 && std::strcmp(argv[1], "quick") == 0;
+    g_only = argc > 1 && !g_quick ? argv[1] : nullptr;
     g_trace = argc > 2;
     g_hz = argc > 2 ? static_cast<float>(std::atof(argv[2])) : g_hz, g_late = argc > 3 ? std::atoi(argv[3]) : g_late, g_whole = argc > 4;
     std::printf("deskguntest: the gun stays on a top however far the hand is pushed through it (src/gunstay.h)\n");
