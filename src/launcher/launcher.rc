@@ -44,8 +44,8 @@ BEGIN
 	PUSHBUTTON "Campaign", IDC_TAB_CAMPAIGN, 112, 0, 50, 22, BS_OWNERDRAW
 	PUSHBUTTON "Multiplayer", IDC_TAB_TOGETHER, 162, 0, 64, 22, BS_OWNERDRAW
 	PUSHBUTTON "Host", IDC_TAB_HOST, 226, 0, 36, 22, BS_OWNERDRAW
-	PUSHBUTTON "Weapons", IDC_TAB_WEAPONS, 262, 0, 50, 22, BS_OWNERDRAW
-	PUSHBUTTON "Settings", IDC_TAB_SETTINGS, 312, 0, 50, 22, BS_OWNERDRAW
+	// (Weapons has no tab for now: main.cpp's Page.)
+	PUSHBUTTON "Settings", IDC_TAB_SETTINGS, 262, 0, 50, 22, BS_OWNERDRAW
 	PUSHBUTTON "", IDC_MINIMIZE, 368, 0, 26, 22, BS_OWNERDRAW
 	PUSHBUTTON "", IDCANCEL, 394, 0, 26, 22, BS_OWNERDRAW
 
@@ -74,7 +74,8 @@ BEGIN
 	PUSHBUTTON "Forget invite", IDC_T_REMOVE, 304, 202, 100, 13, BS_OWNERDRAW
 
 	// Host: the server on this PC (server/vu-server.ps1's instance), read over RCON; the session's buttons on the right
-	LTEXT "THIS PC'S SERVER", IDC_H_HEADING, 20, 38, 180, 11
+	LTEXT "THIS PC'S SERVER", IDC_H_HEADING, 20, 38, 116, 11
+	PUSHBUTTON "Game rules", IDC_H_RULES, 140, 37, 70, 14, BS_OWNERDRAW
 	PUSHBUTTON "Advanced", IDC_H_ADVANCED, 214, 37, 68, 14, BS_OWNERDRAW
 	LTEXT "STATE", IDC_H_STATE_LABEL, 20, 54, 262, 8
 	LTEXT "", IDC_H_STATE, 20, 63, 262, 16, SS_NOPREFIX
@@ -118,6 +119,9 @@ BEGIN
 	LTEXT "GOOD TO KNOW", IDC_A_SIDE_HEADING, 310, 38, 94, 11
 	LTEXT "Ports and folder change only while the server is stopped. For friends outside your home, forward both UDP ports on your router, never the admin port.", IDC_A_HINT, 310, 54, 94, 136, SS_NOPREFIX
 	PUSHBUTTON "Back", IDC_A_BACK, 304, 196, 100, 14, BS_OWNERDRAW
+
+	// Game rules: the Host page's other page, [host]'s settings in the Settings page's list and editor
+	PUSHBUTTON "Back", IDC_L_BACK, 16, 198, 72, 14, BS_OWNERDRAW
 
 	// Settings: bf3vr.ini's player settings (settingsfile.h) in a list on the left, the picked one and its value on the right
 	CONTROL "", IDC_W_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | WS_TABSTOP, 16, 38, 248, 174

@@ -3,7 +3,7 @@
 The owner, 2026-12-27: every gun shoots where you point; suppression is only very minor on the shots, and recoil and suppression are each set for the
 whole server, what they do and what is seen. What does each, the same code for every gun, no gun with a rule of its own:
 
-| Rule | What does it | Server setting (RCON, launcher HOSTING) | Default |
+| Rule | What does it | Server setting (RCON, the launcher's Host page, Game rules) | Default |
 | --- | --- | --- | --- |
 | 1. Shoots where you point | the game's own recoil and hip scatter taken out of the VR player's guns: `Client/gunfeel.lua` (the data), `Shared/gunsway.lua` (the server's live copy) | `gamekick`, `spread` 0..1 | 0, 0 |
 | 2. Suppression on the shots | `Shared/gunsway.lua`: scatter on top of the gun's own, setting x how suppressed x 1 degree | `suppression` 0..1 | 0.2 |
