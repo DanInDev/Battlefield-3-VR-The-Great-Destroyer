@@ -28,6 +28,8 @@ unsigned Served();
 // soldier (issue #10: the reload by hand, done by the server). Counted; each GET /pose answers the counts on a second line
 // "ammo <outs> <ins> <reloads>", the Lua sends each new one to the server. GET /ammo/tap (the server couldn't) taps the game's own reload.
 void NoteMagazine(bool in);
+// The magazines taken out so far (shotcount::HandOut: the count's drop that follows is no shot). Any thread.
+unsigned MagazinesOut();
 
 // X held (the game's own reload): the server reloads from the VR player's pouch after the gun's reload time; R is held as well, which
 // reloads as before when the gun's spare rounds are its own (no pouch: a server without it, or its pouch off).

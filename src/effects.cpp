@@ -36,6 +36,7 @@
 #include "looselook.h"
 #include "maskscene.h"
 #include "overlay.h"
+#include "posebridge.h"
 #include "postpin.h"
 #include "revolver.h"
 #include "scopeview.h"
@@ -43,6 +44,7 @@
 #include "scopezoom.h"
 #include "shadercache.h"
 #include "shaders.h"
+#include "shotcount.h"
 #include "skin.h"
 #include "skyrays.h"
 #include "skysun.h"
@@ -2562,7 +2564,9 @@ void Update() {
     // Shots: the rounds in the gun going down by one (the flash comes with them).
     int loaded = 0;
     if (ammo::RoundsInHand(loaded)) {
-        if (g_lastLoaded >= 0 && loaded == g_lastLoaded - 1 && !leverfeel::TakeThrown(GetTickCount64())) {  // (a round thrown out by the handle is no shot)
+        static shotcount::HandOut s_handOut;  // (nor is a server's magazine out by hand, its count told one higher than the gun has: ammo::Get)
+        const bool magazine = s_handOut.Drop(static_cast<double>(GetTickCount64()) / 1000.0, posebridge::MagazinesOut(), g_lastLoaded - 1, loaded - 1);
+        if (g_lastLoaded >= 0 && loaded == g_lastLoaded - 1 && !magazine && !leverfeel::TakeThrown(GetTickCount64())) {  // (a round thrown out by the handle is no shot)
             NoteQuadsOpening();
             g_lastShot = GetTickCount64(), ++g_shots;
         }

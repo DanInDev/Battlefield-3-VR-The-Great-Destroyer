@@ -1,7 +1,7 @@
 # The ACOG's "nails" with the eye at it (weapon.txt `nearslab`)
 
 With the eye pressed close to the ACOG, its bolts and nuts are seen through its housing and its lens. Built 2026-12-21 (lane-scopes-1221), behind the
-weapon.txt word `nearslab`, **off by default**. Built and tested offline; **not run in the game yet** (section 5).
+weapon.txt word `nearslab`, then off by default, **on since** (`src\nearslab.h`, `kOnByDefault`). When this was written: built and tested offline; **not run in the game yet** (section 5).
 
 ## 1. The cause
 

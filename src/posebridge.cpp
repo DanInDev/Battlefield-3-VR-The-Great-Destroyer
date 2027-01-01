@@ -515,6 +515,10 @@ void NoteMagazine(bool in) {
     ++(in ? g_magIns : g_magOuts);
 }
 
+unsigned MagazinesOut() {
+    return g_magOuts.load();
+}
+
 void NoteReload() {
     ++g_reloads;
 }

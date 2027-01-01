@@ -42,8 +42,10 @@
 #include "gunshaders.h"
 #include "log.h"
 #include "loose.h"
+#include "posebridge.h"
 #include "scopeview.h"
 #include "shadercache.h"
+#include "shotcount.h"
 #include "skin.h"
 
 namespace casings {
@@ -1618,7 +1620,9 @@ void Update() {
     int loaded = -1;
     if (!ammo::RoundsInHand(loaded))
         loaded = -1;
-    const int fired = ammo::M320UpOrRecent() ? 0 : RoundsFired(s_loaded, loaded, now - g_triggerAt.load(std::memory_order_relaxed) <= kTriggerMs);
+    static shotcount::HandOut s_handOut;  // (a server's magazine out by hand is no shot; its count comes one higher than the gun has: ammo::Get)
+    const bool magazine = s_handOut.Drop(static_cast<double>(now) / 1000.0, posebridge::MagazinesOut(), s_loaded - 1, loaded - 1);
+    const int fired = magazine || ammo::M320UpOrRecent() ? 0 : RoundsFired(s_loaded, loaded, now - g_triggerAt.load(std::memory_order_relaxed) <= kTriggerMs);
     s_loaded = loaded;
     g_shotsThisFrame = fired;
     if (fired)

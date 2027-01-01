@@ -20,7 +20,9 @@
 #include "landing.h"
 #include "log.h"
 #include "loose.h"
+#include "posebridge.h"
 #include "recoilguns.h"
+#include "shotcount.h"
 #include "skin.h"
 #include "sounds.h"
 
@@ -50,6 +52,7 @@ const brass::Gun* g_gun = nullptr;
 const recoilguns::Row* g_row = nullptr;
 int g_loaded = -1, g_slot = -1;
 unsigned g_writes = 0;
+shotcount::HandOut g_handOut;  // (a server's magazine out by hand: no round, no casing)
 double g_triggerAt = -1e9, g_shotAt = -1e9, g_roofAskedAt = -1e9;
 uint32_t g_round = 0, g_roofRay = 0;
 bool g_roof = false;
@@ -285,7 +288,9 @@ void Shots(const loose::Frame& f, double now, int slot) {
     if (!ammo::RoundsInHand(loaded))
         loaded = -1;
     const unsigned writes = ammo::CountWrites();
-    const int rounds = brass::Rounds(g_loaded, loaded, writes != g_writes, now - g_triggerAt <= 0.3 && !ammo::M320UpOrRecent());
+    // (RoundsInHand tells a server's count one higher than the gun has: ammo::Get.)
+    const bool magazine = g_handOut.Drop(now, posebridge::MagazinesOut(), g_loaded - 1, loaded - 1);
+    const int rounds = magazine ? 0 : brass::Rounds(g_loaded, loaded, writes != g_writes, now - g_triggerAt <= 0.3 && !ammo::M320UpOrRecent());
     g_loaded = loaded, g_writes = writes;
     // ("casings 2", its kind drawable: thrown to be seen, and heard as loose lands it; else unseen.)
     const bool seen = casings::Mode() == 2 && g_gun->kind != brass::kHull && g_gun->kind != brass::k50 && casings::Drawable(emitter->kind);

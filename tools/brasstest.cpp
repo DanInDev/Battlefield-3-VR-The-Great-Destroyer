@@ -609,6 +609,7 @@ struct Game {
     World w;
     double now = 1000.0;
     int loaded = 30;
+    unsigned outs = 0;  // magazines taken out by hand on a server
     bool trigger = false;
     int calls = 0;  // anything asked of the game
     int named = 0;  // ... its rays that ask for the mesh's name
@@ -657,6 +658,9 @@ namespace sounds {
 void PlayAt(const char* name, float pan, float gain, float, bool) { ++g_game.calls, g_game.played.push_back({name, gain, pan, g_game.now}); }
 void Preload(const char*) { ++g_game.calls; }
 }  // namespace sounds
+namespace posebridge {
+unsigned MagazinesOut() { return g_game.outs; }
+}  // namespace posebridge
 namespace ammo {
 bool RoundsInHand(int& loaded) {
     ++g_game.calls;
@@ -805,6 +809,20 @@ void TestRun() {
         Frames(1.0);
     }
     Check(g_game.played.empty(), "a scene right after a shot: no clink of it when it's over");
+    // A server's magazine out by hand right after a shot (#34), 4 left in the gun: told one higher, 5, then 2 (the chambered round).
+    int clinks[2] = {};
+    for (const int told : {0, 1}) {
+        Place({Floor(0.0f)});
+        g_game.loaded = 6;
+        Frames(0.1);
+        Tap();
+        g_game.outs += told;
+        Frames(0.1);
+        g_game.loaded = 2;
+        Frames(4.0);
+        clinks[told] = static_cast<int>(g_game.played.size());
+    }
+    Check(clinks[1] > 0 && clinks[0] > clinks[1], "a magazine out by hand after a shot: the shot's casing alone is heard, the count's drop throws none");
     // Seen ones: a wall's touch in the air is a knock, the floor after it the landing, whole; then a hop.
     Place({Floor(0.0f), {{0.5f, 0.0f, -5.0f}, {0.7f, 3.0f, 5.0f}, brass::kWhatStatic, 8}});
     brassrun::ReadWords("casings 2\n");

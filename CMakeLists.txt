@@ -2456,7 +2456,8 @@ add_executable(openbolttest tools/openbolttest.cpp src/handpose.cpp)
 target_compile_definitions(openbolttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The rounds counted for the drawn kick and the firing buzz (src/shotcount.h, issue #34): 1 to 3 between two frames, a magazine's change none, and in
-# together mode the client Lua's told count for the slot in hand alone; the bench's measured counts (the M249, 200 to 196: 4 rounds).
+# together mode the client Lua's told count for the slot in hand alone; the bench's measured counts (the M249, 200 to 196: 4 rounds);
+# and a magazine taken out by hand there, whose drop in the count is no shot.
 add_executable(shotcounttest tools/shotcounttest.cpp)
 target_compile_definitions(shotcounttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 

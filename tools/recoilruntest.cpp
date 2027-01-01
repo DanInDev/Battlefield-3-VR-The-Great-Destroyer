@@ -164,6 +164,7 @@ float Row(const FakeSway& s, int b, int k) { return Get<float>(&s, recoilrun::kR
 FakeGun* g_slot[8] = {};
 const recoilguns::Row* g_slotRow[8] = {};  // each slot's gun by its name (ammo::RowInSlot): none known unless a check sets it
 unsigned g_writes = 0, g_m320Fired = 0;
+unsigned g_outs = 0;  // (magazines taken out by hand on a server)
 bool g_m320Carried = false, g_m320Up = false, g_m320Recent = false, g_showing = false, g_haveSight = false;
 skin::SightNow g_sight;
 std::vector<std::string> g_log;
@@ -203,6 +204,9 @@ bool M320Carried() { return g_m320Carried; }
 bool M320Up() { return g_m320Up; }
 bool M320UpOrRecent() { return g_m320Up || g_m320Recent; }  // (never to be asked by recoil: the rifle's rounds right after a grenade kick)
 }  // namespace ammo
+namespace posebridge {
+unsigned MagazinesOut() { return g_outs; }
+}  // namespace posebridge
 namespace input {
 void BuzzAs(buzzplan::Kind, int side, float, float, float) { g_buzzSides.push_back(side); }
 unsigned M320Fired() { return g_m320Fired; }
@@ -952,6 +956,25 @@ int main() {
         Frames(held, 2);
         Expect(Logged("rounds in the last second (the AN-94, two hands", from) && Logged("; its rounds counted in slot 1", from),
                "20f the line a second: the gun's name where the film scripts read it, its slot at the end");
+        Frames(held, 90);
+        // A server's magazine out by hand (#34): the count drops to the chambered round with nothing written here; the button down a moment ago.
+        for (const bool told : {false, true}) {
+            an94.SetCount(4);
+            Frames(held, 90);
+            g_buzzSides.clear();
+            if (told)
+                ++g_outs;
+            Frames(held, 10);
+            an94.SetCount(1);
+            Frames(held, 4);
+            Expect(g_buzzSides.empty() == told, told ? "20k a magazine taken out by hand with 4 rounds left: no kick, no buzz"
+                                                     : "20k (the same drop with no magazine told: rounds, as before)", "%zu buzzes", g_buzzSides.size());
+        }
+        Frames(held, 90);
+        g_buzzSides.clear();
+        an94.SetCount(0);
+        Frames(held, 4);
+        Expect(!g_buzzSides.empty(), "20l ... the chambered round fired after it: a round");
         Frames(held, 90);
         // The Stinger in slot 1: its count is the mod's (never a round), its missile by hands.cpp's extra shot.
         g_slot[1] = &stinger;
