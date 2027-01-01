@@ -1,4 +1,4 @@
-# BF3 VR together: join a friend's (or your own) private Venice Unleashed server in VR.
+# BF3 VR Multiplayer: join a friend's (or your own) private Venice Unleashed server in VR.
 # Usage: double-click "Join BF3 VR.bat", paste the vu://join link the host gave you. Or: join.ps1 -Link 'vu://join/<guid>/<password>'
 # What it does: writes the server into bf3vr.ini ([together] servers: the mod loads only for a server listed there), starts the
 # mod's injector in together mode, starts SteamVR if it isn't running, then starts the VU client with the link.

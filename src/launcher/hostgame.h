@@ -15,7 +15,8 @@
 namespace hostgame {
 
 constexpr int kTickets[] = {25, 50, 75, 100, 150, 200, 300, 400};  // percent of the mode's own
-constexpr int kBots[] = {0, 4, 8, 12, 16, 20, 24};
+constexpr int kBots[] = {0, 4, 8, 12, 16, 20, 24, 32, 48, 64, 80, 100, 120};  // more than 24: over both teams (vu-server.ps1's Set-Squad)
+constexpr int kSmoothBots = 64;  // measured 2027-01-01, the lowest updates a second of the 30 it runs at: 32 to 80 bots 29 to 36 by how much they fight, 100 and 120 about 17
 
 struct Game {
     std::string map = "MP_Subway", mode = "TeamDeathMatch0";
@@ -50,7 +51,7 @@ inline Game Read(const std::string& mapList, const std::string& file) {
         if (line.compare(0, eq, "tickets") == 0)
             g.tickets = std::clamp(std::atoi(value.c_str()), 25, 400);
         else if (line.compare(0, eq, "bots") == 0)
-            g.bots = std::min(std::atoi(value.c_str()), 24);
+            g.bots = std::min(std::atoi(value.c_str()), 120);
         else if (const int port = std::atoi(value.c_str()); port >= 1024 && port <= 65535) {
             if (line.compare(0, eq, "game_port") == 0)
                 g.gamePort = port;

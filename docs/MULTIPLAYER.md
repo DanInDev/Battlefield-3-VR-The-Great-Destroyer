@@ -103,7 +103,8 @@ and `GetCurrentGameMode` there): the first bench run with the server up says it 
 safety guard from before rule 2 was widened), and `directory` refuses `join=open` while one is set. Until the owner decides
 whether an open, directory-listed server may run without a password, every listed server is `invite` (players need the host's
 link; the browser shows it and asks for it). **Decided (the owner, 2026-12-06):** the end goal is an open server anyone with a VR
-headset and a valid game can join; for now the server keeps its password and lists as `invite`. The guard stays as it is.
+headset and a valid game can join; for now the server keeps its password and lists as `invite`. **Changed (the owner, 2027-01-01):** the host may turn
+the password off on the launcher's Host page (on by default, a warning first); the server then starts without one and is listed `open`.
 
 ## A dedicated server machine (M1)
 

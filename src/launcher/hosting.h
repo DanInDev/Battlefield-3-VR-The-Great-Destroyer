@@ -342,14 +342,14 @@ inline bool InviteLink(std::string_view guidText, const std::string& password, s
         why = "server-guid.txt doesn't hold the server's 32-digit GUID (start the server once and copy it from its window)";
         return false;
     }
-    bool plain = password.size() >= 12;
+    bool plain = password.size() >= 12 || password.empty();  // (empty: a server without one, its link the GUID alone)
     for (char c : password)
         plain = plain && std::isalnum(static_cast<unsigned char>(c));
     if (!plain) {
-        why = "vars.gamePassword in Startup.txt is missing, shorter than 12, or has characters a link can't carry";
+        why = "vars.gamePassword in Startup.txt is shorter than 12, or has characters a link can't carry";
         return false;
     }
-    link = "vu://join/" + guid + "/" + password;
+    link = "vu://join/" + guid + (password.empty() ? "" : "/" + password);
     return true;
 }
 

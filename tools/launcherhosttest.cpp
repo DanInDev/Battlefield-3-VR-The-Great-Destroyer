@@ -255,6 +255,10 @@ int main() {
     const bool badGuid = InviteLink("1234", "Game12345678xyz", l4, w4);
     Check(good && link == "vu://join/0123456789abcdef0123456789abcdef/Game12345678xyz", "h7",
           "the dashed, capital GUID made plain; a link of " + std::to_string(link.size()) + " characters (the test's own made-up password)");
+    std::string l5, w5;
+    Check(InviteLink("0123456789abcdef0123456789abcdef", "", l5, w5) && l5 == "vu://join/0123456789abcdef0123456789abcdef" &&
+              StartupValue(hostgame::WithStartupValue("vars.gamePassword \"old\"\r\n", "vars.gamePassword", ""), "vars.gamePassword").empty(),
+          "h7c", "no password: the link is the GUID alone, Startup.txt's line empty");
     Check(!shortPw && l2.empty() && !oddPw && l3.empty() && !badGuid && l4.empty() && !w2.empty() && !w4.empty(), "h7b",
           "refused: a short password, one with spaces, a short GUID; nothing kept");
 

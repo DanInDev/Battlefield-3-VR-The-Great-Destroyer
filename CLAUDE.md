@@ -66,7 +66,7 @@ any further without it: keep going on everything else, and collect the requests 
 - **`dev`** is the working branch (the owner, 2026-12-28, as in bf4-vr): every task branches from it and merges back into it.
   Pull requests on this fork target `dev`.
 - **`vu/main`** (the fork's default) holds releases only: what players read and download the server scripts from. It changes only at a
-  release: `git switch vu/main`, `git merge --ff-only dev`, a tag `vx.y.z-together` on it, push both, the zip from
+  release: `git switch vu/main`, `git merge --ff-only dev`, a tag `vx.y.z-multiplayer` (the first release was `v0.1.0-together`) on it, push both, the zip from
   `tools\package-together.ps1` tested in the game and put on the Releases page. Nothing is committed on it directly.
 - **`main`** mirrors the original's `main` and moves only by `git merge --ff-only upstream/main`
   (`tools/agent/pre-command.ps1` refuses anything else). The original's new work reaches us by merging `main` into

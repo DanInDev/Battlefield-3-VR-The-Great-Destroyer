@@ -1,10 +1,10 @@
-# The together package: one folder for a VR player joining a private VU server (together\README-TOGETHER.txt), from this build.
-# Usage: tools\package-together.ps1 [-Out <folder>]   (default build\bf3vr-together, and build\bf3vr-together.zip beside it)
+# The multiplayer package: one folder for a VR player joining a private VU server (together\README-MULTIPLAYER.txt), from this build.
+# Usage: tools\package-together.ps1 [-Out <folder>]   (default build\bf3vr-multiplayer, and build\bf3vr-multiplayer.zip beside it)
 param([string]$Out)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-if (-not $Out) { $Out = Join-Path $root 'build\bf3vr-together' }
+if (-not $Out) { $Out = Join-Path $root 'build\bf3vr-multiplayer' }
 # (gamesounds.exe: the mod cuts its sounds from the player's own game with it on its first start; without it the reloads by hand
 # are silent, as the first test install was, 2026-12-01)
 $binaries = 'build\bf3vr.dll', 'build\injector.exe', 'build\gamesounds.exe', 'build\bf3vr_launcher.exe'  # (the launcher: docs/LAUNCHER.md, #69)

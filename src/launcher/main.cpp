@@ -100,6 +100,7 @@ struct App {
     int botLevel = -1;           // the Bots button's difficulty (botlevels.h), -1 none chosen: the instance's remembered one when it has one
     hostgame::Game game;         // what the server plays, as the instance's files said at the last look
     std::vector<std::string> mapfiles;  // fun-bots' "<level>_<mode>" with paths, the game's own levels' when it isn't there
+    bool hostListed = false;     // it reports to a VR directory
     bool hostBusy = false;       // something answers or listens on the server's admin port: its ports and folder are left alone
     bool gameSetting = false;    // vu-server.ps1 game under way: its buttons wait for what it says
     bool botPicked = false;      // clicked here: kept over the instance's file till that file says the same (vu-server.ps1 writes it a moment later)
@@ -552,7 +553,7 @@ void InitList(HWND dialog) {
     SetWindowSubclass(list, ListProc, 1, 0);
     SizeColumns(dialog);
     SendDlgItemMessageW(dialog, IDC_T_SEARCH, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Search servers, maps, modes"));
-    SendDlgItemMessageW(dialog, IDC_A_PASS, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"12 or more letters and digits"));
+    SendDlgItemMessageW(dialog, IDC_H_PASS, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"12 or more letters and digits"));
     SendDlgItemMessageW(dialog, IDC_T_LINK, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Paste an invite link (vu://join/...)"));
 }
 
@@ -782,6 +783,7 @@ struct HostLook {
     hostgame::Game game;    // the instance's files (hostgame.h)
     std::vector<std::string> mapfiles;
     std::string applied;    // the rules this look sent (empty: none differed), or why they couldn't be
+    bool passworded = true;  // Startup.txt has a game password
 };
 
 // [host] soldier_health, recoil and bot_health from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
@@ -832,6 +834,7 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
                 look->mapfiles.push_back(std::string(level) + "_" + mode);
     std::string startup = ReadText(startupFile);
     std::string admin = hosting::StartupValue(startup, "admin.password"), game = hosting::StartupValue(startup, "vars.gamePassword");
+    look->passworded = !game.empty();
     Wipe(startup);
     const auto port = static_cast<unsigned short>(look->game.adminPort);  // (47200 unless the Advanced page moved it)
     if (!admin.empty() && admin.rfind("CHANGE_ME", 0) != 0) {
@@ -927,10 +930,15 @@ void ShowGameButtons(HWND dialog, bool on) {
         EnableWindow(GetDlgItem(dialog, id), on);
 }
 
+void ShowPassword(HWND dialog, bool setUp, bool on);
+void RunHidden(HWND dialog, const std::filesystem::path& script, const std::wstring& arguments, bool say = true);
+
 void ShowHost(HWND dialog, const HostLook& look) {
     using hosting::Password;
     app.hostUp = look.rcon.ok;
     app.hostBusy = look.rcon.ok || look.rcon.listening;
+    app.hostListed = look.rcon.ok && look.directory.rfind("directory ", 0) == 0 && look.directory.rfind("directory off", 0) != 0;
+    ShowPassword(dialog, look.setUp, look.passworded);
     app.hostScripts = !ServerScript(L"host.ps1").empty();
     const std::string dot = "  \xc2\xb7  ";
     // State
@@ -972,7 +980,7 @@ void ShowHost(HWND dialog, const HostLook& look) {
             if (look.directory.find(" (open), ") != std::string::npos)
                 safe = L"No game password: listed open in the VR directory" + Widen(dot) + L"unlisted";
             else
-                safe = L"NO GAME PASSWORD: anyone who finds it can join", safeTone = Tone::kBad;
+                safe = L"No game password: anyone who finds it can join", safeTone = Tone::kBad;
             break;
         default: safe = L"The password couldn't be read over RCON"; break;
         }
@@ -985,14 +993,13 @@ void ShowHost(HWND dialog, const HostLook& look) {
     std::wstring dir = L"-";
     if (look.rcon.ok)
         dir = look.directory.empty() ? L"bfvr-sync didn't say" : Widen(hosting::DirectoryLine(look.directory));
+    else if (look.instance.empty())
+        dir = L"Documents not found: pick the server's folder under Advanced";
+    else if (!app.hostScripts)
+        dir = L"server\\host.ps1 isn't beside the launcher: Start and Stop need the server folder";
+    else if (look.setUp && !look.guid)
+        dir = L"No server-guid.txt yet: copy the GUID from the server's window into it (the invite needs it)";
     Show(dialog, IDC_H_DIR, dir, Tone::kNormal);
-    // Instance
-    std::wstring inst = look.instance.empty() ? L"Documents not found: set [host] instance= in bf3vr.ini" : look.instance.wstring();
-    if (look.setUp && !look.guid)
-        inst += L"\r\nNo server-guid.txt yet: copy the GUID from the server's window into it (the invite and the heartbeat need it)";
-    if (!app.hostScripts)
-        inst += L"\r\nserver\\host.ps1 not found beside the launcher or in the repository: Start and Stop need the server folder";
-    Show(dialog, IDC_H_INST, inst, Tone::kNormal);
 
     EnableWindow(GetDlgItem(dialog, IDC_H_START), app.hostScripts && look.setUp && !look.rcon.ok && !look.rcon.listening);
     EnableWindow(GetDlgItem(dialog, IDC_H_ROUND), app.hostScripts && look.rcon.ok && !app.gameSetting);
@@ -1027,8 +1034,10 @@ std::wstring InstanceArgument() {
 }
 
 // A server script hidden, its output read off the window's thread; its last line comes back as the page's message.
-void RunHidden(HWND dialog, const std::filesystem::path& script, const std::wstring& arguments) {
-    std::thread([dialog, script, arguments = arguments + InstanceArgument()] {
+void RunHidden(HWND dialog, const std::filesystem::path& script, const std::wstring& arguments, bool say) {
+    if (script.empty())
+        return;
+    std::thread([dialog, script, say, arguments = arguments + InstanceArgument()] {
         std::wstring said;
         SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
         HANDLE read = nullptr, write = nullptr;
@@ -1063,6 +1072,8 @@ void RunHidden(HWND dialog, const std::filesystem::path& script, const std::wstr
         } else {
             said = L"!No pipe for the script's output.";
         }
+        if (!say)
+            return;
         auto* message = new std::wstring(said);
         if (!PostMessageW(dialog, kSaidMessage, 0, reinterpret_cast<LPARAM>(message)))
             delete message;
@@ -1126,7 +1137,7 @@ void PickGame(HWND dialog, int button) {
         now = std::to_string(app.game.tickets), word = L"tickets ";
     } else {
         for (const int count : hostgame::kBots)
-            choices.emplace_back(std::to_string(count), count ? std::to_string(count) + " bots" : "No bots");
+            choices.emplace_back(std::to_string(count), count ? std::to_string(count) + " bots" + (count > hostgame::kSmoothBots ? " (may lag)" : "") : "No bots");
         now = std::to_string(app.game.bots), word = L"bots ";
     }
     const HMENU menu = CreatePopupMenu();
@@ -1168,22 +1179,32 @@ void StopServer(HWND dialog) {
     Say(dialog, L"Stopping the server (asked first, forced after 15 s)...");
 }
 
-// ---- The Host page's Advanced page: the game password, the instance's folder, the ports ----
+// ---- The Host page's game password, and its Advanced page: the instance's folder, the ports ----
 
 void ShowAdvanced(HWND dialog) {
     Show(dialog, IDC_A_FOLDER, InstancePath().wstring(), Tone::kNormal);
-    SetWindowTextW(GetDlgItem(dialog, IDC_A_PASS), L"");
     SetWindowTextW(GetDlgItem(dialog, IDC_A_GAMEPORT), std::to_wstring(app.game.gamePort).c_str());
     SetWindowTextW(GetDlgItem(dialog, IDC_A_VUPORT), std::to_wstring(app.game.vuPort).c_str());
     SetWindowTextW(GetDlgItem(dialog, IDC_A_ADMINPORT), std::to_wstring(app.game.adminPort).c_str());
 }
 
-// The game password into Startup.txt, and onto the server when it runs (first, so the two never differ); never shown, said or passed to a script.
+void ShowPassword(HWND dialog, bool setUp, bool on) {
+    theme::set_checked(GetDlgItem(dialog, IDC_H_PASSON), on);
+    EnableWindow(GetDlgItem(dialog, IDC_H_PASSON), setUp);
+    for (const int id : {IDC_H_PASS, IDC_H_SETPASS, IDC_H_RANDOM})
+        EnableWindow(GetDlgItem(dialog, id), setUp && on);
+    InvalidateRect(GetDlgItem(dialog, IDC_H_PASSON), nullptr, TRUE);
+}
+
+void SetTypedPassword(HWND dialog);
+
+// The game password ("": none) into Startup.txt, and onto the server when it runs (first, so the two never differ); never shown, said or passed to a script.
 void SetPassword(HWND dialog, std::string password) {
     const std::filesystem::path file = InstancePath() / L"Admin" / L"Startup.txt";
     std::string startup = ReadText(file);
     std::wstring why;
-    if (!hostgame::GoodPassword(password))
+    const bool off = password.empty();
+    if (!off && !hostgame::GoodPassword(password))
         why = L"The password is 12 to 32 letters and digits (a join link can't carry anything else).";
     else if (startup.empty())
         why = L"No server is set up in this folder yet (Startup.txt).";
@@ -1202,20 +1223,51 @@ void SetPassword(HWND dialog, std::string password) {
     }
     Wipe(startup);
     Wipe(password);
-    SetWindowTextW(GetDlgItem(dialog, IDC_A_PASS), L"");
+    SetWindowTextW(GetDlgItem(dialog, IDC_H_PASS), L"");
     if (!why.empty())
         Fail(dialog, why);
-    else
-        Show(dialog, IDC_MESSAGE, L"Game password changed. Old invite links no longer work: use Copy invite on the Host page and send the new one.", Tone::kGood);
+    else {
+        ShowPassword(dialog, true, !off);
+        if (app.hostUp && app.hostListed)  // (the VR directory says open or by invite)
+            RunHidden(dialog, ServerScript(L"vu-server.ps1"), L"directory", false);
+        if (off)
+            Show(dialog, IDC_MESSAGE, L"Game password off: anyone who finds the server can join.", Tone::kBad);
+        else
+            Show(dialog, IDC_MESSAGE, L"Game password changed. Old invite links no longer work: press Copy invite and send the new one.", Tone::kGood);
+    }
+    app.hostAt = 0;
+}
+
+// The checkbox: off only after the warning (the owner's words, 2027-01-01); on again with the password typed in the box, else a new random one.
+void TogglePassword(HWND dialog) {
+    if (theme::checked(GetDlgItem(dialog, IDC_H_PASSON))) {
+        if (MessageBoxW(dialog,
+                        L"BF3 VR Multiplayer is in early development, as such security guarantees and preventions have not been handled yet, be warned."
+                        L"\n\nWithout a password, anyone who finds your server can join. Turn the password off?",
+                        L"BF3 VR launcher", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES)
+            SetPassword(dialog, "");
+    } else if (GetWindowTextLengthW(GetDlgItem(dialog, IDC_H_PASS)) > 0) {
+        SetTypedPassword(dialog);
+    } else {
+        std::string password = hosting::RandomPassword();
+        if (password.empty())
+            Fail(dialog, L"Windows gave no random numbers: type a password instead.");
+        else
+            SetPassword(dialog, password);
+        Wipe(password);
+    }
 }
 
 void SetTypedPassword(HWND dialog) {
-    std::wstring typed = WindowText(dialog, IDC_A_PASS);
+    std::wstring typed = WindowText(dialog, IDC_H_PASS);
     std::string password;
     for (const wchar_t c : typed)
         password.push_back(c < 128 ? static_cast<char>(c) : '?');
     SecureZeroMemory(typed.data(), typed.size() * sizeof(wchar_t));
-    SetPassword(dialog, password);
+    if (password.empty())
+        Fail(dialog, L"Type the new password first, or press New random one.");
+    else
+        SetPassword(dialog, password);
     Wipe(password);
 }
 
@@ -1223,7 +1275,10 @@ void SetRandomPassword(HWND dialog) {
     if (MessageBoxW(dialog, L"Make a new random game password? Invite links you sent before stop working.", L"BF3 VR launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     std::string password = hosting::RandomPassword();
-    SetPassword(dialog, password);
+    if (password.empty())
+        Fail(dialog, L"Windows gave no random numbers: type a password instead.");
+    else
+        SetPassword(dialog, password);
     Wipe(password);
 }
 
@@ -1294,7 +1349,7 @@ void CopyInvite(HWND dialog) {
     std::string password = hosting::StartupValue(startup, "vars.gamePassword");
     Wipe(startup);
     std::string link, why;
-    const bool made = hosting::InviteLink(ReadText(instance / L"server-guid.txt"), password, link, why);
+    const bool made = hosting::InviteLink(ReadText(instance / L"server-guid.txt"), password, link, why), open = password.empty();
     Wipe(password);
     if (!made) {
         Fail(dialog, Widen("No invite link: " + why + "."));
@@ -1316,7 +1371,8 @@ void CopyInvite(HWND dialog) {
     }
     SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
     if (copied)
-        Show(dialog, IDC_MESSAGE, L"Invite link copied (not shown). It holds the server password: paste it to your friend privately, never in a public channel.",
+        Show(dialog, IDC_MESSAGE, open ? L"Invite link copied. The server has no password: anyone with the link can join."
+                                       : L"Invite link copied (not shown). It holds the server password: paste it to your friend privately, never in a public channel.",
              Tone::kGood);
     else
         Fail(dialog, L"The clipboard couldn't be opened: try again.");
@@ -1916,6 +1972,7 @@ theme::button StyleOf(int control) {
     case IDC_C_START:
     case IDC_T_JOIN:
     case IDC_H_START: return theme::button::launch;
+    case IDC_H_PASSON:
     case IDC_T_VRONLY: return theme::button::toggle;
     case IDC_S_TOGGLE: return settings.toggleIsSwitch ? theme::button::toggle : theme::button::normal;
     case IDC_T_ADD:
@@ -2123,7 +2180,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         BenchChanges(dialog);
         StartFetch(dialog);
         if (app.shot.empty()) {
-            Say(dialog, L"BF3 VR. Campaign: the original mod's single player. Together: VR on bfvr-sync servers, ours or invited (docs/SAFETY.md).");
+            Say(dialog, L"BF3 VR. Campaign: the original mod's single player. Multiplayer: VR on bfvr-sync servers, ours or invited (docs/SAFETY.md).");
             SetTimer(dialog, kRefreshTimer, 2000, nullptr);
         }
         return TRUE;
@@ -2269,7 +2326,14 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_TAB_SETTINGS: ShowPage(dialog, kSettings); break;
         case IDC_TAB_HOST: ShowPage(dialog, kHost); break;
         case IDC_TAB_WEAPONS: ShowPage(dialog, kWeapons); break;
-        case IDC_H_START: StartSession(dialog); break;
+        case IDC_H_START:
+            // (Enter in the password box presses the page's default button, Start session: there it means Set.)
+            if (GetFocus() == GetDlgItem(dialog, IDC_H_PASS))
+                SetTypedPassword(dialog);
+            else
+                StartSession(dialog);
+            break;
+        case IDC_H_PASSON: TogglePassword(dialog); break;
         case IDC_H_ROUND:
             if (MessageBoxW(dialog, L"Start a new round now? The one being played ends for everyone.", L"BF3 VR launcher", MB_YESNO | MB_ICONQUESTION) == IDYES)
                 SetGame(dialog, L"round");
@@ -2285,12 +2349,12 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_H_ADVANCED: ShowPage(dialog, kAdvanced); break;
         case IDC_A_BACK:
             // (Enter in a box presses the page's default button, Back: there it does nothing.)
-            if (GetFocus() != GetDlgItem(dialog, IDC_A_PASS) && GetFocus() != GetDlgItem(dialog, IDC_A_GAMEPORT) &&
+            if (GetFocus() != GetDlgItem(dialog, IDC_A_GAMEPORT) &&
                 GetFocus() != GetDlgItem(dialog, IDC_A_VUPORT) && GetFocus() != GetDlgItem(dialog, IDC_A_ADMINPORT))
                 ShowPage(dialog, kHost);
             break;
-        case IDC_A_SETPASS: SetTypedPassword(dialog); break;
-        case IDC_A_RANDOM: SetRandomPassword(dialog); break;
+        case IDC_H_SETPASS: SetTypedPassword(dialog); break;
+        case IDC_H_RANDOM: SetRandomPassword(dialog); break;
         case IDC_A_BROWSE: PickInstance(dialog); break;
         case IDC_A_SETPORTS: SetPorts(dialog, false); break;
         case IDC_A_USUAL: SetPorts(dialog, true); break;

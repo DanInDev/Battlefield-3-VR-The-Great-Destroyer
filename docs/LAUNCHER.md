@@ -20,7 +20,7 @@ One window (a port of BF4-VR's launcher, x86 or x64, no game code in it), three 
 
 1. **Campaign**: what `launch_vr.ps1` does today, behind a Play button (the script stays as the engine until the port has
    each step).
-2. **Together**: the servers this player may join, each with a Join button:
+2. **Multiplayer** (called Together until 2027-01-01): the servers this player may join, each with a Join button:
    - **Hosted here**: our own server (`vu-server.ps1`): Start / Stop / Bots / Copy invite. Status from RCON on this PC
      (players, VR players from `bfvr.sync stats`, the map).
    - **Invited**: servers whose invite link the player pasted or clicked (`vu://join` links handed out by their hosts).
@@ -84,7 +84,7 @@ What to build for these tests (desk work, no game needed):
 wallpaper and icon since, below), three pages:
 
 - **Campaign:** the mod's build (bf3vr.dll's commit), SteamVR, the game; Start runs `Start BF3 VR.bat` beside it (greyed without).
-- **Together:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
+- **Multiplayer:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
   `invites.cpp`, `%LOCALAPPDATA%\bf3vr\invites.dat`): Join runs `join.ps1 -Link` beside it in its own console (an open server by its
   GUID, an invited one with its kept link; an invite-only one without a link says to ask the host). Forget drops an invite.
 - **Settings:** the directory's address (`directory=` under `[together]`), open bf3vr.ini, the folder, Make a report (a settings
@@ -121,10 +121,18 @@ Documents\Battlefield 3\Server, or `[host] instance=` in bf3vr.ini), read every 
 - **The game** (2027-01-01): **map**, **mode**, **tickets** and **number of bots**, each a menu, set with `vu-server.ps1 game`, which keeps them on
   the instance (MapList.txt's first line, `Admin\bfvr-game.txt`) and sets a running server: the map, the mode and the tickets
   (`vars.gameModeCounter`, percent) from its next round, the bots at once (`squad`; `vars.maxPlayers` raised to hold them and four more).
-- **Advanced** (2027-01-01, `--page advanced`): the **game password**, typed or random, written into Startup.txt by the launcher itself and set on a
-  running server over RCON first (never shown, never on a command line; an empty one isn't offered); the **server folder** (`[host] instance=`, which every
+- **Game password** (2027-01-01): a checkbox, on by default, and under it a box to type one, Set and New random one. The launcher itself writes it
+  into Startup.txt and sets a running server over RCON first (never shown, never on a command line). Ticked off, after a warning in the owner's
+  words, Startup.txt says `vars.gamePassword ""`: the server starts without one, its link is the GUID alone and the VR directory lists it open.
+  Ticked on again it gets the password typed in the box, else a new random one.
+- **Advanced** (2027-01-01, `--page advanced`): the **server folder** (`[host] instance=`, which every
   script the launcher runs now gets as `-InstancePath`); the **ports** (`vu-server.ps1 game ports`, kept in bfvr-game.txt: `-listen`,
   `-mHarmonyPort`, `-RemoteAdminPort`, the last always on 127.0.0.1). Folder and ports only while the server is stopped.
+- **Number of bots** (2027-01-01): 0 to 120; the server takes 127 players, bots included (`vars.maxPlayers 128`: InvalidMaxPlayerCount), and
+  `start` raises Startup.txt's `vars.maxPlayers` to hold them before the level loads, when fun-bots reads it. Up to 24 are all the players'
+  enemies, more are shared out over both teams (fun-bots `fixed_number`, its `MaxBotsPerTeam*` raised to 64). Measured on the owner's PC with the
+  simulated headset on Operation Metro, Conquest Large, `vu.FpsMa` (the server runs at 30): the lowest seen with 32 bots 36, 48 bots 29, 64
+  bots 36, 80 bots 29 (it swings with how much they fight), 100 and 120 bots about 17, half speed. So the menu marks more than 64 "may lag". `vu.FpsMa` is a slow average: wait 20 s before reading it.
   The maps and modes of **The game** are those fun-bots has paths for (`mapfiles\<level>_<mode>.map`, `hostgame.h`), an expansion's only when installed.
 Checked: `launcherhosttest` 11/11 (Startup.txt read as vu-server.ps1 does, packets, MD5 login, serverInfo, the status and heartbeat
 lines, the password comparison, the invite's checks, a whole session against a fake RCON server on loopback with an event acknowledged and a
@@ -135,7 +143,7 @@ serverInfo word order beyond BF3's (the uptime and password flag come after the 
 
 **The Settings page as a settings view (2026-12-06, `launcher/settings`):** BF4-VR's settings view (#26) as the model, built with the
 launcher's own controls (BF4-VR draws its in-VR panel; BF3 VR has none to reuse):
-- a list of 36 player settings from `bf3vr.ini` in five groups (View, Controls, Desktop window, Campaign world, Together), each with its
+- a list of 36 player settings from `bf3vr.ini` in five groups (View, Controls, Desktop window, Campaign world, Multiplayer), each with its
   value; the mod's own default muted when the file hasn't the key, a change not saved yet in the accent with a dot;
 - the picked one on the right: its name, `[section] key` and range, what it does (from `src/config.h`'s comments), its value as the kind
   takes it (a number typed or stepped with - and +, a switch, a choice that goes round, the directory's address), "Use the mod's default",
@@ -144,7 +152,7 @@ launcher's own controls (BF4-VR draws its in-VR panel; BF3 VR has none to reuse)
   its section), written through a temporary file; Undo drops the changes. `[stereo] game_vertical_fov` and `render_fov` are saved into
   `bf3vr.player.ini` too when it holds them, since that file goes over `bf3vr.ini` (config.cpp) and the change would never take otherwise;
 - the developer's keys (camera and aim pointers, `[fov]`, `[god]`, `dev_keys`) stay in the file and off the page; the VR directory's
-  address is now one of the settings, and saving it makes the Together page ask the new one.
+  address is now one of the settings, and saving it makes the Multiplayer page ask the new one.
 The catalog and the in-place editing are `settingsfile.h`, checked by `launchersettingstest` (15/15: read as Windows reads it, a value
 changed with every other byte kept, a missing key or section added, ranges, steps, shown values, every key one `config.cpp` reads, the
 shipped `release/settings/bf3vr.ini` accepted and saved unchanged byte for byte). The launcher's new `--change <section> <key> <value>`
@@ -176,7 +184,7 @@ page round it). Not checked: the tray icon's clicks and menu (the owner's deskto
   invites file is version 2 (the same DPAPI blob, the state after the name); version 1 files still read. An invite the directory doesn't
   list shows its last map, mode and version in the table (its old counts stay "-", they would read as live) and "Not in the directory now
   · last seen 3 h ago with N players (M in VR)" under it.
-- With no `[together] directory=`, the Together page uses the directory **this PC's own server reports to** (`url=` of
+- With no `[together] directory=`, the Multiplayer page uses the directory **this PC's own server reports to** (`url=` of
   `<instance>\Admin\bfvr-directory.txt`, `serverlist::HostDirectory`): the first M1 bench run showed "No directory" on the PC running one.
 Checked: `launcherlisttest` l11-l13 (the url= read; remembered, saved, read back, kept through Put, the step; a version 1 file; the table's
 last-known cells and "ago"); `--page together --shot` against the live server and directory: "1 server · now", the row BF3 VR, Operation

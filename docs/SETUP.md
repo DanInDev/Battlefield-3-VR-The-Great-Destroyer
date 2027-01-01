@@ -21,7 +21,7 @@ Friends can join it later.
 
 ## 1. Get the mod
 
-1. Download **`bf3vr-together.zip`** from the [Releases page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases): the newest one, under **Assets**.
+1. Download **`bf3vr-multiplayer.zip`** from the [Releases page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases): the newest one, under **Assets**.
 2. Right-click the zip, **Properties**, tick **Unblock** if it's there, **OK**.
 3. **Extract All** to a folder of its own, such as `C:\Games\BF3 VR`. Not into the game's folder. This is the folder you **play from**.
 
@@ -100,17 +100,21 @@ Everything is on the launcher's **Host** page, and it remembers your choices:
 | --- | --- |
 | **Map** and **mode** | The next round's. Only maps you have installed and the bots can play are listed |
 | **Tickets** | How long a round lasts, from 25% to 400% of the game's own. From the next round |
-| **Number of bots** | 0 to 24, at once |
+| **Number of bots** | 0 to 120. Up to 24 are all your enemies; with more, both teams get bots. Above 64 the server starts to lag, even on a fast PC. If you go higher while playing, press **New round** to get them all |
 | **Bots** | How good they are: peaceful (they never attack you), easy, medium, hard, extreme. At once |
 | **New round** | Ends the round for everyone and starts the next, with what you picked |
 
 Health, recoil and suppression are under **Settings**, **Hosting**. Keep the Host page open for those to reach the server.
 
+**Game password** (on the Host page) is on from the start, with a random password. Type your own (12 to 32 letters and digits) and press
+**Set**, or press **New random one**. Old invite links then stop working, so send your friends a new one. The password is never shown.
+You can tick it off, but then anyone who finds your server can join. BF3 VR Multiplayer is in early development and has no security
+guarantees yet, so we recommend leaving it on.
+
 **Advanced** (a button on the Host page) has the settings most people never need:
 
 | Setting | Good to know |
 | --- | --- |
-| **Game password** | Your server already has a random one. Type your own (12 to 32 letters and digits) or make a new random one. Old invite links stop working, so send your friends a new one. The password is never shown |
 | **Server folder** | Where the server's files are, if you moved them or have more than one server. Stop the server first |
 | **Ports** | Change them if something else uses them. Stop the server first. Friends outside your home need both UDP ports forwarded; never forward the admin port |
 

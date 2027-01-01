@@ -42,6 +42,9 @@ Check ((Select-Mode '' 'TeamDeathMatch0' $known) -eq 'TeamDeathMatch0' -and (Sel
 Check ((Select-Mode 'ConquestLarge0' 'RushLarge0' $known) -eq 'ConquestLarge0' -and $null -eq (Select-Mode 'Domination0' 'RushLarge0' $known) -and (Select-Mode 'Domination0' 'RushLarge0' @()) -eq 'Domination0') '10 a mode asked for: taken, refused where the bots do not know it, any without fun-bots'
 Check ($null -eq (Get-PortsProblem @('25300', '7950', '47300')) -and (Get-PortsProblem @('25300', '7950')) -and (Get-PortsProblem @('80', '7950', '47300')) -and
 	(Get-PortsProblem @('25300', '25300', '47300')) -and (Get-PortsProblem @('25300', '70000', '47300'))) '10b ports: three different ones from 1024 to 65535'
+# (A server without a password has to say so, and its link and directory entry follow.)
+$text = [IO.File]::ReadAllText($path)
+Check ($text -match 'if \(\$null -eq \$gamePassword\) \{ throw' -and $text -match "-maxPlayers'") '10c start: no password only when Startup.txt says so; room for 127'
 # The whole action on a made-up instance (no server of its own is asked anything when none runs).
 $made = Join-Path ([IO.Path]::GetTempPath()) "bfvr-gametest-$PID"
 try {

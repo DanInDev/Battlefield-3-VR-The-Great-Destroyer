@@ -11,7 +11,7 @@
 #   server\vu-server.ps1 difficulty [peaceful|easy|medium|hard|extreme]   the bots' difficulty (server\bot-difficulty.txt, #113);
 #                                                   remembered in <instance>\Admin\bfvr-bot-difficulty.txt and set again after
 #                                                   'rcon modList.ReloadExtensions' (fun-bots forgets it); alone: says the remembered one
-#   server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-24>] [round]   what is played: kept on the
+#   server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-120>] [round]  what is played: kept on the
 #                                                   instance (MapList.txt, Admin\bfvr-game.txt) and set on a running server; the map, the
 #                                                   mode and the tickets count from its next round, 'round' starts that now. Alone: says it
 #   server\vu-server.ps1 game ports <game> <vu> <admin> | usual   the server's ports (UDP 25200, UDP 7948, TCP 47200 on this PC only), kept in
@@ -130,6 +130,7 @@ function Get-ServerArguments {
 	if ($game.VuPort -ne $usualPorts[1]) { $arguments += @('-mHarmonyPort', "$($game.VuPort)") }
 	if ($Hz -eq 60) { $arguments += '-high60' }
 	if ($Hz -eq 120) { $arguments += '-high120' }
+	$arguments += @('-maxPlayers', "$mostPlayers")  # (how high vars.maxPlayers may be set)
 	if ($Headless) { $arguments += '-headless' }
 	return $arguments
 }
@@ -267,6 +268,9 @@ function Set-BotLevel([string]$Level, [string]$Password) {
 
 $defaultTickets = 100  # percent of the mode's own (vars.gameModeCounter)
 $defaultBots = 8
+$mostPlayers = 127  # bots included: the most vars.maxPlayers takes (128: InvalidMaxPlayerCount, 2027-01-01)
+$mostBots = 120     # leaves 7 places for players
+$squadBots = 24     # up to here all the bots are the players' enemies; more are shared out over both teams
 $usualPorts = 25200, 7948, 47200  # the game's and VU's (UDP, forwarded for players outside the network), RCON's (TCP, 127.0.0.1 only)
 
 # "<level> <mode> <rounds>", the first such line of MapList.txt's.
@@ -308,7 +312,7 @@ function Get-Game {
 	if (Test-Path -LiteralPath $file) {
 		foreach ($line in [IO.File]::ReadAllLines($file)) {
 			if ($line -match '^\s*tickets\s*=\s*(\d{1,3})\s*$') { $game.Tickets = [Math]::Max(25, [Math]::Min(400, [int]$Matches[1])) }
-			if ($line -match '^\s*bots\s*=\s*(\d{1,2})\s*$') { $game.Bots = [Math]::Min(24, [int]$Matches[1]) }
+			if ($line -match '^\s*bots\s*=\s*(\d{1,3})\s*$') { $game.Bots = [Math]::Min($mostBots, [int]$Matches[1]) }
 			if ($line -match '^\s*(game|vu|admin)_port\s*=\s*(\d{4,5})\s*$' -and [int]$Matches[2] -ge 1024 -and [int]$Matches[2] -le 65535) { $game["$($Matches[1])Port"] = [int]$Matches[2] }
 		}
 	}
@@ -335,11 +339,21 @@ function Invoke-Checked([string[]]$CommandWords, [string]$Password) {
 
 # The players on US, fun-bots only on RU ('squad' below says how); what fun-bots refused, $null when all took. Room is made for them: the
 # players' limit counts the bots, and fun-bots adds 2 a further player.
+# The places a server needs for that many bots: four players' more, up to the most there can be.
+function Get-Room([int]$Bots) { return [Math]::Min($mostPlayers, $Bots + $(if ($Bots -gt $squadBots) { 8 } else { 4 })) }
+
 function Set-Squad([int]$Bots, [string]$Password) {
-	$room = $Bots + 4
+	$room = Get-Room $Bots
 	$limit = @(Invoke-Rcon @('vars.maxPlayers') $Password | ForEach-Object { $_ })
 	if ($limit.Count -ge 2 -and $limit[0] -eq 'OK' -and [int]$limit[1] -lt $room) { Invoke-Checked @('vars.maxPlayers', "$room") $Password }
-	return Set-FunBots ([ordered]@{ BotTeam = '2'; SpawnInBothTeams = 'false'; SpawnMode = 'increment_with_players'; InitNumberOfBots = "$Bots"; NewBotsPerNewPlayer = '2' }) $Password
+	$settings = [ordered]@{}
+	# (fun-bots' own limits are 5 to 32 a team, by mode)
+	foreach ($mode in 'Default', 'Tdm', 'Tdmc', 'Cl', 'Cs', 'Cal', 'Cas', 'Rl', 'Ctf', 'D', 'Gm', 'S') { $settings["MaxBotsPerTeam$mode"] = '64' }
+	$settings.BotTeam = '2'
+	if ($Bots -le $squadBots) { $settings.SpawnInBothTeams = 'false'; $settings.SpawnMode = 'increment_with_players' }
+	else { $settings.SpawnInBothTeams = 'true'; $settings.SpawnMode = 'fixed_number' }
+	$settings.InitNumberOfBots = "$Bots"; $settings.NewBotsPerNewPlayer = '2'
+	return Set-FunBots $settings $Password
 }
 
 function Set-FunBots($Settings, [string]$Password) {
@@ -399,8 +413,11 @@ switch ($Action) {
 		}
 		if (-not (Test-KeyFile $key)) { throw "Missing server.key in $InstancePath (https://veniceunleashed.net/keys, then setup -KeyPath)." }
 		if ([IO.File]::ReadAllText($startup) -match 'CHANGE_ME') { throw "Startup.txt still has a CHANGE_ME placeholder: $startup" }
-		if (-not (Get-StartupValue 'vars.gamePassword')) { throw "Refused: no vars.gamePassword in $startup (README.md, 'Safety': private, passworded servers only)." }
-		if ((Get-StartupValue 'vars.gamePassword').Length -lt 12) { throw "Refused: vars.gamePassword in $startup is shorter than 12 characters." }
+		# (No password at all only when its line says so, vars.gamePassword "": the launcher's checkbox, the owner's call of 2027-01-01.)
+		$gamePassword = Get-StartupValue 'vars.gamePassword'
+		if ($null -eq $gamePassword) { throw "Refused: no vars.gamePassword line in $startup (vars.gamePassword `"`" is a server without one)." }
+		if (-not $gamePassword) { Write-Warning 'No game password: anyone who finds this server can join. BF3 VR Multiplayer is in early development, without security guarantees.' }
+		elseif ($gamePassword.Length -lt 12) { throw "Refused: vars.gamePassword in $startup is shorter than 12 characters." }
 		foreach ($mod in Get-ModNames) {
 			if (-not (Test-Path -LiteralPath (Join-Path $InstancePath "Admin\Mods\$mod\mod.json"))) { throw "ModList.txt names '$mod' but Admin\Mods\$mod\mod.json does not exist." }
 		}
@@ -426,6 +443,16 @@ switch ($Action) {
 			Write-Host "Closed the error window of a server that crashed (pid $($reporter.ProcessId))."
 		}
 		if (Get-Process bf4 -ErrorAction SilentlyContinue) { Write-Warning 'bf4.exe is running: both games on one PC may be slow.' }
+		# Room for the bots before the level loads: fun-bots reads the number of places then, and only then.
+		$room = Get-Room (Get-Game).Bots
+		$places = 0; [void][int]::TryParse((Get-StartupValue 'vars.maxPlayers'), [ref]$places)
+		if ($places -lt $room) {
+			$text = [IO.File]::ReadAllText($startup)
+			$line = [regex]'(?m)^[ \t]*vars\.maxPlayers\b[^\r\n]*'
+			$text = if ($line.IsMatch($text)) { $line.Replace($text, "vars.maxPlayers $room", 1) } else { $text.TrimEnd() + "`r`nvars.maxPlayers $room`r`n" }
+			[IO.File]::WriteAllText($startup, $text, (New-Object Text.UTF8Encoding($false)))
+			Write-Host "vars.maxPlayers $room in Startup.txt (bots included)."
+		}
 		$process = Start-Process -FilePath $VuPath -ArgumentList (Get-ServerArguments) -WorkingDirectory (Split-Path $VuPath) -PassThru
 		Write-Host "VU server started (pid $($process.Id)), unlisted, RCON on 127.0.0.1:$RconPort. Logs: $(Join-Path $InstancePath 'logs')"
 		Write-Host "Join from the VU client console: connect <server GUID> <vars.gamePassword from $startup>"
@@ -466,7 +493,8 @@ switch ($Action) {
 				# (VU's own launcher, another instance folder) may run without it.
 				[string[]]$live = Invoke-Rcon @('vars.gamePassword') (Get-RconPassword)  # one array (return , words): never wrap in @()
 				$want = Get-StartupValue 'vars.gamePassword'
-				$verdict = if ($live.Count -lt 2 -or -not $live[1]) { 'NONE: anyone who finds the server can join; stop it' }
+				$verdict = if (($live.Count -lt 2 -or -not $live[1]) -and $want -eq '') { 'off, as in Startup.txt: anyone who finds the server can join' }
+					elseif ($live.Count -lt 2 -or -not $live[1]) { 'NONE: anyone who finds the server can join; stop it' }
 					elseif ($live[1] -ceq $want) { "set ($($want.Length) characters, as in Startup.txt)" }
 					else { 'set, but not the one in Startup.txt (started from another instance?)' }
 				Write-Host "Game password on the live server: $verdict"
@@ -514,7 +542,7 @@ switch ($Action) {
 		} else { Set-Squad $bots $password }
 		if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
 		if ($off) { Write-Host 'fun-bots back to its defaults (bots in both teams, balanced).' }
-		else { Write-Host "Squad against bots: players on US (team 1), $bots bots on RU (team 2) and 2 more a further player. A player already on RU switches team once." }
+		else { Write-Host "Squad against bots: players on US (team 1), $(if ($bots -le $squadBots) { "$bots bots on RU (team 2) and 2 more a further player" } else { "$bots bots shared out over both teams" }). A player already on RU switches team once." }
 	}
 	'difficulty' {
 		$file = Get-BotLevelFile
@@ -546,13 +574,13 @@ switch ($Action) {
 		for ($i = 0; $i -lt @($Words).Count -and $Words; $i++) {
 			$word = $Words[$i].ToLowerInvariant()
 			if ($word -eq 'round') { $round = $true; continue }
-			if ($word -notin 'map', 'mode', 'tickets', 'bots' -or $i + 1 -ge $Words.Count) { throw 'Usage: server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-24>] [round]' }
+			if ($word -notin 'map', 'mode', 'tickets', 'bots' -or $i + 1 -ge $Words.Count) { throw 'Usage: server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-120>] [round]' }
 			$asked[$word] = $Words[++$i]
 		}
 		foreach ($word in 'map', 'mode') { if ($asked.ContainsKey($word) -and $asked[$word] -notmatch '^[A-Za-z0-9_]+$') { throw "Not a $word's name: $($asked[$word])" } }
 		$n = 0
 		if ($asked.ContainsKey('tickets') -and (-not [int]::TryParse($asked.tickets, [ref]$n) -or $n -lt 25 -or $n -gt 400)) { throw 'The tickets are 25 to 400 (percent of the mode''s own).' }
-		if ($asked.ContainsKey('bots') -and (-not [int]::TryParse($asked.bots, [ref]$n) -or $n -lt 0 -or $n -gt 24)) { throw 'The bots are 0 to 24.' }
+		if ($asked.ContainsKey('bots') -and (-not [int]::TryParse($asked.bots, [ref]$n) -or $n -lt 0 -or $n -gt $mostBots)) { throw "The bots are 0 to $mostBots." }
 		if ($asked.ContainsKey('map') -or $asked.ContainsKey('mode')) {
 			if ($asked.map) { $game.Map = $asked.map }
 			$known = @(Get-BotModes $game.Map)
@@ -575,13 +603,17 @@ switch ($Action) {
 			Invoke-Checked @('mapList.setNextMapIndex', '0') $password
 		}
 		if ($asked.tickets) { Invoke-Checked @('vars.gameModeCounter', "$($game.Tickets)") $password }
+		$more = ''
 		if ($asked.bots -and (Get-ModNames) -contains 'fun-bots') {
+			# (fun-bots reads the number of places as a level loads: raised now, the last bots come with the next round)
+			$places = 0; [void][int]::TryParse("$(@(Invoke-Rcon @('vars.maxPlayers') $password | ForEach-Object { $_ })[1])", [ref]$places)
+			if ($places -lt (Get-Room $game.Bots)) { $more = ' (all of them from the next round)' }
 			$bad = Set-Squad $game.Bots $password
 			if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
 		}
 		if ($round) { Invoke-Checked @('mapList.runNextRound') $password; Write-Host "New round: $line" }
 		elseif ($asked.map -or $asked.mode -or $asked.tickets) { Write-Host "From the next round: $line" }
-		else { Write-Host "Set: $line" }
+		else { Write-Host "Set: $line$more" }
 	}
 	'rcon' {
 		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
@@ -622,7 +654,7 @@ switch ($Action) {
 		$guidFile = Join-Path $InstancePath 'server-guid.txt'
 		if (-not (Test-Path -LiteralPath $guidFile)) { throw "Missing ${guidFile} (start the server once and copy its GUID there)." }
 		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
-		$join = if ($settings['join'] -eq 'open') { 'open' } else { 'invite' }
+		$join = if ($settings['join'] -eq 'open' -or (Get-StartupValue 'vars.gamePassword') -eq '') { 'open' } else { 'invite' }
 		if ($join -eq 'open' -and (Get-StartupValue 'vars.gamePassword')) { throw "join=open, but $startup sets vars.gamePassword: remove it (an open server has none) or use join=invite." }
 		$name = @("$($settings['name'])" -split '\s+' | Where-Object { $_ })
 		(Invoke-Rcon (@('bfvr.sync', 'directory', $settings['url'], $guid, $settings['token'], $join) + $name) (Get-RconPassword)) -join ' '
@@ -634,11 +666,11 @@ switch ($Action) {
 		if (-not (Test-Path -LiteralPath $guidFile)) { throw "Missing ${guidFile} (start the server once and copy its GUID there)." }
 		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
 		$password = Get-StartupValue 'vars.gamePassword'
-		if (-not $password -or $password -notmatch '^[A-Za-z0-9]{12,}$') { throw "vars.gamePassword in $startup is missing, short, or has characters a link can't carry." }
+		if ($null -eq $password -or $password -notmatch '^([A-Za-z0-9]{12,})?$') { throw "vars.gamePassword in $startup is missing, short, or has characters a link can't carry." }
 		$file = Join-Path $InstancePath 'invite.txt'
-		$text = "Battlefield 3 VR together: paste this into Join BF3 VR.bat (unlisted server, password inside; share privately).`r`nvu://join/$guid/$password`r`n"
+		$text = "BF3 VR Multiplayer: paste this into Join BF3 VR.bat (unlisted server$(if ($password) { ', password inside; share privately' })).`r`nvu://join/$guid$(if ($password) { "/$password" })`r`n"
 		[IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($false)))
-		Write-Host "Invite link written to $file (it holds the server password: send it privately, never post it)."
+		Write-Host "Invite link written to $file$(if ($password) { ' (it holds the server password: send it privately, never post it)' })."
 	}
 	'join' {
 		Assert-Safe
@@ -647,8 +679,8 @@ switch ($Action) {
 		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
 		if ($guid -notmatch '^[0-9a-fA-F]{32}$') { throw "$guidFile does not hold a 32-digit GUID." }
 		$password = Get-StartupValue 'vars.gamePassword'
-		if (-not $password) { throw "No vars.gamePassword in $startup." }
-		if ($password -notmatch '^[A-Za-z0-9]+$') { throw 'vars.gamePassword has characters a vu:// link may not carry; use letters and digits.' }
+		if ($null -eq $password) { throw "No vars.gamePassword in $startup." }
+		if ($password -notmatch '^[A-Za-z0-9]*$') { throw 'vars.gamePassword has characters a vu:// link may not carry; use letters and digits.' }
 		if (-not @(Get-VuServer).Count) { throw 'No VU server running (server\vu-server.ps1 start).' }
 		$modDll = Join-Path $GamePath 'dinput8.dll'
 		if ((Test-Path -LiteralPath $modDll) -and -not $AllowModDll) {
@@ -692,7 +724,7 @@ switch ($Action) {
 				foreach ($l in (GsSetProfile (Join-Path $Mod 'gamesettings.txt'))) { Write-Host $l }
 			}
 		}
-		$process = Start-Process -FilePath $VuPath -ArgumentList "vu://join/$guid/$password" -WorkingDirectory (Split-Path $VuPath) -PassThru
+		$process = Start-Process -FilePath $VuPath -ArgumentList "vu://join/$guid$(if ($password) { "/$password" })" -WorkingDirectory (Split-Path $VuPath) -PassThru
 		Write-Host "VU client started (pid $($process.Id)) with a join link to $guid. Watch: server\vu-server.ps1 rcon admin.listPlayers all"
 	}
 }
