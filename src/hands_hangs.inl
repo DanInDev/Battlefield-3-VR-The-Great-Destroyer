@@ -175,7 +175,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     // (Hung while another slot is out, or while it is the game's weapon itself but let go of: put away there, #67, #95.)
     // (And the M67 the game's weapon with no VR hand holding one: on the chest, the game's own view of it in its arms left out, 2026-12-28.)
     const bool letGo = slots.current == slot && (item ? i == skin::kHangGrenade && !g_grenadeHands.Holding() && !g_sweeping
-                                                      : g_stowedNow.load(std::memory_order_relaxed));
+                                                      : g_stowedNow.load(std::memory_order_relaxed) || g_gunKept.LetGo());  // (#120: let go of during a grenade's hold)
     // (The M67 with none left, as the server tells the count: off the chest, as a real vest's last grenade gone; kept for when more come.)
     const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
     // (#124: the M67 in a VR hand from the grab on, the game still bringing it out: off the chest, drawn in that hand at once, not a bare fist for its

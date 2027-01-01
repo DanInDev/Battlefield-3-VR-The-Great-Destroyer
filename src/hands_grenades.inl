@@ -26,13 +26,11 @@ void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
     f.holding = g_grenadeHands.Holding();
     f.hand = grenadeHand;
     f.gripped = gripped;
-    f.gunInRight = g_gripHandNow.load(std::memory_order_relaxed) == 1 && !g_stowedNow.load(std::memory_order_relaxed);
+    f.gunInRight = g_freeOn && g_gripHandNow.load(std::memory_order_relaxed) == 1 && !g_stowedNow.load(std::memory_order_relaxed);
     f.slot = f.valid ? underbarrel::HeldSlot(slots) : -1;  // (the launcher under the rifle selected: the rifle, as SlingStep has it)
     f.stowed = g_stowedNow.load(std::memory_order_relaxed);
     const int was = g_gunKeptSlot;
     g_gunKeptSlot = g_gunKept.Update(f);
-    if (g_gunKept.LetGo() && g_grenadeClaims[1] && (f.slot == 0 || f.slot == 1))
-        g_grenadeFrozen[1] = 0.0f;  // (the let-go told now the game has the gun again: told before, it was the grenade let go of)
     if (g_gunKeptSlot != was)
         Log("Grenade: the gun %s", g_gunKeptSlot >= 0 ? "kept in the right hand, the M67 the game's weapon meanwhile (#120)" :
             !f.valid ? "no longer kept in the right hand: no soldier, or the hands not seen" : f.slot == was ? "is the game's own again in the right hand" :
@@ -42,8 +40,6 @@ void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
 void GrenadeEnd(int side) {
     if (g_grenadeClaims[side] && RawSqueezeOf(side) < 0.5f && side == 1 && GetTickCount64() < g_grenadeReleaseUntil)
         return;  // (the gun hand stays the grenade's until it closes again on the gun, or 1.5 s: #54's note, an open hand isn't a let-go of the gun)
-    if (side == 1 && g_gunKept.LetGo())
-        return;  // (the gun let go of meanwhile: the hands hear of it first, as the game has it back)
     g_grenadeClaims[side] = false;
 }
 

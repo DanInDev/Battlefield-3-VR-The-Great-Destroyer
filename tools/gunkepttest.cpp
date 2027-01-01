@@ -1,9 +1,11 @@
 // The gun kept in the right hand while the left holds a grenade (src/gunkept.h, #120), frame by frame at 72 a second, and that the hands use it.
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
 
+#include "../src/grasp.h"
 #include "../src/gunkept.h"
 
 namespace {
@@ -115,10 +117,41 @@ int main() {
         Run(k, 1.0f, false, 0, true, false, kGrenade, 0);
         Check(!k.LetGo(), "K8 held all the while: no let-go told");
     }
+    for (const float squeeze : {0.0f, 1.0f}) {
+        // hands.cpp's grasp as it is after a grenade: asleep through it (cleared every frame), then its first frame awake with the gun.
+        grasp::State s;
+        grasp::Frame f;
+        f.dt = kFrame;
+        f.haveGun = true;
+        const float unit[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        std::memcpy(f.gunRoom, unit, sizeof(unit));
+        for (auto& h : f.hand) {
+            h.tracked = h.own = h.read = true;
+            std::memcpy(h.pose, unit, sizeof(unit));
+        }
+        f.hand[1].squeeze = squeeze;
+        f.enabled = false;
+        for (int i = 0; i < 10; ++i)
+            grasp::Update(f, s);
+        f.enabled = true;
+        const grasp::State asleep = s;
+        grasp::State untold = asleep;
+        f.stowSide = -1;
+        for (int i = 0; i < 30; ++i)
+            grasp::Update(f, untold);
+        f.stowSide = 1;
+        const grasp::Result r = grasp::Update(f, s);
+        bool good = untold.holder == grasp::Holder::kHeld && r.stowed == 1 && s.holder == grasp::Holder::kStowed;
+        f.stowSide = -1;
+        for (int i = 0; i < 72; ++i)
+            grasp::Update(f, s);
+        Check(good && s.holder == grasp::Holder::kStowed, squeeze > 0.5f ? "K9 the real grasp, just awake, the hand closed on nothing: told, the gun is put away and stays there (untold it's in the hand)"
+                                                                         : "K9 the real grasp, just awake, the hand open: told, the gun is put away and stays there (untold it's in the hand)");
+    }
     const std::string grenades = Text("src/hands_grenades.inl"), hangs = Text("src/hands_hangs.inl"), cmake = Text("src/hands.cpp");
     Check(grenades.find("g_gunKept.Update(") != std::string::npos && hangs.find("g_gunKeptSlot == slot") != std::string::npos &&
               hangs.find("st.hung = hang && !atKept;") != std::string::npos && grenades.find("GunKeptStep(seconds, true, r.hand, f.gunGrip);") != std::string::npos &&
-              cmake.find("#include \"gunkept.h\"") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it; the hand's own grip, not the one frozen through a hold (r.gunBusy); in the hand isn't on the body");
+              cmake.find("#include \"gunkept.h\"") != std::string::npos && cmake.find("if (g_gunKept.LetGo() && togetherPrimary && f.enabled") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it; the hand's own grip, not the one frozen through a hold (r.gunBusy); in the hand isn't on the body");
     printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

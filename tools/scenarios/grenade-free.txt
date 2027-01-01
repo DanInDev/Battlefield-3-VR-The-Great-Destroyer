@@ -62,4 +62,6 @@ log 3 Grenade: the gun kept in the right hand
 sim 0 right squeeze 0 over 0.1
 log 3 Grenade: the gun let go of
 sim 0 left squeeze 0 over 0.1
+# the game has the rifle back: put away, never in the open hand
+log 5 Sling: the right hand let go of the primary
 wait 2

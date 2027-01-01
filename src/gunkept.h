@@ -61,7 +61,8 @@ public:
     }
 
     // Let go of while the game had the grenade: the hands, told of no let-go through a hold, still count it held. True till they have put it away
-    // (hands_grenades.inl tells them as the game has the gun again), so it never comes back into that hand, open or closed on nothing.
+    // (hands.cpp's grasp is told to, grasp::Frame::stowSide, on its first frame awake with the gun; the game's own draw of it is left out till then), so it
+    // never comes back into that hand, open or closed on nothing.
     bool LetGo() const { return letGo_; }
 
 private:
