@@ -1084,6 +1084,7 @@ void Parts(const std::vector<std::wstring>& parts, const std::wstring& self, boo
     struct Running {
         std::wstring part, file;
         HANDLE process;
+        DWORD id;
     };
     std::vector<Running> running;
     size_t next = 0;
@@ -1096,7 +1097,7 @@ void Parts(const std::vector<std::wstring>& parts, const std::wstring& self, boo
             std::wstring command = L"\"" + self + L"\" --part " + part + (keep ? L" --keep" : L"");
             for (const auto& [word, folder] : {std::pair(L" --game \"", g_game), std::pair(L" --sounds \"", g_sounds)})
                 if (!folder.empty())
-                    command += word + folder.substr(0, folder.find_last_not_of(L"\\/") + 1) + L"\"";
+                    command += word + folder + (folder.back() == L'\\' ? L"\\\"" : L"\"");  // (a last backslash doubled: alone it would take the quote with it)
             STARTUPINFOW si{};
             si.cb = sizeof(si), si.dwFlags = STARTF_USESTDHANDLES, si.hStdOutput = si.hStdError = out;
             PROCESS_INFORMATION pi{};
@@ -1107,10 +1108,11 @@ void Parts(const std::vector<std::wstring>& parts, const std::wstring& self, boo
                 Check(false, "the part \"%ls\" didn't begin (error %lu)", part.c_str(), GetLastError());
                 continue;
             }
-            AssignProcessToJobObject(job, pi.hProcess);
+            if (!AssignProcessToJobObject(job, pi.hProcess))
+                printf("     the part \"%ls\" isn't tied to this program: stopped early, it would run on (error %lu)\n", part.c_str(), GetLastError());
             ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
-            running.push_back({part, file, pi.hProcess});
+            running.push_back({part, file, pi.hProcess, pi.dwProcessId});
         }
         if (running.empty())
             continue;
@@ -1135,6 +1137,9 @@ void Parts(const std::vector<std::wstring>& parts, const std::wstring& self, boo
         g_checks += checks, g_failed += failed, g_skipped += skipped;
         if (!counted || !checks || code != (failed ? 1u : 0u))
             Check(false, "the part \"%ls\" ended without its count (exit %08lX)", r.part.c_str(), code);
+        std::error_code e;
+        if (!keep)
+            fs::remove_all(g_build + L"\\soundsinsidetest_work_" + std::to_wstring(r.id), e);  // (a part that died left its own)
     }
     CloseHandle(job);
 }
