@@ -18,13 +18,13 @@ void Check(bool good, const char* what) {
 }
 constexpr float kFrame = 1.0f / 72.0f;
 constexpr int kGrenade = 6;
-bool g_stowed = false;
+bool g_stowed = false, g_asked = false;
 
 // Frames of one state; true if every one of them gave want.
 bool Run(gunkept::Kept& k, float seconds, bool holding, int hand, bool gripped, bool gunInRight, int slot, int want, bool valid = true) {
     bool good = true;
     for (float t = 0.0f; t < seconds; t += kFrame)
-        good = k.Update({kFrame, valid, holding, hand, gripped, gunInRight, g_stowed, slot}) == want && good;
+        good = k.Update({kFrame, valid, holding, hand, gripped, gunInRight, g_stowed, g_asked, slot}) == want && good;
     return good;
 }
 std::string Text(const char* path) {
@@ -92,30 +92,46 @@ int main() {
         Run(k, 0.25f, true, 0, true, true, 0, -1);
         Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
         Run(k, 0.5f, true, 0, false, false, kGrenade, 0);
-        bool good = !k.LetGo();
+        bool good = k.LetGo() < 0;
         Run(k, 0.5f, true, 0, false, false, kGrenade, 0);
-        good = good && k.LetGo();
+        good = good && k.LetGo() == 0;
         Run(k, 6.0f, true, 0, true, false, kGrenade, -1);  // (closed again on nothing, the hold going on)
-        good = good && k.LetGo();
+        good = good && k.LetGo() == 0;
         Run(k, 1.5f, false, 0, true, false, kGrenade, -1);
         Run(k, 0.1f, false, 0, true, true, 0, -1);
-        good = good && k.LetGo();
+        good = good && k.LetGo() == 0;
         Run(k, 1.0f, true, 0, true, true, kGrenade, -1);  // (a second grenade before the hands heard of it)
-        good = good && k.LetGo();
+        good = good && k.LetGo() == 0;
         g_stowed = true;
         Run(k, kFrame, false, 0, true, false, 0, -1);
         g_stowed = false;
-        Check(good && !k.LetGo(), "K8 let go of during the hold: remembered till the hands have put the gun away, a hand closed again or not");
+        Check(good && k.LetGo() < 0, "K8 let go of during the hold: remembered till the hands have put the gun away, a hand closed again or not");
         Run(k, 0.25f, true, 0, true, true, 0, -1);
         Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
         Run(k, 1.0f, true, 0, false, false, kGrenade, 0);
-        good = k.LetGo();
+        good = k.LetGo() == 0;
         Run(k, gunkept::kBackSeconds + 0.1f, false, 0, false, false, kGrenade, -1);
-        Check(good && !k.LetGo(), "K8 ... and no longer than kBackSeconds after the hold, should the gun never come back");
+        Check(good && k.LetGo() < 0, "K8 ... and no longer than kBackSeconds after the hold, should the gun never come back");
         Run(k, 0.25f, true, 0, true, true, 0, -1);
         Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
         Run(k, 1.0f, false, 0, true, false, kGrenade, 0);
-        Check(!k.LetGo(), "K8 held all the while: no let-go told");
+        Check(k.LetGo() < 0, "K8 held all the while: no let-go told");
+    }
+    for (const int gun : {0, 1}) {
+        gunkept::Kept k;
+        Run(k, 0.25f, true, 0, true, true, gun, -1);
+        Run(k, 1.0f, true, 0, true, false, kGrenade, gun);
+        Run(k, 1.0f, true, 0, false, false, kGrenade, gun);
+        bool good = k.LetGo() == gun;
+        g_stowed = true;
+        Run(k, 0.2f, true, 0, false, false, 1 - gun, -1);  // (the other gun put away: says nothing of this one)
+        g_stowed = false;
+        good = good && k.LetGo() == gun;
+        g_asked = true;
+        Run(k, kFrame, true, 0, true, false, kGrenade, -1);
+        g_asked = false;
+        Check(good && k.LetGo() < 0, gun ? "K8 the pistol's let-go is the pistol's alone; asked for again during the hold: forgotten, not put away"
+                                         : "K8 the rifle's let-go is the rifle's alone; asked for again during the hold: forgotten, not put away");
     }
     for (const float squeeze : {0.0f, 1.0f}) {
         // hands.cpp's grasp as it is after a grenade: asleep through it (cleared every frame), then its first frame awake with the gun.
@@ -150,8 +166,9 @@ int main() {
     }
     const std::string grenades = Text("src/hands_grenades.inl"), hangs = Text("src/hands_hangs.inl"), cmake = Text("src/hands.cpp");
     Check(grenades.find("g_gunKept.Update(") != std::string::npos && hangs.find("g_gunKeptSlot == slot") != std::string::npos &&
+              Text("src/togetherdraw.cpp").find("hands::GunAsked();") != std::string::npos && hangs.find("g_gunKept.LetGo() == slot)") != std::string::npos &&
               hangs.find("st.hung = hang && !atKept;") != std::string::npos && grenades.find("GunKeptStep(seconds, true, r.hand, f.gunGrip);") != std::string::npos &&
-              cmake.find("#include \"gunkept.h\"") != std::string::npos && cmake.find("if (g_gunKept.LetGo() && togetherPrimary && f.enabled") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it; the hand's own grip, not the one frozen through a hold (r.gunBusy); in the hand isn't on the body");
+              cmake.find("#include \"gunkept.h\"") != std::string::npos && cmake.find("if (togetherPrimary && g_gunKept.LetGo() == togetherSlot && f.enabled") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it; the hand's own grip, not the one frozen through a hold (r.gunBusy); in the hand isn't on the body");
     printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

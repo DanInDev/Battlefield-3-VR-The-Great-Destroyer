@@ -185,6 +185,8 @@ void SlingDrawOnArrival(int side);
 // (#131) A gun asked out of the sling or the hip by a grip there (togetherdraw's key for that slot, sent): its hung draw in the right hand from the press
 // till the game's slot is it (at most kDrawAtHandMs, 2 s), not left on the body while the game switches; -1: none (no switch).
 void DrawAtHand(int slot);
+// (#120) A grab at the sling or the hip, whatever comes of it: a gun let go of during a grenade's hold is wanted again, not put away.
+void GunAsked();
 // One owner per squeeze (the audit of 2026-11-19): that hand (0 left, 1 right) carries something as the last Update left it: a magazine, a round, a
 // case, the lever fist, the aerial, the charging handle, the train pistol's slide or magazine, a prompt's use under way, the gun in a hand not seen at a
 // holster's place (qte::HoldsForKey). input.cpp's quick-time step never takes such a hand's squeeze for a key in play. The gun's own holds (its pistol

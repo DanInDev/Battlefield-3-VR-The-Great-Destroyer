@@ -9069,7 +9069,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
                 g_holsterSet.on ? "the pick" : "holsters off");
         }
     }
-    if (g_gunKept.LetGo() && togetherPrimary && f.enabled && f.stowSide < 0 && f.drawSide < 0)
+    if (togetherPrimary && g_gunKept.LetGo() == togetherSlot && f.enabled && f.stowSide < 0 && f.drawSide < 0)
         f.stowSide = 1;  // (#120: let go of while the left held a grenade, the grasp asleep: put away as it wakes with the gun)
     const int triggerWas = g_graspNow.trigger;
     const grasp::Result r = grasp::Update(f, g_grasp);
@@ -15436,6 +15436,10 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void GunAsked() {
+    g_gunAskedAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
 void DrawAtHand(int slot) {

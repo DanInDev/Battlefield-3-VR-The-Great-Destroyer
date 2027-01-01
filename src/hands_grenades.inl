@@ -18,6 +18,7 @@ bool g_grenadeSqueezeWas[2] = {};  // (each hand's raw squeeze last frame: a fre
 // (#120: the gun kept in the right hand while the left holds a grenade, gunkept.h: the slot whose gun hands_hangs.inl draws at that hand, -1 none.)
 gunkept::Kept g_gunKept;
 int g_gunKeptSlot = -1;
+std::atomic<ULONGLONG> g_gunAskedAt{0};  // (GunAsked: a grab at the sling or the hip)
 void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
     gunslots::Slots slots;
     gunkept::Frame f;
@@ -28,6 +29,10 @@ void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
     f.gripped = gripped;
     f.gunInRight = g_freeOn && g_gripHandNow.load(std::memory_order_relaxed) == 1 && !g_stowedNow.load(std::memory_order_relaxed);
     f.slot = f.valid ? underbarrel::HeldSlot(slots) : -1;  // (the launcher under the rifle selected: the rifle, as SlingStep has it)
+    static ULONGLONG s_asked = 0, s_picked = 0;
+    const ULONGLONG askedAt = g_gunAskedAt.load(std::memory_order_relaxed), pickedAt = input::LastPickAt();
+    f.asked = askedAt != s_asked || pickedAt != s_picked;
+    s_asked = askedAt, s_picked = pickedAt;
     f.stowed = g_stowedNow.load(std::memory_order_relaxed);
     const int was = g_gunKeptSlot;
     g_gunKeptSlot = g_gunKept.Update(f);

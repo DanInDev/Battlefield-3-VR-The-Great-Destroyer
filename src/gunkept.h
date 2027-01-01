@@ -18,6 +18,7 @@ struct Frame {
     bool gripped = false;    // the right hand's own grip closed (not the one frozen for the gun through a hold)
     bool gunInRight = false; // the right hand holds the gun by its pistol grip, as the hands' step before left it
     bool stowed = false;     // the hands have the gun on the body
+    bool asked = false;      // the player asked for a gun this frame (a grab at the sling or the hip, a pick by its key)
     int slot = -1;           // the game's slot in hand (0 the primary, 1 the sidearm)
 };
 
@@ -28,29 +29,29 @@ public:
         const bool began = f.valid && f.holding && !was_;
         was_ = f.valid && f.holding;
         if (!f.valid) {
-            slot_ = -1;
-            letGo_ = false;
+            slot_ = letGo_ = -1;
             return -1;
         }
         if (began) {
             // (A second grenade before the gun came back: still the same gun in the same grip.)
             if (f.hand != 0 || !f.gripped)
                 slot_ = -1;
-            else if (slot_ < 0 && !letGo_ && f.gunInRight && (f.slot == 0 || f.slot == 1))
+            else if (slot_ < 0 && letGo_ < 0 && f.gunInRight && (f.slot == 0 || f.slot == 1))
                 slot_ = f.slot;
             back_ = open_ = 0.0f;
         }
-        if (letGo_) {
+        if (letGo_ >= 0) {
             back_ = f.holding ? 0.0f : back_ + f.seconds;
-            if ((f.stowed && (f.slot == 0 || f.slot == 1)) || back_ > kBackSeconds)
-                letGo_ = false;
+            if (f.asked || (f.stowed && f.slot == letGo_) || back_ > kBackSeconds)
+                letGo_ = -1;  // (asked for again: what the player wants now wins)
         }
         if (slot_ < 0)
             return -1;
         open_ = f.gripped ? 0.0f : open_ + f.seconds;
         if (open_ >= kOpenSeconds || (f.holding && f.hand != 0)) {
+            if (open_ >= kOpenSeconds)
+                letGo_ = slot_, back_ = 0.0f;
             slot_ = -1;  // (let go of: the sling has it from here)
-            letGo_ = open_ >= kOpenSeconds;
             return -1;
         }
         if (f.holding)
@@ -60,14 +61,14 @@ public:
         return slot_ >= 0 && f.slot != slot_ ? slot_ : -1;
     }
 
-    // Let go of while the game had the grenade: the hands, told of no let-go through a hold, still count it held. True till they have put it away
+    // Let go of while the game had the grenade: the hands, told of no let-go through a hold, still count it held. Its slot till they have put it away (-1 none)
     // (hands.cpp's grasp is told to, grasp::Frame::stowSide, on its first frame awake with the gun; the game's own draw of it is left out till then), so it
     // never comes back into that hand, open or closed on nothing.
-    bool LetGo() const { return letGo_; }
+    int LetGo() const { return letGo_; }
 
 private:
-    int slot_ = -1;
-    bool was_ = false, letGo_ = false;
+    int slot_ = -1, letGo_ = -1;
+    bool was_ = false;
     float back_ = 0.0f, open_ = 0.0f;
 };
 

@@ -196,6 +196,8 @@ void Update(const XrPosef& head) {
         g_claimed[off] = r.offZone != bodyzones::Item::None;
     if (r.draw == bodyzones::Item::None)
         return;
+    if (r.draw == bodyzones::Item::Primary || r.draw == bodyzones::Item::Secondary)
+        hands::GunAsked();
     // The primary or sidearm let go of hangs at the sling or the hip as the game's weapon still (#67, #95, hands.cpp): a grab there takes it into the gun hand, no key.
     const drawrules::Out o = g_switcher.Request(r.draw, known, slots, hands::GunStowed(), now);
     if (o.event != drawrules::Event::Press)
