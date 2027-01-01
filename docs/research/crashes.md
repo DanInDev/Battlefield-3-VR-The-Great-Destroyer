@@ -21,9 +21,10 @@ Look here before reading one again. Crashes up to 2026-12-24 without a dump are 
 | `vu.exe+137DD3B` | server | 12-14 16:52 | `0177DD10` asks an object for its place; where the object's address should be was `C379E86C`, which reads as the number -249.9 | not explained, seen once |
 | `vu.exe+4CE5` | server | 11-12 21:08 | a null read two calls below a script's (Lua on the stack), the first day of the server | not explained, seen once |
 
-And without a dump, none of them explained but the first:
+And without a dump, none of them explained:
 
-- `veniceext.dll+C0CF34` (client, 12-24, two): VU's own Lua engine; CLAUDE.md's pitfalls (#138).
+- `veniceext.dll+C0CF34` (client, 12-24, two): VU's own Lua engine, perhaps two threads in the same Lua at once, not proven: open in #138 (its comment of
+  12-25 corrects the older "not its object" reading).
 - `vu.exe+B857E7` (client, 12-23 06:44, 0.7 s after a gun was given): going over a soldier's parts it met an empty pointer. `+D8C3E2`, in the same hours and also just after
   a gun was given, was the mod's aim writing into memory that had become another part of the soldier (fixed 12-23). Whether this was the same isn't known: open in #137.
 - `vu.exe+1CDFB` (client, 12-23 17:08, 28 s after a gun was given): open in #137, seen once.
