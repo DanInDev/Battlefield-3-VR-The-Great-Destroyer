@@ -94,6 +94,7 @@
 #include "mountseat.h"
 #include "offcentre.h"
 #include "posebridge.h"
+#include "suppresslog.h"
 #include "posewire.h"
 #include "rimshift.h"
 #include "roofrun.h"
@@ -1515,6 +1516,7 @@ void PollHotkeys() {
     // the stereo view. So the flat screen whenever there is no living soldier, the headset's view again at each spawn; F8 still
     // switches in between. (Issue #1.)
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        suppresslog::Frame();
         // (and while the server mod says the round is over: the scoreboard and the map's end, issue #7)
         static bool s_alive = false;
         const bool roundOver = posebridge::RoundOver();

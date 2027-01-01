@@ -144,6 +144,7 @@ add_library(bf3vr SHARED
     src/footsteps.cpp
     src/placecheck.cpp
     src/gunmeshlock.cpp
+    src/suppresslog.cpp
     src/gripprompts.cpp
     src/controlwords.cpp
     src/hudplacerun.cpp
@@ -2320,6 +2321,8 @@ add_executable(placespottest tools/placespottest.cpp)
 add_executable(gunmeshlocktest tools/gunmeshlocktest.cpp)
 # The physics' step length as VU gives it to the game (src/vustep.h, #154), for the log beside a view that lurches: both of its words found, no others taken.
 add_executable(vusteptest tools/vusteptest.cpp)
+# What the game has gathered of enemy fire on the player (src/suppresslog.h, #126), for the log: the walk to it, no other taken, a line every ten seconds at the most.
+add_executable(suppresslogtest tools/suppresslogtest.cpp)
 # The launcher under a rifle in multiplayer (src/underbarrel.h, #78): its draws, a second weapon by the rifle's name in slot 2, whose gun the hands hold; and
 # worked by the hand on its grip (src/launcherhand.h): in the hands while it's held, its own trigger, the rifle's never firing it, the rifle back after.
 add_executable(underbarreltest tools/underbarreltest.cpp)
