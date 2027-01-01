@@ -1,7 +1,9 @@
 // The mod's sounds made inside the mod (src/soundmake.cpp with src/gamefiles.h, src/xasclip.h, src/soundtable.cpp, src/soundaddr.h; the wait for one not
 // made yet: src/soundwait.h), without the game running. The game's own files are read, never written, and nothing is started or copied; everything it
 // writes goes into build\soundsinsidetest_work_<pid>, deleted at the end.
-//   soundsinsidetest [--game <Battlefield 3's folder>] [--sounds <a folder of gamesounds' clips>] [--keep]
+//   soundsinsidetest [--game <Battlefield 3's folder>] [--sounds <a folder of gamesounds' clips>] [--keep] [--part <one of kParts>]
+// The rows that time something run first, alone; then I4 and I10 in parts side by side, each this same program with --part, its own work folder and its
+// own environment (half the minute it took one after another). A part that ends without its count of checks is a failed check.
 // Without the game's files the rows that need them are skipped, and named.
 //   I1  every clip bit for bit the tool's own (tools/gamesounds.cpp's arithmetic compiled in here), and those of the folder of its clips
 //   I2  every cut's wave has its place in src/soundaddr.h, and the waves of the guns still to come
@@ -838,14 +840,14 @@ bool AllKept(const std::wstring& folder, const soundmake::Maker& m) {
     }
     return static_cast<int>(list.size()) == soundtable::Count();
 }
-void Keeping(const std::wstring& game) {
+void Keeping(const std::wstring& game, const std::wstring& part) {
     const int n = soundtable::Count();
     const std::wstring mod = NewFolder(L"keep"), sounds = mod + L"\\sounds";
     const std::string whole = "line: the mod's sounds: " + std::to_string(n) + " of " + std::to_string(n) + " ready";
     const auto run = [&](const std::wstring& to, const std::wstring& from) {
         return RunMaker(from, [&](soundmake::Setup& s) { s.mod = to, s.keep = true; });
     };
-    {
+    if (part == L"kept") {
         // The folder as an older version left it: a clip as it is now, a recording by a clip's name, others' files, a half-written one.
         Folder(sounds);
         const auto plain = RunMaker(game);
@@ -865,7 +867,7 @@ void Keeping(const std::wstring& game) {
         Check(ReadAll(soundsdir::ClipFile(sounds + L"\\replaced", "bolt")) == own && ReadAll(soundsdir::ClipFile(sounds, "bolt_recorded")) == own && Text(sounds + L"\\notes.txt") == "mine",
               "I10 the recording that gave way is in \"replaced\"; files that are none of the table's aren't touched");
     }
-    {
+    if (part == L"kept") {
         const auto m = run(mod, L"Z:\\no such game");
         WaitSaved(*m);
         const soundmake::Tally t = m->Now();
@@ -874,7 +876,7 @@ void Keeping(const std::wstring& game) {
               "I10 the second start: %d kept, none made, none written, the game's files not needed (%.2f s): \"%s\"", t.kept, t.seconds, s.c_str());
         Check(m->Loudest("lever_ump45") < -20.0 && m->Loudest("lever_ump45") > -30.0, "I10 ... each gun's loudest kept with them (the UMP45's %.1f dB)", m->Loudest("lever_ump45"));
     }
-    {
+    if (part == L"kept") {
         Bytes b = ReadAll(soundsdir::ClipFile(sounds, "lever_ak74"));
         b.resize(b.size() / 2);
         WriteAll(soundsdir::ClipFile(sounds, "lever_ak74"), b.data(), b.size());
@@ -894,7 +896,7 @@ void Keeping(const std::wstring& game) {
         Check(t.made == 5 && t.kept == n - 5 && t.ready == n && AllKept(sounds, *m) && Said(whole.c_str()).find(std::to_string(n - 5) + " kept from an earlier start, 5 made on this PC") != std::string::npos,
               "I10 one cut short, one damaged, one gone, one another clip's, one of another version: those 5 made again (%d), the rest kept (%d)", t.made, t.kept);
     }
-    {
+    if (part == L"kept") {
         Bytes list = ReadAll(sounds + L"\\sounds.idx");
         bool good = true;
         std::string text(list.begin(), list.end());
@@ -913,7 +915,7 @@ void Keeping(const std::wstring& game) {
         const soundmake::Tally t = m->Now();
         Check(t.made == n && t.written == 0 && AllKept(sounds, *m), "I10 a damaged list: all made, no clip written again (%d), the list anew", t.written);
     }
-    {
+    if (part == L"kept") {
         // A player's own waves by the mod's names, put there again and again; and one the last list knows (the mod's own of another version).
         const Bytes first = ReadAll(soundsdir::ClipFile(sounds + L"\\replaced", "bolt"));
         Bytes mine = ReadAll(soundsdir::ClipFile(sounds, "bolt")), own = mine;
@@ -953,7 +955,7 @@ void Keeping(const std::wstring& game) {
               "I10 %s: %d ready, %s", what, t.ready, expect.empty() ? Said("can't be kept").c_str() : "kept where they should be");
         return t;
     };
-    {
+    if (part == L"inside") {
         const std::wstring made = NewFolder(L"game");
         WriteGame(made + L"\\Data", g_entries);
         Folder(made + L"\\BF3 VR\\build");
@@ -962,11 +964,11 @@ void Keeping(const std::wstring& game) {
         place("the mod's files in the game's top folder: the Windows user's own", made, made, user);
         Check(!Files(made + L"\\sounds", L"*"), "I10 ... nothing written in the game's own folder");
     }
-    {
+    if (part == L"places") {
         const std::wstring far_ = NewFolder(L"\u0141\u00F3d\u017A \u0394\u0436");
         place("a folder named with letters outside the PC's code page", far_, game, far_ + L"\\sounds");
     }
-    {
+    if (part == L"places") {
         const std::wstring cloud = NewFolder(L"OneDrive");
         wchar_t before[MAX_PATH] = L"";
         const DWORD had = GetEnvironmentVariableW(L"OneDrive", before, MAX_PATH);
@@ -975,7 +977,7 @@ void Keeping(const std::wstring& game) {
         place("a folder OneDrive syncs: the Windows user's own", cloud + L"\\mod", game, user);
         SetEnvironmentVariableW(L"OneDrive", had ? before : nullptr);
     }
-    {
+    if (part == L"places") {
         const std::wstring none = NewFolder(L"nowhere");
         WriteAll(none + L"\\sounds", "a file by the folder's name", 27);
         WriteAll(g_work + L"\\nobody", "and one here", 12);
@@ -983,7 +985,7 @@ void Keeping(const std::wstring& game) {
         place("nowhere to write", none, game, L"");
         SetEnvironmentVariableW(L"LOCALAPPDATA", (g_work + L"\\user").c_str());
     }
-    {
+    if (part == L"starts") {
         // Two starts at once on one folder.
         const std::wstring two = NewFolder(L"two");
         soundmake::Setup s;
@@ -1069,6 +1071,79 @@ void Words(const std::wstring& game) {
     Check(have != std::string::npos, "I7 Have asks the maker's memory first: no file looked for for a clip of the table's");
 }
 
+// ---- the long parts, side by side ----
+constexpr const wchar_t* kParts[] = {L"kept", L"inside", L"places", L"starts", L"damaged"};  // (the longest first; all but the last need the game's files)
+constexpr size_t kAtOnce = 4;                                                                // (as many as tools\gate.ps1 runs at most)
+
+// Each part's rows printed whole as it ends, its counts added to this program's. They end with this one, however it ends (the job).
+void Parts(const std::vector<std::wstring>& parts, const std::wstring& self, bool keep) {
+    const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+    limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof(limit));
+    struct Running {
+        std::wstring part, file;
+        HANDLE process;
+        DWORD id;
+    };
+    std::vector<Running> running;
+    size_t next = 0;
+    while (next < parts.size() || !running.empty()) {
+        while (next < parts.size() && running.size() < kAtOnce) {
+            const std::wstring& part = parts[next++];
+            const std::wstring file = g_work + L"\\part_" + part + L".txt";
+            SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+            const HANDLE out = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, nullptr);
+            std::wstring command = L"\"" + self + L"\" --part " + part + (keep ? L" --keep" : L"");
+            for (const auto& [word, folder] : {std::pair(L" --game \"", g_game), std::pair(L" --sounds \"", g_sounds)})
+                if (!folder.empty())
+                    command += word + folder + (folder.back() == L'\\' ? L"\\\"" : L"\"");  // (a last backslash doubled: alone it would take the quote with it)
+            STARTUPINFOW si{};
+            si.cb = sizeof(si), si.dwFlags = STARTF_USESTDHANDLES, si.hStdOutput = si.hStdError = out;
+            PROCESS_INFORMATION pi{};
+            const bool began = out != INVALID_HANDLE_VALUE && CreateProcessW(self.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+            if (out != INVALID_HANDLE_VALUE)
+                CloseHandle(out);
+            if (!began) {
+                Check(false, "the part \"%ls\" didn't begin (error %lu)", part.c_str(), GetLastError());
+                continue;
+            }
+            if (!AssignProcessToJobObject(job, pi.hProcess))
+                printf("     the part \"%ls\" isn't tied to this program: stopped early, it would run on (error %lu)\n", part.c_str(), GetLastError());
+            ResumeThread(pi.hThread);
+            CloseHandle(pi.hThread);
+            running.push_back({part, file, pi.hProcess, pi.dwProcessId});
+        }
+        if (running.empty())
+            continue;
+        std::vector<HANDLE> all;
+        for (const Running& r : running)
+            all.push_back(r.process);
+        const size_t at = WaitForMultipleObjects(static_cast<DWORD>(all.size()), all.data(), FALSE, INFINITE) - WAIT_OBJECT_0;
+        if (at >= running.size()) {
+            Check(false, "waiting for the parts failed (error %lu)", GetLastError());
+            break;
+        }
+        const Running r = running[at];
+        running.erase(running.begin() + static_cast<std::ptrdiff_t>(at));
+        DWORD code = 0;
+        GetExitCodeProcess(r.process, &code);
+        CloseHandle(r.process);
+        const std::string text = Text(r.file);
+        const size_t last = text.rfind("\nPART ");
+        int checks = 0, failed = 0, skipped = 0;
+        const bool counted = last != std::string::npos && sscanf_s(text.c_str() + last, "\nPART %d checks, %d failed, %d skipped", &checks, &failed, &skipped) == 3;
+        fputs(counted ? text.substr(0, last + 1).c_str() : text.c_str(), stdout);
+        g_checks += checks, g_failed += failed, g_skipped += skipped;
+        if (!counted || !checks || code != (failed ? 1u : 0u))
+            Check(false, "the part \"%ls\" ended without its count (exit %08lX)", r.part.c_str(), code);
+        std::error_code e;
+        if (!keep)
+            fs::remove_all(g_build + L"\\soundsinsidetest_work_" + std::to_wstring(r.id), e);  // (a part that died left its own)
+    }
+    CloseHandle(job);
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -1078,6 +1153,7 @@ int wmain(int argc, wchar_t** argv) {
     g_build = self;
     g_build.resize(g_build.find_last_of(L'\\'));
     bool keep = false;
+    std::wstring part;  // this process is one of Parts'
     fs::path game;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
@@ -1087,6 +1163,8 @@ int wmain(int argc, wchar_t** argv) {
             g_sounds = argv[++i];
         else if (a == L"--keep")
             keep = true;
+        else if (a == L"--part" && i + 1 < argc)
+            part = argv[++i];
     }
     std::string how;
     if (game.empty())
@@ -1099,29 +1177,39 @@ int wmain(int argc, wchar_t** argv) {
     g_work = g_build + L"\\soundsinsidetest_work_" + std::to_wstring(GetCurrentProcessId());
     Folder(g_work);
     SetEnvironmentVariableW(L"LOCALAPPDATA", (g_work + L"\\user").c_str());  // (this process's alone: a piece kept in the PC's own isn't seen)
-    Addresses();
-    Waits();
+    if (part.empty()) {
+        Addresses();
+        Waits();
+    }
     const bool real = RealGame();
-    if (real) {
+    if (!part.empty()) {
+        if (part == L"damaged")
+            Damaged();
+        else if (real)
+            Keeping(g_game, part);
+    } else if (real) {
         Real();
         MadeUp();
+        Faults(g_game);
+        Order(g_game);
     } else {
         Skip("I1 I3 I5 I6 I7 I8: Battlefield 3's own files weren't found (--game <folder>)");
     }
-    Damaged();
-    if (real) {
-        Faults(g_game);
-        Order(g_game);
-        Keeping(g_game);
+    if (part.empty()) {
+        Words(g_game);
+        std::vector<std::wstring> parts;
+        for (const wchar_t* p : kParts)
+            if (real || !wcscmp(p, L"damaged"))
+                parts.push_back(p);
+        Parts(parts, self, keep);
     }
-    Words(g_game);
     if (!keep) {
         for (int i = 0; i < 100 && soundmake::Inside() && soundmake::PartsMaking(); ++i)
             Sleep(100);
         std::error_code e;
         fs::remove_all(g_work, e);
     }
-    printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
+    printf("%s%d checks, %d failed, %d skipped\n", part.empty() ? "" : "PART ", g_checks, g_failed, g_skipped);
     fflush(stdout);
     return g_failed ? 1 : 0;
 }
