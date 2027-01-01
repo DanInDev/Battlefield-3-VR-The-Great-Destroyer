@@ -125,6 +125,7 @@
 //      0.25 s; ignored elsewhere, in a scripted moment, for a hand not seen or not its own, with a take waiting; while the gun lies a take
 //      (the lying gun or a dropped gun, by the box, the sphere, the column) goes before it; drawn and let go of at once: into the world (a
 //      throw), or back with stows; armed only by a grip past 0.6 then: drawn into an open hand (a pick), never let go of till it's squeezed
+//      (drawGripped, a squeeze begun for it: armed by any grip not let go of, 0.35)
 //   79 put away, the game's dropped guns: within 25 cm, by the magnet's sphere (35 cm) and column (1.2 m) with freehands.txt's numbers; the
 //      take waits, is refused, lapses; nothing of the player's lying is taken; a draw goes before a dropped gun in reach; nothing in a moment
 //   80 100 frames put away, every hand input at random: never "its hold out of order", nothing fires, nothing armed, the aim at the head; a
@@ -5392,6 +5393,35 @@ void Row78(Run& run) {
                  "or not its own (each drawn once it can be), and while a take waits",
           wrong.empty(), "%s", wrong.empty() ? "as wanted" : wrong.c_str());
 
+    // g: together mode's draw (Frame::drawGripped): the gun comes 0.2 to 0.3 s after the squeeze asked for it, the grip eased by then.
+    wrong.clear();
+    for (const int side : {L, R})
+        for (const bool gripped : {false, true})
+            for (const float eased : {0.36f, 0.5f, 0.59f}) {
+                run.Reset();
+                grasp::Frame f = ToStowed(run, R);
+                f.hand[side].squeeze = eased;
+                f.drawSide = side, f.drawGripped = gripped;
+                const grasp::Result drawn = run.Step(f);
+                f.drawSide = -1, f.drawGripped = false;
+                f.haveGun = true;
+                Put(f.gunRoom, GunIn(f, side));
+                const Span kept = Hold(run, f, 36);
+                f.hand[side].squeeze = 0.0f, f.hand[side].stows = true;
+                const Span open = Hold(run, f, 36);
+                expect(drawn.drawn == side && drawn.armed[side] == gripped && kept.last.holder == Holder::kHeld, "drawn and kept with the grip eased");
+                expect(open.last.holder == (gripped ? Holder::kStowed : Holder::kHeld), gripped ? "opened: put away" : "a pick into it, opened: kept, as at a spawn");
+            }
+    for (const int side : {L, R}) {  // (open already as it comes: as a pick's, never thrown out of the hand)
+        run.Reset();
+        grasp::Frame f = ToStowed(run, R);
+        f.hand[side].squeeze = 0.0f;
+        f.drawSide = side, f.drawGripped = true;
+        const grasp::Result r = run.Step(f);
+        expect(r.drawn == side && !r.armed[side], "an open hand not armed");
+    }
+    Check("78g", "drawGripped: a grip eased under 0.6 by the time the gun comes still lets go of it (put away with stows); without it kept in the open hand",
+          wrong.empty(), "%s", wrong.empty() ? "both hands, 0.36, 0.5 and 0.59" : wrong.c_str());
     // d: while the gun lies (the game's weapon on the ground), a fresh squeeze that takes it or a dropped gun of the game's, with drawSide on that
     // frame: the take (20 cm from the lying gun's box; a candidate 10 cm away; the magnet's sphere at 30 cm, its column 85 cm down), never a draw;
     // one that takes nothing: nothing taken, nothing spent (holsters' refusal, hands.cpp's after grasp, is said only then).

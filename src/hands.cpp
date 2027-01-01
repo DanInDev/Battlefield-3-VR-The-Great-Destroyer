@@ -9033,7 +9033,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     }
     // A squeeze at the sling with the primary hanging there (togetherdraw, #67): into that hand by its pistol grip, as a draw from a holster.
     if (const int side = g_slingDrawAsk.exchange(-1); side >= 0 && f.drawSide < 0 && g_grasp.holder == Holder::kStowed && togetherPrimary) {
-        f.drawSide = side;
+        f.drawSide = side, f.drawGripped = true;
         Log("%s %s taken from %s into the %s hand", togetherSlot == 1 ? "Hip:" : "Sling:", togetherWhat, togetherAt, kSide[side]);
     }
     // On a ladder ("ladderhands"): the gun let go of goes to its holster, never falls (a fired AT4 does, as ever); it's back in its hand once off it.
