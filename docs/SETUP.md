@@ -29,52 +29,39 @@ If your antivirus takes `injector.exe` away, see [Something isn't working](#some
 
 ## 2. Set up your server (once)
 
-The scripts that run a server come with the project's code, not with the mod's zip. There is nothing to build.
+Do this in the folder from part 1, the one with `bf3vr_launcher.exe` in it. There is nothing more to download but the bots.
 
-1. **Get the server scripts:** on the [project's page](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer), click **Code**, then **Download ZIP**. Unblock it as above and extract
-   it, for example to `C:\Games`. This is the **project folder**: the one with a `server` folder in it.
-2. **Open PowerShell there:** right-click an empty spot in the project folder, **Open in Terminal**. Paste this first:
+1. **Open PowerShell there:** right-click an empty spot in the folder, **Open in Terminal**. Paste this first:
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
    ```
    Windows blocks scripts by default. This allows them in this window only, so paste it again whenever you open a new one.
-3. **Activate the game for VU:** with the EA app open and signed in, open the Start menu and run **Activate BF3**.
-4. **Get a server key:** sign in at [veniceunleashed.net/keys](https://veniceunleashed.net/keys) and create one. It downloads as
+2. **Activate the game for VU:** with the EA app open and signed in, open the Start menu and run **Activate BF3**.
+3. **Get a server key:** sign in at [veniceunleashed.net/keys](https://veniceunleashed.net/keys) and create one. It downloads as
    `server.key`. Keep it to yourself.
-5. **Create the server.** In that PowerShell window:
+4. **Create the server.** In that PowerShell window:
    ```powershell
    server\vu-server.ps1 setup -KeyPath $env:USERPROFILE\Downloads\server.key
    server\vu-server.ps1 mod bfvr-sync
    ```
    The first line makes the server's folder, `Documents\Battlefield 3\Server`, with random passwords. The second adds the part that
    shows VR players to each other.
-6. **Add bots:** download [fun-bots 3.6.0](https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip), unzip it into
+5. **Add bots:** download [fun-bots 3.6.0](https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip), unzip it into
    `Documents\Battlefield 3\Server\Admin\Mods` and rename its folder to `fun-bots`, so that `fun-bots\mod.json` is there. Then:
    ```powershell
    server\vu-server.ps1 bots
    ```
-7. **Pick Rush (optional).** The server starts with Team Deathmatch on Operation Métro. For Rush, open
-   `Documents\Battlefield 3\Server\Admin\MapList.txt` and make its line:
-   ```
-   MP_Subway RushLarge0 1
-   ```
-8. **Start the server:**
-   ```powershell
-   server\host.ps1 -NoDirectory -Difficulty easy
-   ```
-   If Windows asks about the firewall, allow **private networks** only.
-9. **Save the server's ID:** the server's window shows `Server GUID:` and 32 letters and digits. Copy those into a new text file named
-   `server-guid.txt` in `Documents\Battlefield 3\Server`.
-10. **Make your join link:**
-    ```powershell
-    server\vu-server.ps1 invite
-    ```
-    The link is now in `invite.txt` in the server's folder. The server's password is inside it, so never post it in public.
+6. **Start it from the launcher:** open `bf3vr_launcher.exe` and go to **Host**. Under **The game**, pick the map, the mode, the
+   tickets, how many bots and how good they are. Then press **Start session**. If Windows asks about the firewall, allow **private
+   networks** only. Leave the windows that open alone: one of them is the server.
+7. **Save the server's ID:** the server's window shows `Server GUID:` and 32 letters and digits. Copy those into a new text file named
+   `server-guid.txt` in `Documents\Battlefield 3\Server` (the **Folder** button opens it).
+8. **Get your join link:** press **Copy invite** in the launcher. The server's password is inside the link, so never post it in public.
 
 ## 3. Play
 
 1. Connect your headset to SteamVR and set it to 72 Hz.
-2. Start the server if it isn't running (part 2, step 8), and close the VU game window if one is open.
+2. Start the server if it isn't running (launcher, **Host**, **Start session**), and close the VU game window if one is open.
 3. In the folder you play from, double-click **`Join BF3 VR.bat`** and paste your link.
 4. Pick your soldier. A flat screen shows the menu: point with the right controller, click with its trigger, and press **DEPLOY**.
 5. Hold the right stick's click for 1 second to recenter.
@@ -83,7 +70,7 @@ The controls are in the [README](../README.md#controls).
 
 **Next time** it's three things: connect the headset, start the server, run `Join BF3 VR.bat`.
 
-**Done playing?** Close the game, then run `server\vu-server.ps1 stop`.
+**Done playing?** Close the game, then press **Stop** on the launcher's Host page.
 
 ## Join a friend's server
 
@@ -96,8 +83,8 @@ You need Battlefield 3, SteamVR and Venice Unleashed from [the list above](#what
 
 ## Invite friends to yours
 
-1. Send them this guide, and the link from `invite.txt` in a private message.
-2. If they aren't on your home network, forward **UDP 7948** and **UDP 25200** on your router to your PC.
+1. Send them this guide, and your join link (**Copy invite** in the launcher) in a private message.
+2. If they aren't on your home network, forward **UDP 7948** and **UDP 25200** on your router to your PC (or the ones you picked under **Advanced**).
 
 Everyone should use the same version of the mod. Friends without VR can join too, and they see your head, hands and gun move.
 
@@ -105,13 +92,27 @@ Everyone should use the same version of the mod. Friends without VR can join too
 > Two people in VR at the same time hasn't been tested yet. If you try it, please
 > [tell us how it went](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/issues).
 
-## Change the bots
+## Change the game
 
-```powershell
-server\vu-server.ps1 difficulty medium
-```
+Everything is on the launcher's **Host** page, and it remembers your choices:
 
-The levels are `peaceful` (they never attack you), `easy`, `medium`, `hard` and `extreme`. The server has to be running.
+| Button | What it does |
+| --- | --- |
+| **Map** and **mode** | The next round's. Only maps you have installed and the bots can play are listed |
+| **Tickets** | How long a round lasts, from 25% to 400% of the game's own. From the next round |
+| **Number of bots** | 0 to 24, at once |
+| **Bots** | How good they are: peaceful (they never attack you), easy, medium, hard, extreme. At once |
+| **New round** | Ends the round for everyone and starts the next, with what you picked |
+
+Health, recoil and suppression are under **Settings**, **Hosting**. Keep the Host page open for those to reach the server.
+
+**Advanced** (a button on the Host page) has the settings most people never need:
+
+| Setting | Good to know |
+| --- | --- |
+| **Game password** | Your server already has a random one. Type your own (12 to 32 letters and digits) or make a new random one. Old invite links stop working, so send your friends a new one. The password is never shown |
+| **Server folder** | Where the server's files are, if you moved them or have more than one server. Stop the server first |
+| **Ports** | Change them if something else uses them. Stop the server first. Friends outside your home need both UDP ports forwarded; never forward the admin port |
 
 ## Something isn't working
 

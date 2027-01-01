@@ -19,6 +19,11 @@ Get-ChildItem (Join-Path $root 'together') -File | Copy-Item -Destination $Out  
 Copy-Item (Join-Path $root 'tools\gamesettings.ps1') $Out  # join.ps1 sets the game's graphics with it (#65)
 Copy-Item (Join-Path $root 'tools\report.ps1') (Join-Path $Out 'report-cleaner.ps1')  # session-report.ps1 cleans with its RepPrivate
 Copy-Item (Join-Path $root 'LICENSE') $Out
+# The host's side (#69): the launcher's Host page runs these from the server folder beside it.
+$host_ = New-Item -ItemType Directory -Force (Join-Path $Out 'server\mods')
+Copy-Item ('host.ps1', 'vu-server.ps1', 'vr-directory.ps1', 'bot-difficulty.txt' | ForEach-Object { Join-Path $root "server\$_" }) $host_.Parent.FullName
+Copy-Item (Join-Path $root 'server\instance-template') $host_.Parent.FullName -Recurse
+Copy-Item (Join-Path $root 'server\mods\bfvr-sync') $host_.FullName -Recurse
 if (Test-Path (Join-Path $root 'THIRD-PARTY-NOTICES.txt')) { Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $Out }
 
 # [together]: no server yet (join.ps1 adds the host's), the pose port
@@ -36,4 +41,4 @@ if ($text -notmatch '(?m)^\[together\]') {
 $zip = "$Out.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zip
-Write-Host "Package: $Out ($((Get-ChildItem $Out).Count) files) and $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
+Write-Host "Package: $Out ($((Get-ChildItem $Out -Recurse -File).Count) files) and $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"

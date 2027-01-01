@@ -12,6 +12,19 @@
 
 namespace hosting {
 
+std::string RandomPassword() {
+    constexpr std::string_view kLetters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    std::string out;
+    while (out.size() < 14) {
+        unsigned char byte = 0;
+        if (BCryptGenRandom(nullptr, &byte, 1, BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0)
+            return {};
+        if (byte < 256 / kLetters.size() * kLetters.size())
+            out.push_back(kLetters[byte % kLetters.size()]);
+    }
+    return out;
+}
+
 std::string LoginHash(const std::string& saltHex, const std::string& password) {
     if (saltHex.size() % 2)
         return {};

@@ -112,12 +112,20 @@ Documents\Battlefield 3\Server, or `[host] instance=` in bf3vr.ini), read every 
 - Read over RCON on 127.0.0.1:47200 by the launcher itself (`hosting.h`/`hosting.cpp`: the packet, the hashed login, serverInfo), not
   a PowerShell per look. The humans, bots and VR count come from a new **`bfvr.sync status`** (bfvr-sync **0.2.2**); an older server mod
   shows serverInfo's total only.
-- Buttons: **Start session** runs `server\host.ps1 -Bots 8` in its own window (directory, server, squad, heartbeat); **Squad vs bots**
-  and **Stop server** (asked first) run `vu-server.ps1` hidden and show its last line; **Copy invite link** builds `vu://join/...` with
-  vu-server.ps1 invite's checks and puts it on the clipboard, never on screen; **Open the instance**; **Bots: <difficulty>** (#113)
+- Buttons: **Start session** runs `server\host.ps1` in its own window (directory, server, tickets, squad, heartbeat); **New round** and
+  **Stop** (both asked first) run `vu-server.ps1` hidden and show its last line; **Copy invite** builds `vu://join/...` with
+  vu-server.ps1 invite's checks and puts it on the clipboard, never on screen; **Folder** (the instance); **Bots: <difficulty>** (#113)
   steps through peaceful, easy, medium, hard and extreme (`server\bot-difficulty.txt`), set at once with `vu-server.ps1 difficulty` while
   the server answers, and passed to the next Start (`host.ps1 -Difficulty`) either way; it shows the instance's remembered one. The scripts are found beside the
-  launcher (`server\`) or in the repository when the launcher runs from `build\`; the joiners' package has none, so its Host page says so.
+  launcher (`server\`) or in the repository when the launcher runs from `build\`; the together package has them since 2027-01-01.
+- **The game** (2027-01-01): **map**, **mode**, **tickets** and **number of bots**, each a menu, set with `vu-server.ps1 game`, which keeps them on
+  the instance (MapList.txt's first line, `Admin\bfvr-game.txt`) and sets a running server: the map, the mode and the tickets
+  (`vars.gameModeCounter`, percent) from its next round, the bots at once (`squad`; `vars.maxPlayers` raised to hold them and four more).
+- **Advanced** (2027-01-01, `--page advanced`): the **game password**, typed or random, written into Startup.txt by the launcher itself and set on a
+  running server over RCON first (never shown, never on a command line; an empty one isn't offered); the **server folder** (`[host] instance=`, which every
+  script the launcher runs now gets as `-InstancePath`); the **ports** (`vu-server.ps1 game ports`, kept in bfvr-game.txt: `-listen`,
+  `-mHarmonyPort`, `-RemoteAdminPort`, the last always on 127.0.0.1). Folder and ports only while the server is stopped.
+  The maps and modes of **The game** are those fun-bots has paths for (`mapfiles\<level>_<mode>.map`, `hostgame.h`), an expansion's only when installed.
 Checked: `launcherhosttest` 11/11 (Startup.txt read as vu-server.ps1 does, packets, MD5 login, serverInfo, the status and heartbeat
 lines, the password comparison, the invite's checks, a whole session against a fake RCON server on loopback with an event acknowledged and a
 wrong password refused); `--page host --shot` against this PC's real instance (stopped: server.key present, Start enabled) and against a

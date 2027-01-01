@@ -107,6 +107,9 @@ inline Decoded DecodePacket(std::string_view in, uint32_t& header, std::vector<s
 // salt isn't hex.
 std::string LoginHash(const std::string& saltHex, const std::string& password);
 
+// A new game password as vu-server.ps1 setup makes one: 14 letters and digits, no look-alikes, from Windows' random numbers.
+std::string RandomPassword();
+
 // One RCON session on 127.0.0.1: the hashed login, then each command in turn. Events the server sends meanwhile are acknowledged and skipped.
 struct Answers {
     bool ok = false;

@@ -11,6 +11,11 @@
 #   server\vu-server.ps1 difficulty [peaceful|easy|medium|hard|extreme]   the bots' difficulty (server\bot-difficulty.txt, #113);
 #                                                   remembered in <instance>\Admin\bfvr-bot-difficulty.txt and set again after
 #                                                   'rcon modList.ReloadExtensions' (fun-bots forgets it); alone: says the remembered one
+#   server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-24>] [round]   what is played: kept on the
+#                                                   instance (MapList.txt, Admin\bfvr-game.txt) and set on a running server; the map, the
+#                                                   mode and the tickets count from its next round, 'round' starts that now. Alone: says it
+#   server\vu-server.ps1 game ports <game> <vu> <admin> | usual   the server's ports (UDP 25200, UDP 7948, TCP 47200 on this PC only), kept in
+#                                                   Admin\bfvr-game.txt; only while it's stopped
 #   server\vu-server.ps1 mod <name>                            copy server\mods\<name> into the instance and add it to
 #                                                   ModList.txt (a restart or 'rcon modList.ReloadExtensions' loads it)
 #   server\vu-server.ps1 rcon <word> [<word> ...]              one RCON command on 127.0.0.1:47200
@@ -29,7 +34,7 @@
 # The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'squad', 'difficulty')] [string]$Action = 'status',
+	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'game', 'squad', 'difficulty')] [string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
 	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
 	[string]$KeyPath,
@@ -47,6 +52,7 @@ $ErrorActionPreference = 'Stop'
 $template = Join-Path $PSScriptRoot 'instance-template'
 $templateFiles = @('Admin\Startup.txt', 'Admin\MapList.txt', 'Admin\ModList.txt')
 $startup = Join-Path $InstancePath 'Admin\Startup.txt'
+$rconPortGiven = $PSBoundParameters.ContainsKey('RconPort')
 $key = Join-Path $InstancePath 'server.key'
 $gamePathGiven = $PSBoundParameters.ContainsKey('GamePath')
 if (-not $GamePath) {
@@ -119,6 +125,9 @@ function Get-ServerArguments {
 		'-RemoteAdminPort', "127.0.0.1:$RconPort")
 	# VU finds BF3 by itself; -gamepath only when asked for.
 	if ($script:gamePathGiven) { $arguments += @('-gamepath', "`"$($GamePath.TrimEnd('\'))`"") }
+	$game = Get-Game
+	if ($game.GamePort -ne $usualPorts[0]) { $arguments += @('-listen', "0.0.0.0:$($game.GamePort)") }
+	if ($game.VuPort -ne $usualPorts[1]) { $arguments += @('-mHarmonyPort', "$($game.VuPort)") }
 	if ($Hz -eq 60) { $arguments += '-high60' }
 	if ($Hz -eq 120) { $arguments += '-high120' }
 	if ($Headless) { $arguments += '-headless' }
@@ -253,6 +262,98 @@ function Set-BotLevel([string]$Level, [string]$Password) {
 	if ($bad) { return ($bad -join '; ') }
 	return $null
 }
+
+# ---- What is played (the launcher's Host page, #69): MapList.txt's first line, and the tickets and the bots in Admin\bfvr-game.txt ----
+
+$defaultTickets = 100  # percent of the mode's own (vars.gameModeCounter)
+$defaultBots = 8
+$usualPorts = 25200, 7948, 47200  # the game's and VU's (UDP, forwarded for players outside the network), RCON's (TCP, 127.0.0.1 only)
+
+# "<level> <mode> <rounds>", the first such line of MapList.txt's.
+function Select-FirstMap([string[]]$Lines) {
+	foreach ($line in $Lines) {
+		if ($line -match '^\s*([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)(?:\s+(\d+))?\s*$') {
+			return @{ Map = $Matches[1]; Mode = $Matches[2]; Rounds = $(if ($Matches[3]) { [int]$Matches[3] } else { 1 }) }
+		}
+	}
+	return $null
+}
+
+# The mode to play on a level, of those the bots have paths for there ($Known, empty: not known, any): the one asked for, else the one played
+# now, else the first of the usual ones, else any. $null when the one asked for isn't there.
+function Select-Mode([string]$Asked, [string]$Now, [string[]]$Known) {
+	if ($Asked) { if (-not $Known.Count -or $Known -contains $Asked) { return $Asked } else { return $null } }
+	if (-not $Known.Count -or $Known -contains $Now) { return $Now }
+	foreach ($mode in 'RushLarge0', 'ConquestSmall0', 'ConquestAssaultSmall0', 'ConquestLarge0', 'TeamDeathMatch0') { if ($Known -contains $mode) { return $mode } }
+	return $Known[0]
+}
+
+# The modes fun-bots has paths for on a level: its mapfiles\<level>_<mode>.map, without the empty ones.
+function Get-BotModes([string]$Level) {
+	$folder = Join-Path $InstancePath 'Admin\Mods\fun-bots\mapfiles'
+	@(Get-ChildItem -Path $folder -Filter "${Level}_*.map" -ErrorAction SilentlyContinue | Where-Object { $_.Length -ge 2048 } |
+		ForEach-Object { $_.BaseName.Substring($Level.Length + 1) })
+}
+
+function Get-GameFile { Join-Path $InstancePath 'Admin\bfvr-game.txt' }
+
+function Get-Game {
+	$maps = Join-Path $InstancePath 'Admin\MapList.txt'
+	if (-not (Test-Path -LiteralPath $maps)) { throw "Missing $maps (run setup)." }
+	$game = Select-FirstMap ([IO.File]::ReadAllLines($maps))
+	if (-not $game) { $game = @{ Map = 'MP_Subway'; Mode = 'TeamDeathMatch0'; Rounds = 1 } }
+	$game.Tickets = $defaultTickets; $game.Bots = $defaultBots
+	$game.GamePort, $game.VuPort, $game.AdminPort = $usualPorts
+	$file = Get-GameFile
+	if (Test-Path -LiteralPath $file) {
+		foreach ($line in [IO.File]::ReadAllLines($file)) {
+			if ($line -match '^\s*tickets\s*=\s*(\d{1,3})\s*$') { $game.Tickets = [Math]::Max(25, [Math]::Min(400, [int]$Matches[1])) }
+			if ($line -match '^\s*bots\s*=\s*(\d{1,2})\s*$') { $game.Bots = [Math]::Min(24, [int]$Matches[1]) }
+			if ($line -match '^\s*(game|vu|admin)_port\s*=\s*(\d{4,5})\s*$' -and [int]$Matches[2] -ge 1024 -and [int]$Matches[2] -le 65535) { $game["$($Matches[1])Port"] = [int]$Matches[2] }
+		}
+	}
+	return $game
+}
+
+function Save-Game($Game) {
+	$text = "tickets=$($Game.Tickets)`r`nbots=$($Game.Bots)`r`ngame_port=$($Game.GamePort)`r`nvu_port=$($Game.VuPort)`r`nadmin_port=$($Game.AdminPort)`r`n"
+	[IO.File]::WriteAllText((Get-GameFile), $text, (New-Object Text.UTF8Encoding($false)))
+}
+
+# Three ports to use, or why not.
+function Get-PortsProblem([string[]]$Ports) {
+	if ($Ports.Count -ne 3) { return 'three ports: the game''s, VU''s and the admin''s' }
+	foreach ($port in $Ports) { if ($port -notmatch '^\d{4,5}$' -or [int]$port -lt 1024 -or [int]$port -gt 65535) { return "a port is 1024 to 65535, not '$port'" } }
+	if (@($Ports | Select-Object -Unique).Count -ne 3) { return 'three different ports' }
+	return $null
+}
+
+function Invoke-Checked([string[]]$CommandWords, [string]$Password) {
+	$answer = (Invoke-Rcon $CommandWords $Password) -join ' '
+	if ($answer -notmatch '^OK') { throw "The server refused '$($CommandWords -join ' ')': $answer" }
+}
+
+# The players on US, fun-bots only on RU ('squad' below says how); what fun-bots refused, $null when all took. Room is made for them: the
+# players' limit counts the bots, and fun-bots adds 2 a further player.
+function Set-Squad([int]$Bots, [string]$Password) {
+	$room = $Bots + 4
+	$limit = @(Invoke-Rcon @('vars.maxPlayers') $Password | ForEach-Object { $_ })
+	if ($limit.Count -ge 2 -and $limit[0] -eq 'OK' -and [int]$limit[1] -lt $room) { Invoke-Checked @('vars.maxPlayers', "$room") $Password }
+	return Set-FunBots ([ordered]@{ BotTeam = '2'; SpawnInBothTeams = 'false'; SpawnMode = 'increment_with_players'; InitNumberOfBots = "$Bots"; NewBotsPerNewPlayer = '2' }) $Password
+}
+
+function Set-FunBots($Settings, [string]$Password) {
+	$bad = @()
+	foreach ($name in $Settings.Keys) {
+		$answer = (Invoke-Rcon @("funbots.config.$name", $Settings[$name]) $Password) -join ' '
+		if ($answer -ne 'OK') { $bad += "$name $($Settings[$name]): $answer" }
+	}
+	if ($bad) { return ($bad -join '; ') }
+	return $null
+}
+
+# (The instance's own admin port, unless one was given.)
+if (-not $rconPortGiven -and (Test-Path -LiteralPath (Join-Path $InstancePath 'Admin\MapList.txt'))) { $RconPort = (Get-Game).AdminPort }
 
 switch ($Action) {
 	'setup' {
@@ -407,18 +508,11 @@ switch ($Action) {
 		$off = $Words -and $Words[0] -eq 'off'
 		$bots = 8
 		if ($Words -and -not $off -and -not [int]::TryParse($Words[0], [ref]$bots)) { throw 'Usage: server\vu-server.ps1 squad [<bots, 8>] | off' }
-		$settings = if ($off) {
-			[ordered]@{ SpawnMode = 'balanced_teams'; SpawnInBothTeams = 'true'; BotTeam = '0'; InitNumberOfBots = '20'; NewBotsPerNewPlayer = '1.6' }
-		} else {
-			[ordered]@{ BotTeam = '2'; SpawnInBothTeams = 'false'; SpawnMode = 'increment_with_players'; InitNumberOfBots = "$bots"; NewBotsPerNewPlayer = '2' }
-		}
 		$password = Get-RconPassword
-		$bad = @()
-		foreach ($name in $settings.Keys) {
-			$answer = (Invoke-Rcon @("funbots.config.$name", $settings[$name]) $password) -join ' '
-			if ($answer -ne 'OK') { $bad += "$name $($settings[$name]): $answer" }
-		}
-		if ($bad) { Write-Host "fun-bots refused: $($bad -join '; ')"; exit 1 }
+		$bad = if ($off) {
+			Set-FunBots ([ordered]@{ SpawnMode = 'balanced_teams'; SpawnInBothTeams = 'true'; BotTeam = '0'; InitNumberOfBots = '20'; NewBotsPerNewPlayer = '1.6' }) $password
+		} else { Set-Squad $bots $password }
+		if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
 		if ($off) { Write-Host 'fun-bots back to its defaults (bots in both teams, balanced).' }
 		else { Write-Host "Squad against bots: players on US (team 1), $bots bots on RU (team 2) and 2 more a further player. A player already on RU switches team once." }
 	}
@@ -435,6 +529,59 @@ switch ($Action) {
 		if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
 		[IO.File]::WriteAllText($file, $level, (New-Object Text.UTF8Encoding($false)))
 		Write-Host "The bots' difficulty: $level ($((Get-BotLevels)[$level].Count) fun-bots settings set)."
+	}
+	'game' {
+		$game = Get-Game
+		if ($Words -and $Words[0] -eq 'ports') {
+			[string[]]$ports = if ($Words.Count -eq 2 -and $Words[1] -eq 'usual') { $usualPorts } else { $Words | Select-Object -Skip 1 }
+			$problem = Get-PortsProblem $ports
+			if ($problem) { throw "Nothing changed: $problem." }
+			if (@(Get-VuServer).Count) { throw 'Stop the server first: its ports are set when it starts.' }
+			$game.GamePort, $game.VuPort, $game.AdminPort = $ports | ForEach-Object { [int]$_ }
+			Save-Game $game
+			Write-Host "From the next start: UDP $($game.GamePort) and $($game.VuPort) (forward both for players outside your network), admin TCP $($game.AdminPort) on this PC only."
+			break
+		}
+		$asked = @{}; $round = $false
+		for ($i = 0; $i -lt @($Words).Count -and $Words; $i++) {
+			$word = $Words[$i].ToLowerInvariant()
+			if ($word -eq 'round') { $round = $true; continue }
+			if ($word -notin 'map', 'mode', 'tickets', 'bots' -or $i + 1 -ge $Words.Count) { throw 'Usage: server\vu-server.ps1 game [map <level>] [mode <mode>] [tickets <25-400>] [bots <0-24>] [round]' }
+			$asked[$word] = $Words[++$i]
+		}
+		foreach ($word in 'map', 'mode') { if ($asked.ContainsKey($word) -and $asked[$word] -notmatch '^[A-Za-z0-9_]+$') { throw "Not a $word's name: $($asked[$word])" } }
+		$n = 0
+		if ($asked.ContainsKey('tickets') -and (-not [int]::TryParse($asked.tickets, [ref]$n) -or $n -lt 25 -or $n -gt 400)) { throw 'The tickets are 25 to 400 (percent of the mode''s own).' }
+		if ($asked.ContainsKey('bots') -and (-not [int]::TryParse($asked.bots, [ref]$n) -or $n -lt 0 -or $n -gt 24)) { throw 'The bots are 0 to 24.' }
+		if ($asked.ContainsKey('map') -or $asked.ContainsKey('mode')) {
+			if ($asked.map) { $game.Map = $asked.map }
+			$known = @(Get-BotModes $game.Map)
+			if ($asked.map -and -not $known.Count -and (Test-Path -LiteralPath (Join-Path $InstancePath 'Admin\Mods\fun-bots\mapfiles'))) { throw "fun-bots has no paths on '$($asked.map)': nothing changed." }
+			$mode = Select-Mode $asked.mode $game.Mode $known
+			if (-not $mode) { throw "fun-bots has no paths for $($asked.mode) on $($game.Map) (it has: $($known -join ', ')): nothing changed." }
+			$game.Mode = $mode
+			[IO.File]::WriteAllText((Join-Path $InstancePath 'Admin\MapList.txt'), "$($game.Map) $($game.Mode) $($game.Rounds)`r`n", (New-Object Text.UTF8Encoding($false)))
+		}
+		if ($asked.tickets) { $game.Tickets = [int]$asked.tickets }
+		if ($asked.bots) { $game.Bots = [int]$asked.bots }
+		if ($asked.tickets -or $asked.bots) { Save-Game $game }
+		$line = "$($game.Map) $($game.Mode), tickets $($game.Tickets)%, $($game.Bots) bots"
+		if (-not $asked.Count -and -not $round) { Write-Host "The game: $line"; break }
+		if (-not @(Get-VuServer).Count) { Write-Host "From the next start: $line"; break }
+		$password = Get-RconPassword
+		if ($asked.map -or $asked.mode) {
+			Invoke-Checked @('mapList.clear') $password
+			Invoke-Checked @('mapList.add', $game.Map, $game.Mode, "$($game.Rounds)") $password
+			Invoke-Checked @('mapList.setNextMapIndex', '0') $password
+		}
+		if ($asked.tickets) { Invoke-Checked @('vars.gameModeCounter', "$($game.Tickets)") $password }
+		if ($asked.bots -and (Get-ModNames) -contains 'fun-bots') {
+			$bad = Set-Squad $game.Bots $password
+			if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
+		}
+		if ($round) { Invoke-Checked @('mapList.runNextRound') $password; Write-Host "New round: $line" }
+		elseif ($asked.map -or $asked.mode -or $asked.tickets) { Write-Host "From the next round: $line" }
+		else { Write-Host "Set: $line" }
 	}
 	'rcon' {
 		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
@@ -539,6 +686,7 @@ switch ($Action) {
 			# Battlefield 3's graphics from the gamesettings.txt beside the mod (#65: the together launch never set them; post AA blurred
 			# the headset), while no client is open (it was closed above): tools\gamesettings.ps1's GsSetProfile.
 			$gs = Join-Path $PSScriptRoot '..\tools\gamesettings.ps1'
+			if (-not (Test-Path -LiteralPath $gs)) { $gs = Join-Path $PSScriptRoot '..\gamesettings.ps1' }  # (in the together package)
 			if (Test-Path -LiteralPath $gs) {
 				. $gs
 				foreach ($l in (GsSetProfile (Join-Path $Mod 'gamesettings.txt'))) { Write-Host $l }

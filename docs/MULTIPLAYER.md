@@ -128,7 +128,7 @@ copied by hand (SAFETY.md 3): never through the repository, a chat or a log.
 4. The router: forward **UDP 25200 and 7948** (the game) and **TCP 47300** (the directory) to the machine. Never RCON (TCP 47200:
    it listens on 127.0.0.1 only). Windows' firewall asks once for VU and once for PowerShell (the directory): allow both.
 
-**Each session:** `server\host.ps1 [-Bots 8] [-Headless]`: the directory in its own window, the server, and once its RCON answers,
+**Each session:** `server\host.ps1 [-Bots <n>] [-Headless]`: the directory in its own window, the server, and once its RCON answers,
 `squad` (players on US, fun-bots on RU only) and the heartbeat. Again after a crash: it skips what is up. `-Check` says what it
 would do. To start it with Windows: a scheduled task "at log on" running
 `powershell -ExecutionPolicy Bypass -File <path>\server\host.ps1 -Headless` (the server needs the signed-in user's VU).

@@ -61,6 +61,9 @@ if (-not $NoUpdate) {
 		if ($keep -contains $f.Name -and (Test-Path -LiteralPath $to)) { continue }
 		Copy-Item -LiteralPath $f.FullName -Destination $to -Force
 	}
+	# The host's scripts (nothing of the player's is in there).
+	if (Test-Path -LiteralPath (Join-Path $stage 'server')) { Remove-Item -LiteralPath (Join-Path $stage 'server') -Recurse -Force }
+	Copy-Item -LiteralPath (Join-Path $fresh 'server') -Destination $stage -Recurse
 	Remove-Item -LiteralPath $fresh -Recurse -Force
 	Remove-Item -LiteralPath "$fresh.zip" -Force -ErrorAction SilentlyContinue
 	Write-Host "Staged into $stage"

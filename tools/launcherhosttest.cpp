@@ -11,6 +11,8 @@
 //   h9 a wrong password refused by that server; nothing listening said plainly
 //   h10 the game's rules ([host] soldier_health, recoil): vars.soldierHealth's answer and the status line's recoil read; only what differs is sent,
 //       only what the server said; out-of-range rules clamped; the page's line
+//   h11 what is played (hostgame.h): the instance's two files read, odd values kept out; the maps and modes fun-bots has paths for, an expansion
+//       only when installed; a script's line with names
 // The exit code is the failures.
 
 #include <winsock2.h>
@@ -22,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include "../src/launcher/hostgame.h"
 #include "../src/launcher/hosting.h"
 
 #pragma comment(lib, "ws2_32.lib")
@@ -291,6 +294,32 @@ int main() {
         Check(!wrong.ok && wrong.listening && wrong.words.empty() && wrong.why.find("refused the login") != std::string::npos && !none.ok &&
                   !none.listening && none.why.find("no server") != std::string::npos,
               "h9", "wrong password: " + wrong.why + "; nothing listening: " + none.why);
+    }
+    {
+        using namespace hostgame;
+        const Game none = Read("", ""), set = Read("# a note here too\r\nMP_001 RushLarge0 2\r\nMP_003 TeamDeathMatch0 1\r\n", "tickets=50\r\nbots=0\r\n"),
+                   odd = Read("one\n", "tickets=9\nbots=x\n");
+        const Game ports = Read("", "tickets=100\r\ngame_port=25300\r\nvu_port=80\r\nadmin_port=47201\r\n");
+        const std::string before = "vars.serverName \"x\"\r\n vars.gamePassword \"old\"\r\nadmin.password \"keep\"\r\n";
+        const std::string after = WithStartupValue(before, "vars.gamePassword", "abcdefGH2345");
+        const std::string one = RandomPassword(), two = RandomPassword();
+        Check(ports.gamePort == 25300 && ports.vuPort == 7948 && ports.adminPort == 47201 && none.adminPort == 47200, "h11d", "the ports read; one out of range left as usual");
+        Check(StartupValue(after, "vars.gamePassword") == "abcdefGH2345" && StartupValue(after, "admin.password") == "keep" &&
+                  after.find("old") == std::string::npos && after.rfind("vars.serverName \"x\"\r\nvars.gamePassword", 0) == 0 &&
+                  StartupValue(WithStartupValue("a 1", "vars.gamePassword", "x"), "vars.gamePassword") == "x" && GoodPassword(one) && GoodPassword(two) &&
+                  one != two && !GoodPassword("short") && !GoodPassword("with space 1234") && !GoodPassword("under_score_12"),
+              "h11e", "the game password's line alone changed; random ones good and different; short or odd ones refused");
+        const std::vector<std::string> stems = {"MP_Subway_RushLarge0", "MP_001_TeamDeathMatch0", "MP_001_BFLAG", "COOP_002_TeamDeathMatch0", "MP_001_RushLarge0",
+                                                "XP1_001_RushLarge0", "XP2_Skybar_TeamDeathMatch0"};
+        const Choices maps = Maps(stems, {false, true, false}), modes = Modes(stems, "MP_001");
+        Check(none.map == "MP_Subway" && none.mode == "TeamDeathMatch0" && none.tickets == 100 && none.bots == 8 && set.map == "MP_001" &&
+                  set.mode == "RushLarge0" && set.tickets == 50 && set.bots == 0 && odd.map == "MP_Subway" && odd.tickets == 25 && odd.bots == 8,
+              "h11", "MapList.txt and bfvr-game.txt read, defaults where they say nothing");
+        Check(maps.size() == 3 && maps[0].first == "MP_001" && maps[1].first == "MP_Subway" && maps[2].first == "XP1_001" && modes.size() == 2 &&
+                  modes[0].first == "RushLarge0" && modes[1].first == "TeamDeathMatch0",
+              "h11b", "the maps by name, an expansion not installed left out; a map's modes");
+        Check(Friendly("From the next round: MP_Subway RushLarge0, tickets 50%, 8 bots") == "From the next round: Operation Metro, Rush, tickets 50%, 8 bots",
+              "h11c", "a script's line with names");
     }
     WSACleanup();
 
