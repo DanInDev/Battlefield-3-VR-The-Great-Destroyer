@@ -548,12 +548,35 @@ namespace bfvr::launcher::theme
 			break;
 		}
 		case button::tab:
+		case button::tab_off:
+		case button::tab_done:
+		case button::tab_todo:
 		{
 			if (hot && !on)
 			{
 				fill_rect(dc, area, mix(back, color::raised, 1, 2));
 			}
-			text(dc, upper(content), area, font::heading, on || hot ? color::text : color::muted, centered);
+			if (style == button::tab_done || style == button::tab_todo)
+			{
+				// Windows' own icon font (Windows 10 and later): CompletedSolid, StatusErrorFull.
+				const HFONT icons = CreateFontW(-scale(20), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+					CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe MDL2 Assets");
+				const HGDIOBJ old = SelectObject(dc, icons);
+				SetBkMode(dc, TRANSPARENT);
+				SetTextColor(dc, style == button::tab_done ? color::good : color::error);
+				RECT place = area;
+				DrawTextW(dc, style == button::tab_done ? L"\xE930" : L"\xEB90", 1, &place, centered | DT_NOPREFIX);
+				SelectObject(dc, old);
+				DeleteObject(icons);
+			}
+			else if (style == button::tab_off)
+			{
+				text(dc, upper(content), area, font::heading, on || hot ? color::muted : color::dim, centered);
+			}
+			else
+			{
+				text(dc, upper(content), area, font::heading, on || hot ? color::text : color::muted, centered);
+			}
 			if (on)
 			{
 				const RECT bar{ area.left + scale(10), area.bottom - scale(3), area.right - scale(10), area.bottom };
