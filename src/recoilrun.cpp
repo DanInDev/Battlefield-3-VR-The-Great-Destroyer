@@ -29,6 +29,7 @@
 #include "launchkick.h"
 #include "log.h"
 #include "pickrules.h"
+#include "posebridge.h"
 #include "recoilguns.h"
 #include "scopeview.h"
 #include "shotcount.h"
@@ -865,6 +866,7 @@ bool g_atEye = false;
 bool g_atEyeHeld = false;  // ... with the gun held by its grip (AtEye), and when
 double g_atEyeAt = -1e9;
 int g_lastLoaded = -1;         // the slot's count last frame (-1 not known)
+shotcount::HandOut g_handOut;  // (a server's magazine out by hand: its drop in the count is no shot)
 unsigned g_lastWrites = 0, g_lastM320 = 0;
 double g_triggerAt = -1e9, g_m320At = -1e9, g_maintainAt = 0.0;
 launchkick::Launch g_launch;   // a tube launcher's rounds waiting for their rocket to have left (launchkick.h)
@@ -1329,8 +1331,10 @@ const recoil::Output& Step(const In& in) {
         const bool counted = drawn && (g_gun.key.slot == 0 || g_gun.key.slot == 1 || g_gun.key.slot == 5) && !recoil::Launcher(g_gun.gun.kind) && !g_gun.otherInSlot &&
                              ammo::RoundsInSlot(g_gun.key.slot, loaded);
         const unsigned writes = ammo::CountWrites();
+        // (Stepped every frame: a magazine taken out with the trigger long up is used up all the same.)
+        const int fell = g_handOut.Step(now, posebridge::MagazinesOut(), g_lastLoaded, counted ? loaded : -1);
         if (counted && g_lastLoaded >= 0 && writes == g_lastWrites && heldNow && !ammo::M320Up() && now - g_triggerAt <= kTriggerLately) {
-            rounds = shotcount::Fired(g_lastLoaded, loaded);  // (more than 3 is a magazine between frames, not shots)
+            rounds = fell;  // (more than 3 is a magazine between frames, not shots)
         }
         g_lastLoaded = counted ? loaded : -1;
         g_lastWrites = writes;

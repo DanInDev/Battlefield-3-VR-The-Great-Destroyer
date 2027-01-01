@@ -44,6 +44,65 @@ int main() {
         Check(!shotcount::ToldRounds(true, 0, 0, -1, out) && out == 7, "s12 no gun's count told ('none'): none");
         Check(!shotcount::ToldRounds(true, -1, -1, 5, out) && out == 7, "s13 no slot in hand (no soldier) asked as -1: none");
     }
+    // A magazine out by hand on a server: 72 frames a second, the server's answer 0.15 s later.
+    {
+        constexpr double kFrame = 1.0 / 72.0;
+        struct Run {
+            shotcount::HandOut out;
+            double now = 100.0;
+            unsigned outs = 5;
+            int last = -1, rounds = 0;
+            void For(double seconds, int loaded) {
+                for (double t = 0.0; t < seconds; t += kFrame, now += kFrame)
+                    rounds += out.Step(now, outs, last, loaded), last = loaded;
+            }
+        };
+        bool none = true, chambered = true, shotToo = true, open = true;
+        for (int left = 2; left <= 4; ++left) {
+            Run r;
+            r.For(0.5, left + 1);
+            r.For(0.1, left);  // (a shot, then the magazine out at once)
+            ++r.outs;
+            r.For(0.15, left);
+            r.For(0.1, 1);
+            none = none && r.rounds == 1;
+            r.For(0.2, 0);
+            chambered = chambered && r.rounds == 2;
+            Run s;
+            s.For(0.5, left + 2);
+            ++s.outs;
+            s.For(0.05, left + 2);
+            s.For(0.1, left + 1);  // (a shot that was still on its way)
+            s.For(0.1, 1);
+            shotToo = shotToo && s.rounds == 1;
+            Run o;
+            o.For(0.5, left);
+            ++o.outs;
+            o.For(0.15, left);
+            o.For(0.5, 0);
+            open = open && o.rounds == 0;
+        }
+        Check(none, "s14 a magazine out by hand with 2 to 4 left: its drop to the chambered round is no shot");
+        Check(chambered, "s15 ... and the chambered round fired right after is one");
+        Check(shotToo, "s16 a shot between the hand and the server's answer still counts");
+        Check(open, "s17 an open bolt's box out, to 0: no shot");
+        Run r;
+        r.For(0.5, 1);
+        ++r.outs;
+        r.For(0.2, 1);
+        r.For(0.2, 0);
+        Check(r.rounds == 1, "s18 only the chambered round in the gun, the magazine out, fired: a shot");
+        Run late;
+        late.For(0.5, 3);
+        ++late.outs;
+        late.For(1.5, 3);  // (the server never answered)
+        late.For(0.1, 2), late.For(0.1, 1), late.For(0.1, 0);
+        Check(late.rounds == 3, "s19 no answer within a second: later shots all count");
+        Run first;
+        first.For(0.1, 2);
+        first.For(0.1, 1);
+        Check(first.rounds == 1, "s20 magazines taken out before this was first asked: nothing waits for them");
+    }
     std::printf("%d of %d checks failed\n", g_failures, g_checks);
     return g_failures ? 1 : 0;
 }
