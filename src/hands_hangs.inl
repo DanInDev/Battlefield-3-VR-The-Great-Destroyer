@@ -14,6 +14,8 @@ struct SlingState {
     float bodyYaw = 0.0f;
     bool haveYaw = false;
     bool hung = false;
+    ULONGLONG keptAt = 0;  // (#120: last drawn at the right hand while the left had a grenade, and where: a let-go flies from there)
+    float keptFrom[12] = {};
     bool atHandSaid = false;  // (#131: "in the right hand from the press" said for this draw)
     ULONGLONG flightAt = 0;  // a let-go's flight there began (0: none under way)
     float flightFrom[12] = {};
@@ -173,7 +175,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     // (Hung while another slot is out, or while it is the game's weapon itself but let go of: put away there, #67, #95.)
     // (And the M67 the game's weapon with no VR hand holding one: on the chest, the game's own view of it in its arms left out, 2026-12-28.)
     const bool letGo = slots.current == slot && (item ? i == skin::kHangGrenade && !g_grenadeHands.Holding() && !g_sweeping
-                                                      : g_stowedNow.load(std::memory_order_relaxed));
+                                                      : g_stowedNow.load(std::memory_order_relaxed) || g_gunKept.LetGo() == slot);  // (#120: let go of during a grenade's hold)
     // (The M67 with none left, as the server tells the count: off the chest, as a real vest's last grenade gone; kept for when more come.)
     const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
     // (#124: the M67 in a VR hand from the grab on, the game still bringing it out: off the chest, drawn in that hand at once, not a bare fist for its
@@ -200,12 +202,17 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
             g_itemHand == 1 ? "an item in the right hand" : "the draw given up (no gun came, or its time out)");
         st.atHandSaid = false;
     }
+    bool atKept = false;  // (#120: at the right hand, not on the body)
     if (drawAtHand) {
         hang = SweepPrimaryPose(fromHead, st.palm, pose);
         if (hang && !st.atHandSaid)
             Log("%s %s (%s) in the right hand from the grip's press, the game still switching (#131)", place.tag, place.what, st.name);
         st.atHandSaid = hang;
         st.haveYaw = false;
+    } else if (atKept = hang && !item && g_gunKeptSlot == slot && g_itemHand != 1 && SweepPrimaryPose(fromHead, st.palm, pose); atKept) {
+        st.haveYaw = false;
+        st.keptAt = GetTickCount64();
+        std::memcpy(st.keptFrom, pose, sizeof(st.keptFrom));  // (#120: the left holds a grenade, this hand still the gun: in it, not on the body; gunkept.h)
     } else if (sweepHeld) {
         hang = SweepPrimaryPose(fromHead, st.palm, pose);
         if (hang && !st.hung)
@@ -238,6 +245,8 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
             st.flightAt = letGo && g_slingFromAt && nowMs - g_slingFromAt < 200 ? nowMs : 0;
             if (st.flightAt)
                 std::memcpy(st.flightFrom, g_slingFrom, sizeof(st.flightFrom));
+            else if (st.keptAt && nowMs - st.keptAt < 200)
+                st.flightAt = nowMs, std::memcpy(st.flightFrom, st.keptFrom, sizeof(st.flightFrom));
         }
         constexpr float kSlingFlight = 0.3f;
         if (hang && st.flightAt) {
@@ -345,7 +354,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     if (!hang && st.hung)
         Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
     // Put away for a second, its draws as they stay there: saved for the next run's first spawn (itemcache.h).
-    if (!hang || drawAtHand || sweepHeld)
+    if (!hang || drawAtHand || sweepHeld || atKept)
         st.hungSince = 0;
     else if (!st.hungSince)
         st.hungSince = GetTickCount64();
@@ -355,7 +364,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         st.saveAsked = true;
         itemcache::PutAway(kind, slots.name[slot], i, st.palm);
     }
-    st.hung = hang;
+    st.hung = hang && !atKept;
     skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand,
                   atHand ? partBone : -1, atHand && partBone >= 0 ? part : nullptr);
     if (const ULONGLONG now = GetTickCount64(); (hang || atHand) && now - st.saidAt >= 1000) {
@@ -365,7 +374,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         gunhost::KindInfo info;
         const bool kept = gunhost::Info(kind, info);
         Log("%s the %s drawn at %s in the second: passes left %u, right %u, eye not known %u; kept: %s", place.tag, st.name,
-            atHand ? (partBone >= 0 ? "both hands" : side == 1 ? "the right hand" : "the left hand") : place.at, byEye[1], byEye[2],
+            atHand ? (partBone >= 0 ? "both hands" : side == 1 ? "the right hand" : "the left hand") : atKept ? "the right hand (#120)" : place.at, byEye[1], byEye[2],
             byEye[0], kept ? info.draws : "nothing");
     }
 }

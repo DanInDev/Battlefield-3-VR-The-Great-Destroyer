@@ -68,6 +68,7 @@
 #include "gunbody.h"
 #include "gunbodies.h"
 #include "gunhost.h"
+#include "gunkept.h"
 #include "gunknockrun.h"
 #include "gundetail.h"
 #include "gunprofile.h"
@@ -9068,6 +9069,8 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
                 g_holsterSet.on ? "the pick" : "holsters off");
         }
     }
+    if (togetherPrimary && g_gunKept.LetGo() == togetherSlot && f.enabled && f.stowSide < 0 && f.drawSide < 0)
+        f.stowSide = 1;  // (#120: let go of while the left held a grenade, the grasp asleep: put away as it wakes with the gun)
     const int triggerWas = g_graspNow.trigger;
     const grasp::Result r = grasp::Update(f, g_grasp);
     g_graspNow = r;
@@ -9588,7 +9591,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     g_leverBy[1] += ((t.gun && reload::HandleSide() == 1 ? 1.0f : 0.0f) - g_leverBy[1]) * 0.35f;
     if (!g_freeOn && g_itemHand >= 0 && g_rightSeen) {
         // An item in a VR hand (BF4-VR's knife_in_hand, its grenade): the right glove at its controller, a fist round the knife's grip or the M67 in it; the M67
-        // in the left, the right its own empty hand closing with its grip (no rifle in it: the rifle's on the sling). Never the game's arm swinging it.
+        // in the left, the right its own empty hand closing with its grip (on the gun it kept, gunkept.h, else on nothing: the rifle's on the sling). Never the game's arm swinging it.
         g_rightBlend = 0.0f;
         g_holdOutOfReachBy[1] = false;
         t.rightGlove = skin::kRightOwn;
@@ -15433,6 +15436,10 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void GunAsked() {
+    g_gunAskedAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
 void DrawAtHand(int slot) {

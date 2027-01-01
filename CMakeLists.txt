@@ -2309,6 +2309,9 @@ add_executable(grenadehandstest tools/grenadehandstest.cpp)
 # table of everything a player holds (the guns one- and two-handed, the pistol, a magazine, every itemrows row) and each hand's answer; the
 # defibrillator takes both, the T-UGS the left alone; a new itemrows row without a decision fails.
 add_executable(grenadefreetest tools/grenadefreetest.cpp)
+# The gun kept in the right hand while the left holds a grenade (src/gunkept.h, #120): from the grenade being the game's weapon till the gun is back, let go
+# of to the sling, never with the grenade in that hand, a second grenade, a gun that never comes back, a death, a quick put-back.
+add_executable(gunkepttest tools/gunkepttest.cpp)
 # The medic bag, the ammo box, C4 and the mines let go of by hand (src/bagthrow.h, #97; gadgetrules' LetGoBag): held while the grip is (drawn with it held, or
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
 # near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.
