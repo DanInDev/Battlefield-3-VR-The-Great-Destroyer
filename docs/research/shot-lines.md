@@ -23,8 +23,10 @@ whole server, what they do and what is seen. What does each, the same code for e
 - **Under real fire it's rare, and not understood.** Four fights with hard bots on our server, one bot at a time put 15, 40 or 60 m off, about five minutes of
   fire: the game's event `Player:SuppressedEnemy` named the player hundreds of times a fight, yet the live factor the rule reads left 0 in one fight only
   (once at its full, seen as a peak, no time measured). The game's data (`swaytest`, `G.Mark`): suppressed past 0.4 till 0.3, fades 0.5, within 1.5 m,
-  after 2 s; the mark lowered to 0.02 for a test changed nothing. So the event isn't "is suppressed now". Open: what makes the factor rise. Till
-  then the scatter is proven with the level forced, and the partial blur (`suppressblur` between 0 and 1) has never been seen drawn: headset row 225.
+  after 2 s; the mark lowered to 0.02 for a test changed nothing. So the event isn't "is suppressed now". What makes the factor rise was
+  read on 2027-01-01 ([suppression.md](suppression.md)): several close misses of automatic fire in quick succession, or one or two of a bolt rifle's; why 0.02 changed
+  nothing is still open. Till then the scatter is proven with the level forced, and the partial blur (`suppressblur` between 0 and 1) has never been seen drawn:
+  headset row 225.
 - **The marksman rifles** got none of the 0.2 at first (0.01 degrees): the game takes a tick's recovery off the angle before the round draws from it. That much
   is put on top now (`fades` in `gunsway.lua`): 0.1 to 0.5.
 - **A window in front of the game** stops the trigger: `gunline.ps1` says STOPPED. `-` as a value never reaches the server through the bench's `rcon`: use `x`.
