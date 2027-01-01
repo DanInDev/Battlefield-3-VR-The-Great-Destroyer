@@ -144,6 +144,8 @@ struct Frame {
     int drawSide = -1;  // drawn now from its place into that hand by its pistol grip: put away and nothing waiting only, that hand its own
                         // controller and seen; as a take (its trigger firing once under kArm, its squeeze spent), armed only by its grip past kTake
                         // now (a pick into an open hand isn't: its open grip doesn't drop it, as at a spawn)
+    bool drawGripped = false;  // ... by a squeeze begun for it (together mode's sling and hip): armed by a grip not yet let go of (kLetGo) as well. The gun
+                               // comes 0.2 to 0.3 s after that squeeze; eased below kTake by then, the hand opening kept the gun in an open hand.
     // Two handgrips side by side (the Javelin's, hands.cpp from skin::HeldHandgrips): either grip alone is a full hold. The trigger hand letting go
     // while the other hand holds its own grip (HandIn::onSupport) hands the gun over: that hand holds it now (kHeld, its trigger the one that fires),
     // armed as its grip is, its trigger firing only once it has been under kArm (never at the hand-over with it squeezed: the review of 2026-12-09);
@@ -604,7 +606,7 @@ inline Result Update(const Frame& f, State& s) {
                 s.holder = Holder::kHeld, s.trigger = drawBy, s.barrel = -1;
                 s.glideTime = 0.0f, s.glideFromWorld = false, s.glideFor = 0.0f;
                 take(drawBy);
-                s.armed[drawBy] = h[drawBy].live && !f.gameReload && h[drawBy].squeeze >= kTake;
+                s.armed[drawBy] = h[drawBy].live && !f.gameReload && h[drawBy].squeeze >= (f.drawGripped ? kLetGo : kTake);
                 r.drawn = drawBy;
             } else if (!f.frozen && (lyingHere || candidates > 0)) {
                 // Metres from p to the middle of the box lo-hi: two things whose boxes both hold the hand go to the nearer middle.
