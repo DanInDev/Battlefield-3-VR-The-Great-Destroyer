@@ -27,7 +27,7 @@ void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
     f.hand = grenadeHand;
     f.gripped = gripped;
     f.gunInRight = g_gripHandNow.load(std::memory_order_relaxed) == 1 && !g_stowedNow.load(std::memory_order_relaxed);
-    f.slot = slots.current;
+    f.slot = f.valid ? underbarrel::HeldSlot(slots) : -1;  // (the launcher under the rifle selected: the rifle, as SlingStep has it)
     const int was = g_gunKeptSlot;
     g_gunKeptSlot = g_gunKept.Update(f);
     if (g_gunKeptSlot != was)
@@ -122,7 +122,7 @@ void GrenadeStep(const XrPosef& head) {
             GrenadeEnd(side);
         }
     }
-    GunKeptStep(seconds, true, r.hand, g_grenadeClaims[1] || f.gunGrip);
+    GunKeptStep(seconds, true, r.hand, f.gunGrip);
     gunslots::Slots slots;
     const bool slotsKnown = posebridge::GunSlots(slots);
     if (r.biteNow) {

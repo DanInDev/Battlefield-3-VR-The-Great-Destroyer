@@ -48,5 +48,6 @@ the teeth (held at the mouth, pulled away), as #54 built it.
 
 The game must have the M67 as its weapon to throw it, so it no longer draws the gun. Until now the mod then drew it on the sling, though the right hand
 still gripped it. Now (`src/gunkept.h`) its kept draw is put at the right controller, as in the moment of a draw from the sling (#131), from the M67 being
-the game's weapon until the gun is back; letting go of the grip puts it on the sling. It is a picture only: it can't fire until the game has it again.
+the game's weapon until the gun is back. The hand opens to take the pin too, so a short opening keeps the gun; open for 0.8 s it flies to the sling.
+It goes with the hand, to the pin as well. It is a picture only: it can't fire until the game has it again.
 What the other players see is as before. Not seen in the game yet: headset row 238.

@@ -47,7 +47,10 @@ int main() {
         gunkept::Kept k;
         Run(k, 0.25f, true, 0, true, true, 0, -1);
         Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
-        Check(Run(k, 1.0f, true, 0, false, false, kGrenade, -1), "K2 the grip let go of: to the sling at once");
+        Check(Run(k, 0.5f, true, 0, false, false, kGrenade, 0) && Run(k, 1.0f, true, 0, true, false, kGrenade, 0) && Run(k, 0.5f, true, 0, false, false, kGrenade, 0) &&
+                  Run(k, 1.0f, true, 0, true, false, kGrenade, 0), "K2 the hand opened and closed again, as for the pin: kept");
+        Run(k, gunkept::kOpenSeconds + 0.05f, true, 0, false, false, kGrenade, 0);
+        Check(Run(k, 1.0f, true, 0, false, false, kGrenade, -1), "K2 the hand left open: let go of, to the sling");
         Check(Run(k, 1.0f, true, 0, true, false, kGrenade, -1), "K2 ... and a grip closed again on nothing brings no gun");
     }
     {
@@ -83,7 +86,8 @@ int main() {
     }
     const std::string grenades = Text("src/hands_grenades.inl"), hangs = Text("src/hands_hangs.inl"), cmake = Text("src/hands.cpp");
     Check(grenades.find("g_gunKept.Update(") != std::string::npos && hangs.find("g_gunKeptSlot == slot") != std::string::npos &&
-              cmake.find("#include \"gunkept.h\"") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it");
+              hangs.find("st.hung = hang && !kept;") != std::string::npos && grenades.find("GunKeptStep(seconds, true, r.hand, f.gunGrip);") != std::string::npos &&
+              cmake.find("#include \"gunkept.h\"") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it; the hand's own grip, not the one frozen through a hold (r.gunBusy); in the hand isn't on the body");
     printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

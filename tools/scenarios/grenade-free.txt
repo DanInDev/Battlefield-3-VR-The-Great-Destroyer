@@ -51,3 +51,15 @@ sim 1.2 say right let go
 log 2 Grenade: put back
 wait 2
 bench key 1
+wait 2
+# the rifle in the right again, a grenade in the left, and the right hand left open: the rifle goes to the sling (gunkept.h)
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 0 right squeeze 1
+sim 0 left 0.10 -0.27 -0.10 0 0 0 over 0.5
+sim 1.5 left squeeze 1 over 0.1
+sim 2.5 say left took again
+log 3 Grenade: the gun kept in the right hand
+sim 0 right squeeze 0 over 0.1
+log 3 Grenade: the gun let go of
+sim 0 left squeeze 0 over 0.1
+wait 2
