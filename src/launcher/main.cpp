@@ -100,6 +100,7 @@ struct App {
     int botLevel = -1;           // the Bots button's difficulty (botlevels.h), -1 none chosen: the instance's remembered one when it has one
     hostgame::Game game;         // what the server plays, as the instance's files said at the last look
     std::vector<std::string> mapfiles;  // fun-bots' "<level>_<mode>" with paths, the game's own levels' when it isn't there
+    unsigned hostChange = 0;     // counts the page's own changes: a look begun before one says what was
     bool hostListed = false;     // it reports to a VR directory
     bool hostBusy = false;       // something answers or listens on the server's admin port: its ports and folder are left alone
     bool gameSetting = false;    // vu-server.ps1 game under way: its buttons wait for what it says
@@ -784,6 +785,7 @@ struct HostLook {
     std::vector<std::string> mapfiles;
     std::string applied;    // the rules this look sent (empty: none differed), or why they couldn't be
     bool passworded = true;  // Startup.txt has a game password
+    unsigned change = 0;     // app.hostChange as the look began
 };
 
 // [host] soldier_health, recoil and bot_health from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
@@ -905,8 +907,9 @@ void StartHostLook(HWND dialog) {
     if (app.hostLooking)
         return;
     app.hostLooking = true;
-    std::thread([dialog, instance = InstancePath()] {
+    std::thread([dialog, instance = InstancePath(), change = app.hostChange] {
         HostLook* look = LookAtHost(instance).release();
+        look->change = change;
         if (!PostMessageW(dialog, kHostMessage, 0, reinterpret_cast<LPARAM>(look)))
             delete look;
     }).detach();
@@ -1227,6 +1230,7 @@ void SetPassword(HWND dialog, std::string password) {
     if (!why.empty())
         Fail(dialog, why);
     else {
+        ++app.hostChange;
         ShowPassword(dialog, true, !off);
         if (app.hostUp && app.hostListed)  // (the VR directory says open or by invite)
             RunHidden(dialog, ServerScript(L"vu-server.ps1"), L"directory", false);
@@ -1306,6 +1310,7 @@ void PickInstance(HWND dialog) {
             Show(dialog, IDC_MESSAGE, L"The launcher uses the server in this folder now.", Tone::kGood);
         else
             Say(dialog, L"No server in this folder yet. Set it up once: server\\vu-server.ps1 setup -InstancePath \"<this folder>\" -KeyPath <server.key>");
+        ++app.hostChange;
         app.hostAt = 0;
         ShowAdvanced(dialog);
     }
@@ -2213,6 +2218,10 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     case kHostMessage: {
         std::unique_ptr<HostLook> look(reinterpret_cast<HostLook*>(lparam));
         app.hostLooking = false;
+        if (look->change != app.hostChange) {
+            app.hostAt = 0;  // (begun before a change here: look again)
+            return TRUE;
+        }
         app.hostAt = GetTickCount64();
         ShowHost(dialog, *look);
         return TRUE;
@@ -2224,6 +2233,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         else
             Say(dialog, *said);
         app.gameSetting = false;
+        ++app.hostChange;
         app.hostAt = 0;  // (look again now: the game or the stop changed what the page shows)
         return TRUE;
     }
