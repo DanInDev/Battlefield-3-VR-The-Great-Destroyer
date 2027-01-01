@@ -109,7 +109,7 @@ void __cdecl CopyHook(void* job, uint8_t* pose) {
         return;
     }
     const ULONGLONG now = GetTickCount64();
-    Kept* kept = nullptr;
+    bool known = false;
     long tagged = 0;
     {
         std::lock_guard lock(g_mutex);
@@ -134,17 +134,20 @@ void __cdecl CopyHook(void* job, uint8_t* pose) {
         }
         if (tagged)
             g_lastCount = count;
-        if (found != g_kept.end())
-            kept = found->second.get();
+        known = found != g_kept.end();
     }
     g_original(job, pose);
     if (g_who.load(std::memory_order_relaxed))
         NoteSeen(job, pose, bones, count, tagged != 0, now);
-    if (!kept)
+    if (!known)
         return;
     g_tagged.fetch_add(tagged, std::memory_order_relaxed);
     long restored = 0;
     std::lock_guard lock(g_mutex);
+    const auto still = g_kept.find(reinterpret_cast<uintptr_t>(bones));  // (looked up again: OnFrame, another thread, may have dropped it meanwhile)
+    if (still == g_kept.end())
+        return;
+    const Kept* kept = still->second.get();
     for (int i = 0; i < count; ++i) {
         if (!kept->at[i] || now - kept->at[i] > kFreshMs)
             continue;

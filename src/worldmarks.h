@@ -88,8 +88,12 @@ public:
     void Tell(const People& people, uint64_t now) {
         const float span = told_ ? Clamp(static_cast<float>(now - told_) * 0.001f * 1.1f, 0.05f, 0.7f) : 0.1f;
         told_ = now;
-        for (Track& t : track_)
+        for (Track& t : track_) {
+            // (Nothing fades while nothing is drawn: one not told for kForget is dropped here, or the next look would flash them where they were.)
+            if (t.used && now - t.since > kForget)
+                t.used = false;
             t.here = false;
+        }
         for (int i = 0; i < people.count; ++i) {
             const Person& p = people.item[i];
             Track* at = nullptr;
@@ -136,7 +140,7 @@ public:
 
 private:
     static constexpr float kJump = 12.0f;
-    static constexpr uint64_t kStale = 2500;
+    static constexpr uint64_t kStale = 2500, kForget = 2500;
     struct Track {
         bool used = false, here = false, fresh = true;
         char kind = 'T';

@@ -1,7 +1,8 @@
 // The rest of the HUD where it belongs (src/worldmarks.h, src/textpic.h; the owner 2026-12-16, issue #100), without the game. Each check prints PASS or
 // FAIL; the exit code is the number failed.
-//   1  the lines: people (percent-encoded too, a broken one skipped), a hit's place, a kill's word, the prompt and its name; broken ones refused
-//   2  people: carried between two tellings without a jump, a new life far off not slid across the map, faded in and out, gone when nothing is told
+//   1  the lines: people (percent-encoded too, a broken one skipped; the most the Lua tells fit the bridge's room, one cut short known), a hit's place, a kill's word, the prompt and its name; broken ones refused
+//   2  people: carried between two tellings without a jump, a new life far off not slid across the map, faded in and out, gone when nothing is told; one gone
+//      while nothing was drawn never shown at the next look
 //   3  hits: a mark whole at once and gone in time; a kill turns its enemy's mark red, its own late hit adds none; two enemies, two marks
 //   4  points: a kill and its headshot one sum, a later one a new sum; its words
 //   5  the panel beside the barrel: on the holding hand's side as seen, its near edge behind the barrel and that part alone hidden, from both eyes;
@@ -10,6 +11,7 @@
 //   7  pictures: a person's arrowhead points down; the hit's strokes leave the middle open; words drawn, against the side asked for
 // Usage: worldmarkstest
 
+#include "../src/bridgeline.h"
 #include "../src/textpic.h"
 #include "../src/worldmarks.h"
 
@@ -41,6 +43,18 @@ void Lines() {
           "a squad mate and an enemy read, the broken one skipped: %d", p.count);
     Check(ParsePeople("- HTTP/1.1", p) && p.count == 0, "\"-\": nobody");
     Check(!ParsePeople("X,1,2,3,4 HTTP/1.1", p), "an unknown kind refused");
+    // The Lua's most (worldmarks.lua: 40), each as long as they come, every comma as VU's HTTP call sends it, with its headers.
+    std::string full = "GET /people/";
+    for (int i = 0; i < 40; ++i)
+        full += std::string(i ? "_" : "") + "T%2C" + std::to_string(200 + i) + "%2C-1234.56%2C-123.45%2C-1234.56";
+    const size_t line = full.size();
+    full += " HTTP/1.1\r\n";
+    Check(ParsePeople(full.c_str() + 12, p) && p.count == 40 && Close(p.item[39].pos[2], -1234.56f, 0.01f) && full.size() + 512 < bridgeline::kMost,
+          "40 people, %zu characters: all read, and room for the headers", line);
+    const std::string cut(bridgeline::kMost - 1, 'x'), ended = "GET /pose HTTP/1.1\r\n" + std::string(bridgeline::kMost, 'h');
+    Check(bridgeline::Cut(cut.c_str(), cut.size()) && !bridgeline::Cut(ended.substr(0, bridgeline::kMost - 1).c_str(), bridgeline::kMost - 1) &&
+              !bridgeline::Cut("GET /gun", 8),
+          "a line with its end missing known; long headers after a whole line, and a short one, are not that");
     Check(ParsePeople("D,4,1,2,3_T,5,4,5,6 HTTP/1.1", p) && p.count == 2 && p.item[0].kind == 'D' && p.item[0].id == 4, "a teammate down (D) read");
     {
         unsigned char rgba[kMark * kMark * 4];
@@ -109,6 +123,16 @@ void Crowds() {
     c.Now(4010, 0.2f, s);
     c.Now(8000, 0.3f, s);
     Check(c.Now(8010, 0.1f, s) == 0, "nothing told for 4 s: gone");
+    // Drawn, then the hand down (nothing drawn, still told every 0.5 s): the enemy long gone by the next look isn't flashed where they were.
+    Crowd away;
+    away.Tell(One('E', 9, 1.0f), 10000);
+    away.Now(10010, 0.5f, s);
+    away.Tell(One('T', 4, 2.0f), 10500);
+    const int soon = away.Now(10510, 0.011f, s);
+    for (uint64_t now = 11000; now <= 20000; now += 500)
+        away.Tell(One('T', 4, 2.0f), now);
+    const int later = away.Now(20010, 0.011f, s);
+    Check(soon == 2 && later == 1 && s[0].id == 4, "no longer told while drawn: fading (%d shown); gone while nothing was drawn: not shown at the next look (%d)", soon, later);
 }
 
 int Alive(Hits& h, uint64_t now, int* kills = nullptr) {
