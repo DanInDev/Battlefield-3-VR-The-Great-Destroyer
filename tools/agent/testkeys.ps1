@@ -1,6 +1,6 @@
 # What each test program depends on, as one hash a test (tools\gate.ps1 runs a test again only when its hash changed since it last passed).
 # A test's hash covers: its .exe (so every header and source compiled in), and every file its own sources name in a string: a tracked file by its
-# name ("skin.cpp", "bf3vr.ini"; one in tools\, or a list, *_tables.h, with what it names itself), a built program or the DLL, a dump or recording in build\ by its folder's or file's name (told by size and time). A test that lists folders
+# name ("skin.cpp", "bf3vr.ini"; one in tools\, or a list, *_tables.h, with what it names itself), a built program (not the DLL, linked anew at every build: only buildinfotest reads it, and the gate always runs that), a dump or recording in build\ by its folder's or file's name (told by size and time). A test that lists folders
 # itself depends on all of src, server, release, together and injector. Naming too much only runs a test once more; so a name is matched anywhere.
 function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests, [switch]$Show) {
 	$sha = [Security.Cryptography.SHA1]::Create()
@@ -69,7 +69,7 @@ function Get-TestKeys([string]$Root, [string]$Out, [string[]]$Tests, [switch]$Sh
 			foreach ($i in $w.Includes) { $todo.Enqueue($i) }
 			foreach ($name in $w.Names) {
 				if ($byName.ContainsKey($name)) { foreach ($f in $byName[$name]) { [void]$parts.Add("$f " + (& $hashFile (Join-Path $Root $f))); if ($f -match '^tools/.*\.(ps1|bat|h|cpp|py)$|_tables\.h$') { $todo.Enqueue($f) } } }
-				if ($name -match '\.(exe|dll)$' -and $name -ne "$test.exe" -and [IO.File]::Exists((Join-Path $Out $name))) { [void]$parts.Add("built $name " + (& $hashFile (Join-Path $Out $name))) }
+				if ($name -match '\.(exe|dll)$' -and $name -notin "$test.exe", 'bf3vr.dll' -and [IO.File]::Exists((Join-Path $Out $name))) { [void]$parts.Add("built $name " + (& $hashFile (Join-Path $Out $name))) }
 				if ($name -match '%.*\.(bin|dds|raw|dat|csv|rec)$|^mesh_\w*%') { [void]$parts.Add("loose $loose") }  # (a dump's name made by a format: mesh_%d_...)
 				if ($data.ContainsKey($name)) { [void]$parts.Add("build $name $($data[$name])") }
 			}
