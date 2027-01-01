@@ -35,6 +35,11 @@ bool M320UpOrRecent() {
     return false;
 }
 }  // namespace ammo
+namespace posebridge {
+unsigned MagazinesOut() {
+    return 0;
+}
+}  // namespace posebridge
 #endif
 namespace shadercache {
 ID3DBlob* Get(const Shader&, std::string*) {

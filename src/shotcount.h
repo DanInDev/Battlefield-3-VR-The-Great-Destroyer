@@ -30,14 +30,14 @@ inline bool ToldRounds(bool told, int current, int slot, int toldLoaded, int& ou
 
 // A magazine taken out by hand on a server: the server sets the gun to what stays in it (1 chambered, 0 in an open bolt's), and that comes back here as
 // a told count a moment later, with nothing of the mod's own written (ammo::CountWrites): with 2 to 4 rounds left it looked like 1 to 3 shots, and the
-// gun kicked for it. Each magazine out takes one such drop, the first to land on 1 or 0 from 2 or more within kAnswer seconds; a shot before it lands
-// higher, the chambered round's after it begins at 1.
+// gun kicked for it. Each magazine out takes one such drop, the first to land on 1 or 0 from 2 or more within kAnswer seconds. A shot before it from 3 or
+// more lands higher and counts, the chambered round's after it begins at 1 and counts; only one fired from just 2 in that moment is taken for the drop.
 class HandOut {
 public:
     static constexpr double kAnswer = 1.0;  // the Lua's poll, the way to the server and the count's way back
 
-    // outs: the magazines taken out by hand so far (posebridge::MagazinesOut). Returns the rounds fired (Fired), none for the magazine's own drop.
-    int Step(double now, unsigned outs, int lastLoaded, int loaded) {
+    // outs: the magazines taken out by hand so far (posebridge::MagazinesOut). True for the magazine's own drop. Asked every frame.
+    bool Drop(double now, unsigned outs, int lastLoaded, int loaded) {
         if (outs != outs_) {
             if (known_)
                 until_ = now + kAnswer;
@@ -46,10 +46,12 @@ public:
         known_ = true;
         if (now < until_ && lastLoaded >= 2 && (loaded == 0 || loaded == 1)) {
             until_ = -1.0;
-            return 0;
+            return true;
         }
-        return Fired(lastLoaded, loaded);
+        return false;
     }
+    // The rounds fired (Fired), none for that drop.
+    int Step(double now, unsigned outs, int lastLoaded, int loaded) { return Drop(now, outs, lastLoaded, loaded) ? 0 : Fired(lastLoaded, loaded); }
 
 private:
     unsigned outs_ = 0;
