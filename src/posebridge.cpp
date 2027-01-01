@@ -12,6 +12,7 @@
 #include <mutex>
 #include <string>
 
+#include "bridgeline.h"
 #include "buildinfo.h"
 #include "config.h"
 #include "gunwire.h"
@@ -128,8 +129,8 @@ radar::Mates g_mates;
 ULONGLONG g_matesAt = 0;
 
 void Answer(SOCKET client) {
-    // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or 1 KB.
-    char request[1024];
+    // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or it's full.
+    char request[bridgeline::kMost];
     int got = 0;
     DWORD timeout = 500;
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
@@ -143,6 +144,12 @@ void Answer(SOCKET client) {
             break;
     }
     request[got] = 0;
+    if (bridgeline::Cut(request, static_cast<size_t>(got))) {
+        static bool s_said = false;  // (this server's one thread)
+        if (!std::exchange(s_said, true))
+            Log("Pose bridge: a line of the client Lua's too long to read (over %u characters), not used: \"%.60s\" (said once)", static_cast<unsigned>(bridgeline::kMost), request);
+        request[0] = 0;
+    }
     std::string body;
     int status = 404;
     // The round's state from the server mod (issue #7): GET /round/over or /round/start.
