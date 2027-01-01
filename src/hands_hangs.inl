@@ -206,6 +206,8 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
             Log("%s %s (%s) in the right hand from the grip's press, the game still switching (#131)", place.tag, place.what, st.name);
         st.atHandSaid = hang;
         st.haveYaw = false;
+    } else if (hang && !item && g_gunKeptSlot == slot && g_itemHand != 1 && SweepPrimaryPose(fromHead, st.palm, pose)) {
+        st.haveYaw = false;  // (#120: the left holds a grenade, this hand still the gun: in it, not on the body; gunkept.h)
     } else if (sweepHeld) {
         hang = SweepPrimaryPose(fromHead, st.palm, pose);
         if (hang && !st.hung)

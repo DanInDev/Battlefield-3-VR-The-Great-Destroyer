@@ -30,6 +30,8 @@ sim 0 left 0.10 -0.27 -0.10 0 0 0 over 0.5
 sim 0.8 left squeeze 1 over 0.1
 sim 1.6 say left took
 log 2 Grenade: taken at the right chest by the left \(off\) hand
+# the right still grips the rifle: it stays in that hand, not on the sling (gunkept.h, #120)
+log 3 Grenade: the gun kept in the right hand
 sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
 sim 0.6 left squeeze 0 over 0.1
 sim 1.2 say left let go

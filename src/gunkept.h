@@ -1,0 +1,59 @@
+#pragma once
+
+// The gun kept in the right hand while the left holds a grenade (#120, together mode; BF4-VR's: the gun stays in its hand). To throw the M67 the game must
+// have it as its weapon, so its own draw of the gun goes; the mod's kept draw of it (the sling's) is put at the right hand meanwhile, not on the sling, for
+// as long as the grip that held it does. Engine-free: tools/gunkepttest.cpp checks it. Stepped once a frame by hands_grenades.inl, read by hands_hangs.inl.
+
+namespace gunkept {
+
+constexpr float kBackSeconds = 4.0f;  // the gun not back this long after the grenade: no longer kept (the throw's 1.2 s, the game's switch, its key asked again)
+constexpr float kSettleSeconds = 0.6f;  // the gun still the game's just after a quick let-go: the grenade it was already bringing out may yet come
+
+struct Frame {
+    float seconds = 0.0f;
+    bool valid = false;      // a soldier, both hands seen, the holsters on
+    bool holding = false;    // a VR hand holds a grenade
+    int hand = 0;            // which: 0 the left, 1 the right
+    bool gripped = false;    // the right hand's grip as the gun has it (frozen while that hand pulls the pin)
+    bool gunInRight = false; // the right hand holds the gun by its pistol grip, as the hands' step before left it
+    int slot = -1;           // the game's slot in hand (0 the primary, 1 the sidearm)
+};
+
+class Kept {
+public:
+    // The slot whose gun is in the right hand though the game has another weapon out, -1 none.
+    int Update(const Frame& f) {
+        const bool began = f.valid && f.holding && !was_;
+        was_ = f.valid && f.holding;
+        if (!f.valid) {
+            slot_ = -1;
+            return -1;
+        }
+        if (began) {
+            // (A second grenade before the gun came back: still the same gun in the same grip.)
+            if (f.hand != 0 || !f.gripped)
+                slot_ = -1;
+            else if (slot_ < 0 && f.gunInRight && (f.slot == 0 || f.slot == 1))
+                slot_ = f.slot;
+            back_ = 0.0f;
+        }
+        if (slot_ < 0)
+            return -1;
+        if (!f.gripped || (f.holding && f.hand != 0)) {
+            slot_ = -1;  // (let go of: the sling has it from here)
+            return -1;
+        }
+        if (f.holding)
+            back_ = 0.0f;
+        else if (back_ += f.seconds; (f.slot == slot_ && back_ > kSettleSeconds) || back_ > kBackSeconds)
+            slot_ = -1;  // (the game's own again, or it never came)
+        return slot_ >= 0 && f.slot != slot_ ? slot_ : -1;
+    }
+
+private:
+    int slot_ = -1;
+    bool was_ = false;
+    float back_ = 0.0f;
+};
+
+}  // namespace gunkept

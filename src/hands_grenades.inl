@@ -15,6 +15,27 @@ grenadehands::GripLatch g_grenadeGrip[2];  // (#124: each grip as the grenade re
 ULONGLONG g_grenadeBackAt = 0;  // (#124: a throw's end, when the weapon before comes back out: the game kept the M67 in its hands after a throw)
 bool g_grenadeSqueezeWas[2] = {};  // (each hand's raw squeeze last frame: a fresh one at the chest that took nothing is said)  // (each hand free to take, as last said: the log's line when it changes)
 
+// (#120: the gun kept in the right hand while the left holds a grenade, gunkept.h: the slot whose gun hands_hangs.inl draws at that hand, -1 none.)
+gunkept::Kept g_gunKept;
+int g_gunKeptSlot = -1;
+void GunKeptStep(float seconds, bool valid, int grenadeHand, bool gripped) {
+    gunslots::Slots slots;
+    gunkept::Frame f;
+    f.seconds = seconds;
+    f.valid = valid && posebridge::GunSlots(slots) && slots.current >= 0;
+    f.holding = g_grenadeHands.Holding();
+    f.hand = grenadeHand;
+    f.gripped = gripped;
+    f.gunInRight = g_gripHandNow.load(std::memory_order_relaxed) == 1 && !g_stowedNow.load(std::memory_order_relaxed);
+    f.slot = slots.current;
+    const int was = g_gunKeptSlot;
+    g_gunKeptSlot = g_gunKept.Update(f);
+    if (g_gunKeptSlot != was)
+        Log("Grenade: the gun %s", g_gunKeptSlot >= 0 ? "kept in the right hand, the M67 the game's weapon meanwhile (#120)" :
+            !f.valid ? "no longer kept in the right hand: no soldier, or the hands not seen" : f.slot == was ? "is the game's own again in the right hand" :
+            f.gripped ? "no longer kept in the right hand: it didn't come back" : "let go of: to its place on the body");
+}
+
 void GrenadeEnd(int side) {
     if (g_grenadeClaims[side] && RawSqueezeOf(side) < 0.5f && side == 1 && GetTickCount64() < g_grenadeReleaseUntil)
         return;  // (the gun hand stays the grenade's until it closes again on the gun, or 1.5 s: #54's note, an open hand isn't a let-go of the gun)
@@ -30,6 +51,7 @@ void GrenadeStep(const XrPosef& head) {
     if (!cockpit::OwnHands(mountseat::Cockpit()) || !togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
         g_grenadeHands = grenadehands::Hands{};
         g_grenadeClaims[0] = g_grenadeClaims[1] = false;
+        GunKeptStep(seconds, false, 0, false);
         return;
     }
     const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
@@ -100,6 +122,7 @@ void GrenadeStep(const XrPosef& head) {
             GrenadeEnd(side);
         }
     }
+    GunKeptStep(seconds, true, r.hand, g_grenadeClaims[1] || f.gunGrip);
     gunslots::Slots slots;
     const bool slotsKnown = posebridge::GunSlots(slots);
     if (r.biteNow) {

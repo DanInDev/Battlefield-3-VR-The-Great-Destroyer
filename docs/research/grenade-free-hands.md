@@ -43,5 +43,10 @@ the teeth (held at the mouth, pulled away), as #54 built it.
 ## Not covered
 
 - The M224 mortar's carry (`m224hold.h`) is the campaign's; together mode's mortar is an itemrows row of its own (the right hand, 2026-12-24).
-- While the M67 is the game's weapon the primary is drawn on the sling (`SlingStep`: another slot in hand), not in the hand still holding it.
-  That is its own piece (the gun kept in the hand through a grenade hold).
+
+## The gun kept in the hand (2027-01-01)
+
+The game must have the M67 as its weapon to throw it, so it no longer draws the gun. Until now the mod then drew it on the sling, though the right hand
+still gripped it. Now (`src/gunkept.h`) its kept draw is put at the right controller, as in the moment of a draw from the sling (#131), from the M67 being
+the game's weapon until the gun is back; letting go of the grip puts it on the sling. It is a picture only: it can't fire until the game has it again.
+What the other players see is as before. Not seen in the game yet: headset row 238.

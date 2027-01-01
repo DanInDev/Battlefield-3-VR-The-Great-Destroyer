@@ -1,0 +1,89 @@
+// The gun kept in the right hand while the left holds a grenade (src/gunkept.h, #120), frame by frame at 72 a second, and that the hands use it.
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include "../src/gunkept.h"
+
+namespace {
+int g_failed = 0, g_checks = 0;
+void Check(bool good, const char* what) {
+    ++g_checks;
+    if (!good)
+        ++g_failed;
+    printf("%s %s\n", good ? "ok  " : "FAIL", what);
+}
+constexpr float kFrame = 1.0f / 72.0f;
+constexpr int kGrenade = 6;
+
+// Frames of one state; true if every one of them gave want.
+bool Run(gunkept::Kept& k, float seconds, bool holding, int hand, bool gripped, bool gunInRight, int slot, int want, bool valid = true) {
+    bool good = true;
+    for (float t = 0.0f; t < seconds; t += kFrame)
+        good = k.Update({kFrame, valid, holding, hand, gripped, gunInRight, slot}) == want && good;
+    return good;
+}
+std::string Text(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::erase(s, '\r');
+    return s;
+}
+}  // namespace
+
+int main() {
+    for (const int gun : {0, 1}) {
+        gunkept::Kept k;
+        bool good = Run(k, 0.5f, false, 0, true, true, gun, -1);
+        good = Run(k, 0.25f, true, 0, true, true, gun, -1) && good;
+        Check(good, gun ? "K1 the pistol: the game's own draw till the grenade is its weapon" : "K1 the rifle: the game's own draw till the grenade is its weapon");
+        Check(Run(k, 5.0f, true, 0, true, false, kGrenade, gun), "K1 the grenade the game's weapon: in the right hand all the while it's held");
+        Check(Run(k, 1.4f, false, 0, true, false, kGrenade, gun), "K1 thrown, the game still with the grenade: in the right hand till the gun is back");
+        Check(Run(k, 1.0f, false, 0, true, true, gun, -1), "K1 the game's own gun back: its own draw");
+        Check(Run(k, 1.0f, false, 0, true, true, kGrenade, -1), "K1 a grenade by its key afterwards, none in a hand: not kept");
+    }
+    {
+        gunkept::Kept k;
+        Run(k, 0.25f, true, 0, true, true, 0, -1);
+        Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
+        Check(Run(k, 1.0f, true, 0, false, false, kGrenade, -1), "K2 the grip let go of: to the sling at once");
+        Check(Run(k, 1.0f, true, 0, true, false, kGrenade, -1), "K2 ... and a grip closed again on nothing brings no gun");
+    }
+    {
+        gunkept::Kept k;
+        Check(Run(k, 2.0f, true, 1, true, false, 0, -1) && Run(k, 2.0f, true, 1, true, false, kGrenade, -1), "K3 the grenade in the right hand: never a gun in it too");
+        gunkept::Kept l;
+        Check(Run(l, 0.25f, true, 0, false, false, 0, -1) && Run(l, 2.0f, true, 0, true, false, kGrenade, -1), "K3 the gun on the sling as the grenade was taken: stays there");
+        gunkept::Kept m;
+        Check(Run(m, 0.25f, true, 0, true, true, 5, -1) && Run(m, 2.0f, true, 0, true, true, kGrenade, -1), "K3 a gadget, not a gun, in the right hand: nothing kept");
+        gunkept::Kept n;
+        Check(Run(n, 2.0f, true, 0, true, true, kGrenade, -1), "K3 the grenade already the game's weapon as it's taken: no gun known, none shown");
+    }
+    {
+        gunkept::Kept k;
+        Run(k, 0.25f, true, 0, true, true, 0, -1);
+        Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
+        Run(k, 0.5f, false, 0, true, false, kGrenade, 0);
+        Check(Run(k, 3.0f, true, 0, true, false, kGrenade, 0), "K4 a second grenade before the gun was back: still in the hand");
+        Check(Run(k, gunkept::kBackSeconds - 0.1f, false, 0, true, false, kGrenade, 0) && (Run(k, 0.2f, false, 0, true, false, kGrenade, 0), true) &&
+                  Run(k, 1.0f, false, 0, true, false, kGrenade, -1), "K4 the gun never back: given up after kBackSeconds");
+    }
+    {
+        gunkept::Kept k;
+        Run(k, 0.25f, true, 0, true, true, 0, -1);
+        Run(k, 1.0f, true, 0, true, false, kGrenade, 0);
+        Check(Run(k, kFrame, true, 0, true, false, kGrenade, -1, false) && Run(k, 1.0f, true, 0, true, false, kGrenade, -1), "K5 a death or the hands not seen: over, and not begun again mid-hold");
+    }
+    {
+        gunkept::Kept k;
+        Run(k, 0.1f, true, 0, true, true, 0, -1);
+        Check(Run(k, 0.2f, false, 0, true, true, 0, -1) && Run(k, 0.8f, false, 0, true, false, kGrenade, 0) && Run(k, 1.0f, false, 0, true, true, 0, -1) && Run(k, 1.0f, false, 0, true, true, kGrenade, -1),
+              "K6 put back before the game had it out, the game bringing it out late: the gun in the hand till its own draw");
+    }
+    const std::string grenades = Text("src/hands_grenades.inl"), hangs = Text("src/hands_hangs.inl"), cmake = Text("src/hands.cpp");
+    Check(grenades.find("g_gunKept.Update(") != std::string::npos && hangs.find("g_gunKeptSlot == slot") != std::string::npos &&
+              cmake.find("#include \"gunkept.h\"") != std::string::npos, "K7 the grenade's step steps it, the hung guns' reads it");
+    printf("%d checks, %d failed\n", g_checks, g_failed);
+    return g_failed;
+}
