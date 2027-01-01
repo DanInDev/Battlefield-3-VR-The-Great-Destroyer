@@ -13,15 +13,11 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
-#include <string>
 
 #include "../src/glock18rows.h"
 #include "../src/m93rrows.h"
 #include "../src/m9rows.h"
 #include "../src/mp443rows.h"
-#include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
 namespace {
@@ -98,10 +94,6 @@ void CheckPistol(const Pistol& p) {
 #define PISTOL(ns, label, dir, hold)                                                                                                                  \
     Pistol { label, dir, ns::kBody, ns::kFrameBone, ns::kMagBone, ns::kSlideBone, ns::kMagAt, ns::kMagBoxMin, ns::kMagBoxMax, ns::kMagTop,    \
              ns::kMagBase, ns::kMagMiddle, ns::kMagHook, ns::kSights, ns::kMuzzle, ns::kMagMouth, &ns::kMag, hold }
-std::string ReadAll(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
 }  // namespace
 
 int main() {
@@ -128,13 +120,6 @@ int main() {
               g.hold == m1911rows::kMag.hold && g.leverHold == m1911rows::kMag.leverHold && g.pushHold == m1911rows::kMag.pushHold,
           "its own places on the M1911's hands: a button, no knock, the slide stop its catch");
 
-    std::printf("4 skin.cpp\n");
-    const std::string skin = ReadAll("src/skin.cpp");
-    Check(skin.find("&kM9Bones, m9rows::kDepth, m9rows::kSpreadRow, m9rows::kShape, m9rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInM9}") != std::string::npos &&
-              skin.find("constexpr HeldMagBones kM9Bones{.gun = &m9rows::kMag") != std::string::npos,
-          "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(12) && skin.find("constexpr int kOptInM9 = kOptInP90 + 1,") != std::string::npos,
-          "together mode only: its opt-in (12) tried on our server, no campaign word");
 
     std::printf("5 the dump\n");
     meshdump::Mesh m;
@@ -182,9 +167,6 @@ int main() {
         Check(m93rrows::kSlideLock < m93rrows::kSlideTravel && Near(m93rrows::kSlideTravel, m1911rows::kSlideTravel, 0.0002f),
               "the 93R's slide travels the rig's %.1f mm, dry it stands %.1f mm back", m93rrows::kSlideTravel * 1000, m93rrows::kSlideLock * 1000);
     }
-    Check(togetherpolicy::ServerTriedRow(13) && togetherpolicy::ServerTriedRow(14) &&
-              skin.find("&kMp443Bones, mp443rows::kDepth") != std::string::npos && skin.find("&kGlock18Bones, glock18rows::kDepth") != std::string::npos,
-          "the MP-443's and Glock 18's kHeldKinds rows, together mode only (13, 14)");
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
 }

@@ -1,12 +1,13 @@
 # The gate: what must hold before any task is called done (docs/UNATTENDED.md). Ported from bf4-vr's tools\gate.ps1.
-#   tools\gate.ps1            forbidden files, the 32-bit Release build warning-free, every *test program, the PowerShell tools parse
+#   tools\gate.ps1            forbidden files, the 32-bit Release build warning-free, the *test programs something changed for, the PowerShell tools parse
+#   tools\gate.ps1 -All       every *test program, changed or not: before a release and after merging the original mod's updates
 #   tools\gate.ps1 -Status    the last result and whether it still matches the sources
 #   tools\gate.ps1 -Only magtest,posewiretest   run only these tests after the build (a quick look; not stamped)
 # It builds into build-gate\ (git-ignored), never build\: the game may hold build\bf3vr.dll, and build\ is what the owner plays.
 # The tests run from the project's folder, so the dumps and recordings they read from build\ are found (each SKIPs without them).
 # Exit code 0 = green. The result is stamped in .claude\gate.json; the stop hook reads that stamp.
 
-param([switch]$Status, [string[]]$Only, [int]$TestTimeoutSeconds = 600)
+param([switch]$Status, [switch]$All, [string[]]$Only, [int]$TestTimeoutSeconds = 600)
 # (powershell -File passes "a,b" as one string: split it, or -Only ran no test at all and said PASS; the review of #27, 2026-12-02)
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
@@ -89,6 +90,8 @@ try {
 		$tests = @($tests | Where-Object { $_ -in $Only })
 	}
 	$testArgs = @{ buildinfotest = @("build-gate\bf3vr.dll") }
+	# (72 pictures a second, answers one late: what counts. -All adds 40 and 90 and how it was before, eight minutes of it.)
+	if (-not $All) { $testArgs.guntopstest = @('quick') }
 
 	# tools\gate-known.txt: tests that fail on dev for a reason of this PC, each with its issue. "<test> <most failures> #<issue> <why>":
 	# up to that count it shows as KNOWN and passes; one failure more is red. A fixed test's line is removed in the fix's own branch.
@@ -100,8 +103,19 @@ try {
 		}
 	}
 
+	# A test whose program and files are as they were when it last passed isn't run again (-All: every one). 290 of them are the original campaign
+	# mod's, and a change here seldom touches what they test. What a test reads is taken from its sources' own words, rather too much than too little.
+	$passedPath = Join-Path $out 'gate-passed.json'
+	$passed = @{}
+	if (Test-Path $passedPath) { try { (Get-Content $passedPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $passed[$_.Name] = $_.Value } } catch { $passed = @{} } }
+	$keys = @{}
+
 	if ($script:built) {
-		Step "tests ($($tests.Count) programs, from the project's folder)" {
+		. (Join-Path $PSScriptRoot 'agent\testkeys.ps1')
+		$keys = Get-TestKeys $root $out $tests
+		$every = $tests.Count
+		if (-not $All -and -not $Only) { $tests = @($tests | Where-Object { -not ($keys[$_] -and $passed[$_] -and $passed[$_].key -eq $keys[$_]) }) }
+		Step "tests ($($tests.Count) of $every programs$(if ($tests.Count -lt $every -and -not $Only) { '; the rest unchanged since they passed' }))" {
 			$problems = @()
 			$logDir = Join-Path $out 'gate-tests'
 			New-Item -ItemType Directory -Force $logDir | Out-Null
@@ -158,7 +172,7 @@ try {
 						try { $one.Process.Kill() } catch { }
 						$one.Killed = $true
 					}
-					$one | Add-Member Seconds ([int]((Get-Date) - $one.Started).TotalSeconds)
+					$one | Add-Member Seconds ([math]::Round(((Get-Date) - $one.Started).TotalSeconds, 1))
 					$done[$one.Test] = $one
 				}
 				$running = $still
@@ -171,6 +185,7 @@ try {
 				$text = $one.Out.Result + $one.Err.Result
 				[IO.File]::WriteAllText((Join-Path $logDir "$test.txt"), $text)
 				$code = $one.Process.ExitCode
+				if ($code -eq 0 -and $keys[$test]) { $passed[$test] = [pscustomobject]@{ key = $keys[$test]; seconds = $one.Seconds; lane = $one.Lane } } else { $passed.Remove($test) }
 				$k = $known[$test]
 				if ($code -ne 0 -and $k -and $code -le $k.Max) {
 					Write-Host "      KNOWN $test : exit $code (at most $($k.Max)) $($k.Why)"
@@ -181,6 +196,7 @@ try {
 					Write-Host "      $test passes now: remove its line from tools\gate-known.txt ($($k.Why))"
 				}
 			}
+			[pscustomobject]$passed | ConvertTo-Json | Set-Content $passedPath -Encoding UTF8
 			$slow = @($done.Values | Sort-Object Seconds -Descending | Select-Object -First 10 | ForEach-Object { "$($_.Test) $($_.Seconds)" })
 			Write-Host "      slowest, seconds: $($slow -join ', ')"
 			if ($problems) { $problems + "logs: build-gate\gate-tests\<test>.txt" }
@@ -216,7 +232,7 @@ try {
 	$result = if ($failed.Count) { 'fail' } else { 'pass' }
 	if ($Only) { "GATE (only $($Only -join ', '), not stamped): $($result.ToUpper())"; Exit-Gate $failed.Count }
 	New-Item -ItemType Directory -Force (Split-Path $stampPath) | Out-Null
-	[pscustomobject]@{ result = $result; failed = @($failed); state = $state; time = (Get-Date).ToString('s') } |
+	[pscustomobject]@{ result = $result; failed = @($failed); state = $state; all = [bool]$All; time = (Get-Date).ToString('s') } |
 		ConvertTo-Json | Set-Content $stampPath -Encoding UTF8
 	"GATE: $($result.ToUpper())"
 	Exit-Gate $failed.Count

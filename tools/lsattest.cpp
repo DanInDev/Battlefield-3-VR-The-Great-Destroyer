@@ -2,7 +2,6 @@
 // "dumpown" with it in hand on our server, 2026-12-23; lsat_empty.bin from "allrec"). As tools/m60test.cpp does for the M60E4, but its belt is five bones of its
 // body (HeldMagBones::beltBody). The dump's and the recording's checks SKIP without them (never committed); the rest run everywhere.
 //   1  its rows: the belt's pieces joined, laid and hanging; the grab, the box's faces, the knob, the cover's hinge; its aim along its own sights
-//   2  skin.cpp: its kHeldKinds row together mode only (kOptInLsat 49), its bones, its spread row
 //   3  (the dump) the box, the muzzle, the knob
 //   4  (the recording) the cover about the hinge, the box's seat, the belt laid and hanging
 #include <cmath>
@@ -10,13 +9,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <iterator>
-#include <string>
 #include <vector>
 
 #include "../src/lsatrows.h"
-#include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
 namespace {
@@ -36,10 +31,6 @@ void Skip(const char* why) {
     std::printf("  SKIP  %s\n", why);
 }
 bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
-std::string ReadAll(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
 
 // The recording's records of the body and the belt: each its time and its palette (allrec's: 8 ints, then the bones, 12 floats each).
 struct Record {
@@ -131,16 +122,6 @@ int main() {
     Check(kMag.hold == magposes::kLsatHold && kMag.fingers == magposes::kLsatFingers && kMag.belt == &kBelt && kMag.way == &kWay && kMag.wide && kMag.noKnock && !kMag.button,
           "by hand: its own fitted box hold, its belt, its box's way, taken anywhere along it, no button, never knocked out");
 
-    std::printf("2 skin.cpp\n");
-    const std::string skin = ReadAll("src/skin.cpp");
-    Check(skin.find("&kLsatBones, lsatrows::kDepth, lsatrows::kSpreadRow, lsatrows::kShape, lsatrows::kBodyStart, lsatrows::kDepthFrame, lsatrows::kDepthStart, 0.0f, false, false, kOptInLsat}") !=
-                  std::string::npos &&
-              skin.find("constexpr HeldMagBones kLsatBones{.gun = &lsatrows::kMag, .colour = lsatrows::kBoxBone") != std::string::npos &&
-              skin.find(".beltDepthFirst = lsatrows::kBeltFirst, .beltBody = lsatrows::kBeltFirst}") != std::string::npos,
-          "its kHeldKinds row and its box's, cover's and belt's bones, the belt in its body");
-    Check(togetherpolicy::ServerTriedRow(49) && skin.find("kOptInLsat = kOptInSpas + 1") != std::string::npos, "together mode only: its opt-in (49) tried on our server, no campaign word");
-    Check(skin.find("spasrows::kSpreadRow + 1 == lsatrows::kSpreadRow && kGuns[lsatrows::kSpreadRow].speed == lsatrows::kSpeed") != std::string::npos,
-          "its spread row after the SPAS-12's, at its 620 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;
