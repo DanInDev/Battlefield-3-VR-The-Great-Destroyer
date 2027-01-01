@@ -147,28 +147,28 @@ inline const std::vector<Entry>& Catalog() {
              "The blur while you're shot at in multiplayer, as strong as the server has it (none unless its host says so). Off: never, whatever the server says."});
         add({"MULTIPLAYER", "together", "aim_offset", "Aim limit", Kind::kNumber, "60", 5, 85, 5, false, "\xc2\xb0", {},
              "How far from where you look your shots still follow the gun in multiplayer."});
-        // ---- Hosting (the Host page applies them to the server on this PC over RCON) ----
-        add({"HOSTING", "host", "soldier_health", "Soldier health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
-             "Your server: every soldier's health, in percent of the normal 100 points (VU's vars.soldierHealth). Applied while the Host page "
+        // ---- The Host page's Game rules (it applies them to the server on this PC over RCON) ----
+        add({"GAME RULES", "host", "soldier_health", "Soldier health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
+             "Your server: every soldier's health, in percent of the normal 100 points (VU's vars.soldierHealth). Applied while the Host tab "
              "is open and the server runs; it takes hold at the next spawn."});
-        add({"HOSTING", "host", "recoil", "Recoil you see", Kind::kNumber, "1", 0, 3, 0.1, false, "x", {},
+        add({"GAME RULES", "host", "recoil", "Recoil you see", Kind::kNumber, "1", 0, 3, 0.1, false, "x", {},
              "Your server: how hard every VR player's gun kicks (bfvr-sync tells each player's mod). 1 = as the mod's recoil has it, 0 = none."});
-        add({"HOSTING", "host", "recoil_aim", "Recoil on your shots", Kind::kNumber, "1", 0, 1, 0.1, false, "x", {},
+        add({"GAME RULES", "host", "recoil_aim", "Recoil on your shots", Kind::kNumber, "1", 0, 1, 0.1, false, "x", {},
              "Your server: how much of that kick moves a VR player's shots (bfvr-sync 0.2.43). 1 = they go where the kicked barrel points, 0 = where "
              "the hands hold the gun, however it kicks."});
-        add({"HOSTING", "host", "bot_health", "Bot health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
+        add({"GAME RULES", "host", "bot_health", "Bot health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
              "Your server: the bots' health, in percent of a soldier's (bfvr-sync 0.2.25 divides their damage by it). 200 = they take twice the "
-             "hits. Applied while the Host page is open and the server runs; the bots' difficulty is the Host page's Bots button."});
-        add({"HOSTING", "host", "suppression", "Suppression on VR guns", Kind::kNumber, "0.2", 0, 1, 0.1, false, "x", {},
+             "hits. Applied while the Host tab is open and the server runs; the bots' difficulty is the Host page's Bots button."});
+        add({"GAME RULES", "host", "suppression", "Suppression on VR guns", Kind::kNumber, "0.2", 0, 1, 0.1, false, "x", {},
              "Your server: how much being shot at scatters a VR player's shots, every rifle alike (bfvr-sync 0.2.43). 1 = up to a degree, 0 = not at "
              "all; 0.2 is about 9 cm at 25 m. Bots and players without VR keep the game's."});
-        add({"HOSTING", "host", "suppression_blur", "Suppression you see", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
+        add({"GAME RULES", "host", "suppression_blur", "Suppression you see", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
              "Your server: how strongly a VR player's view blurs while shot at (bfvr-sync 0.2.43). 0 = a clear view, 1 = the game's blur. A player "
              "can still turn it off for themselves."});
-        add({"HOSTING", "host", "game_recoil", "Game's own recoil", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
+        add({"GAME RULES", "host", "game_recoil", "Game's own recoil", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
              "Your server: how much of the game's own recoil moves a VR player's shots, on top of the kick you see on the gun (bfvr-sync 0.2.42). "
              "0 = none: shots go where the gun points. 1 = as the game has it."});
-        add({"HOSTING", "host", "spread", "Hip spread on VR guns", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
+        add({"GAME RULES", "host", "spread", "Hip spread on VR guns", Kind::kNumber, "0", 0, 1, 0.1, false, "x", {},
              "Your server: how far a VR player's bullets scatter when the gun isn't at the eye (bfvr-sync 0.2.42). 0 = as down its sights, "
              "1 = the game's hip fire."});
         return e;

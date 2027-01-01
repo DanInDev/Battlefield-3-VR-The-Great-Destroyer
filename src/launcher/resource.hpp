@@ -13,7 +13,6 @@
 #define IDC_MINIMIZE 1004
 #define IDC_MESSAGE 1005
 #define IDC_TAB_HOST 1006
-#define IDC_TAB_WEAPONS 1007
 #define IDC_TAB_READY 1008
 
 #define IDC_C_HEADING 1140
@@ -87,6 +86,8 @@
 #define IDC_H_PASS 1427
 #define IDC_H_SETPASS 1428
 #define IDC_H_RANDOM 1429
+#define IDC_H_RULES 1430
+#define IDC_L_BACK 1810      // (Game rules': its list and editor are the Settings page's)
 #define IDC_A_HEADING 1640
 #define IDC_A_SIDE_HEADING 1641
 #define IDC_A_FOLDER_LABEL 1651

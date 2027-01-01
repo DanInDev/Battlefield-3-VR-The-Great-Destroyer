@@ -225,7 +225,7 @@ inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
     return s;
 }
 
-// ---- The game's rules this PC's server is held to: [host] in bf3vr.ini (the Settings page's HOSTING) ----
+// ---- The game's rules this PC's server is held to: [host] in bf3vr.ini (the Host page's Game rules) ----
 // Soldier health: VU's own vars.soldierHealth (BF3's, percent of the normal 100 points; read back 100 on our server, 2026-12-14). Recoil: no server
 // var has one (VU's docs list none), so bfvr-sync carries a multiplier to every VR player's mod (bfvr.sync recoil <x>; the mod's kick scaled).
 // Bot health (#125): bfvr-sync divides a bot's damage by it (bfvr.sync bothealth <percent>), on top of the soldier health everyone has.

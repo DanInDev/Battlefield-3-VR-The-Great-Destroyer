@@ -125,6 +125,8 @@ Documents\Battlefield 3\Server, or `[host] instance=` in bf3vr.ini), read every 
   into Startup.txt and sets a running server over RCON first (never shown, never on a command line). Ticked off, after a warning in the owner's
   words, Startup.txt says `vars.gamePassword ""`: the server starts without one, its link is the GUID alone and the VR directory lists it open.
   Ticked on again it gets the password typed in the box, else a new random one.
+- **Game rules** (2027-01-01, the owner; `--page rules`): `[host]`'s health, recoil, suppression and spread, moved here from the Settings page, in the same
+  list and editor.
 - **Advanced** (2027-01-01, `--page advanced`): the **server folder** (`[host] instance=`, which every
   script the launcher runs now gets as `-InstancePath`); the **ports** (`vu-server.ps1 game ports`, kept in bfvr-game.txt: `-listen`,
   `-mHarmonyPort`, `-RemoteAdminPort`, the last always on 127.0.0.1). Folder and ports only while the server is stopped.
@@ -195,6 +197,7 @@ Next in it: the campaign package's copy; each script step moved into the launche
 
 **The Weapons page (#107, 2026-12-25):** a tab with every gun by its class and how it reloads on our servers, and beside it how a reload by hand goes. It is built from
 `src/gunstatus.h`, the same table that writes [WEAPONS.md](WEAPONS.md) (which has the notes too), so the two can't differ. `--page weapons --shot` pictures it.
+Its tab is hidden for now (the owner, 2027-01-01).
 
 **Setup in three steps (2027-01-01, the owner: "I want to make the setup WAY shorter for new players"):**
 - **Setup:** the first page until the PC has all it needs and a server of its own (`ready.h`): Battlefield 3 (its registry folder, and its settings file: started

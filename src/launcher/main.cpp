@@ -10,8 +10,8 @@
 //   Host      the server on this PC (server/vu-server.ps1's instance) read over RCON (hosting.h); Start runs server\host.ps1, the game's buttons and Stop
 //             vu-server.ps1, the invite link to the clipboard
 //   Setup     what this PC still needs, each with its button (ready.h), and the updates (update.h); the first page until all is there
-// Usage: bf3vr_launcher.exe [--page setup|campaign|together|host|settings] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
-//   --change and --save: the Settings page given each value as if typed, then Save pressed (the bench's check of the page without a click).
+// Usage: bf3vr_launcher.exe [--page setup|campaign|together|host|rules|advanced|settings|weapons] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
+//   --change and --save: the Settings page (or rules, for [host]) given each value as if typed, then Save pressed (the bench's check of the page without a click).
 //   --shot draws the window off-screen (never activated, never in front of anything), saves it as a bitmap and closes: the bench's look at it.
 
 #include <windows.h>
@@ -63,8 +63,9 @@ constexpr UINT kHostMessage = WM_APP + 3;  // lparam: a HostLook* (the Host page
 constexpr UINT kUpdateMessage = WM_APP + 6;  // lparam: an UpdateSaid* (the releases' answer, or the installer fetched), owned by the receiver
 constexpr UINT kSaidMessage = WM_APP + 4;  // lparam: a std::wstring* what a hidden script said last, owned by the receiver
 
-// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup. The tabs' order is launcher.rc's.)
-enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kAdvanced, kReady, kPageCount };
+// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup, 18xx the Host page's Game rules (with the 13xx controls).
+// Weapons has no tab for now (the owner, 2027-01-01; launcher.rc): --page weapons still shows it. The tabs' order is launcher.rc's.)
+enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kAdvanced, kReady, kRules, kPageCount };
 
 // Dialog units, as in launcher.rc.
 constexpr RECT kHeaderBand{0, 0, 420, 22};
@@ -78,6 +79,7 @@ constexpr RECT kPanels[kPageCount][3] = {
     {{10, 32, 270, 218}, {276, 32, 410, 218}},  // every gun; a reload by hand
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's password, folder and ports; what to know
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // what this PC needs; where to go from here
+    {{10, 32, 250, 218}, {256, 32, 410, 218}},  // the server's rules; the picked one (as Settings)
 };
 
 enum class Tone { kNormal, kGood, kBad };
@@ -163,7 +165,7 @@ RECT ToPixels(HWND dialog, RECT area) {
     return area;
 }
 
-int PageOf(int control) { return control >= 1100 && control < 1800 ? control / 100 - 11 : -1; }
+int PageOf(int control) { return control >= 1100 && control < 1900 ? control / 100 - 11 : -1; }
 
 template <typename Visit>
 void ForEachChild(HWND dialog, Visit&& visit) {
@@ -799,7 +801,7 @@ struct HostLook {
     unsigned change = 0;     // app.hostChange as the look began
 };
 
-// [host] soldier_health, recoil and bot_health from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
+// [host] soldier_health, recoil and bot_health from bf3vr.ini (the Host page's Game rules): the rules this PC's server is held to.
 hosting::Rules WantedRules() {
     wchar_t value[64]{};
     hosting::Rules r;
@@ -1530,6 +1532,9 @@ std::string SavedValue(int i) {
     return value;
 }
 
+// The server's own settings are the Host page's Game rules; the Settings page has the player's.
+bool OnPage(const settingsfile::Entry& e) { return (std::string(e.section) == "host") == (app.current == kRules); }
+
 int PickedSetting(HWND dialog) {
     const int r = ListView_GetNextItem(SettingsList(dialog), -1, LVNI_SELECTED);
     return r >= 0 && r < static_cast<int>(settings.rows.size()) ? settings.rows[static_cast<size_t>(r)].entry : -1;
@@ -1557,7 +1562,7 @@ void ShowSettingsButtons(HWND dialog) {
 // The right side for the picked setting: its name, its key, what it does, its value in the control its kind takes, where the value comes from.
 void ShowPicked(HWND dialog) {
     const int i = PickedSetting(dialog);
-    const bool settingsShown = app.current == kSettings;
+    const bool settingsShown = app.current == kSettings || app.current == kRules;
     const auto show = [&](int control, bool on) { ShowWindow(GetDlgItem(dialog, control), settingsShown && on ? SW_SHOWNA : SW_HIDE); };
     if (i < 0) {
         for (int control : {IDC_S_VALUE, IDC_S_DOWN, IDC_S_UP, IDC_S_TOGGLE, IDC_S_DEFAULT, IDC_S_VALUE_LABEL})
@@ -1686,7 +1691,9 @@ void LoadSettings(HWND dialog) {
     settings.rows.clear();
     const auto& catalog = settingsfile::Catalog();
     for (size_t i = 0; i < catalog.size(); ++i) {
-        if (i == 0 || std::string(catalog[i].group) != catalog[i - 1].group)
+        if (!OnPage(catalog[i]))
+            continue;
+        if (settings.rows.empty() || std::string(catalog[i].group) != settings.rows.back().group)
             settings.rows.push_back({-1, catalog[i].group});
         settings.rows.push_back({static_cast<int>(i), catalog[i].group});
     }
@@ -1728,7 +1735,7 @@ void SaveSettings(HWND dialog) {
     // (Read again now: the game may have written a key of its own since the page last read it.)
     std::string text = ReadText(Ini()), player = Exists(PlayerIni()) ? ReadText(PlayerIni()) : std::string();
     const std::string playerBefore = player;
-    bool directoryChanged = false;
+    bool directoryChanged = false, rules = false, own = false;
     for (const auto& [i, value] : settings.pending) {
         const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(i)];
         text = settingsfile::Set(text, e.section, e.key, value);
@@ -1736,6 +1743,7 @@ void SaveSettings(HWND dialog) {
         if (e.playerFile && settingsfile::Get(player, "stereo", e.key, held))
             player = settingsfile::Set(player, "stereo", e.key, value);
         directoryChanged = directoryChanged || std::string(e.key) == "directory";
+        (std::string(e.section) == "host" ? rules : own) = true;
     }
     if (!WriteWhole(Ini(), text) || (player != playerBefore && !WriteWhole(PlayerIni(), player))) {
         Fail(dialog, L"bf3vr.ini beside the launcher couldn't be written (is the folder read-only?). Nothing is lost: Save again.");
@@ -1746,8 +1754,11 @@ void SaveSettings(HWND dialog) {
     LoadSettings(dialog);
     std::wstring said = L"Saved " + std::to_wstring(n) + (n == 1 ? L" change" : L" changes") + L" into bf3vr.ini" +
                         (player != playerBefore ? L" and bf3vr.player.ini." : L".");
-    said += Running(L"bf3.exe") || Running(L"vu.exe") ? L" The game reads them at its next start (F8, F1, F11 and Home change theirs live)."
-                                                      : L" The game reads them when it starts.";
+    if (rules)
+        said += L" Your server gets its rules while it runs and the Host tab is open.", app.hostAt = 0;
+    if (own)
+        said += Running(L"bf3.exe") || Running(L"vu.exe") ? L" The game reads them at its next start (F8, F1, F11 and Home change theirs live)."
+                                                          : L" The game reads them when it starts.";
     Show(dialog, IDC_MESSAGE, said, Tone::kGood);
     if (directoryChanged) {
         app.directory = ReadDirectoryAddress();
@@ -2190,7 +2201,7 @@ void Refresh(HWND dialog) {
             StartFetch(dialog);
         ShowStatus(dialog);
     }
-    if ((app.current == kHost || app.current == kAdvanced) && !app.hostLooking && (app.hostAt == 0 || GetTickCount64() - app.hostAt > kHostEvery))
+    if ((app.current == kHost || app.current == kAdvanced || app.current == kRules) && !app.hostLooking && (app.hostAt == 0 || GetTickCount64() - app.hostAt > kHostEvery))
         StartHostLook(dialog);
 }
 
@@ -2213,15 +2224,16 @@ void ShowPage(HWND dialog, Page shown) {
     app.current = shown;
     ForEachChild(dialog, [&](HWND child, int control) {
         const int owner = PageOf(control);
+        // (Game rules is the Settings page's list and editor, but for the three buttons under the list.)
+        const bool lent = shown == kRules && owner == kSettings && control != IDC_S_INI && control != IDC_S_FOLDER && control != IDC_S_REPORT;
         if (owner >= 0)
-            ShowWindow(child, owner == shown ? SW_SHOWNA : SW_HIDE);
+            ShowWindow(child, owner == shown || lent ? SW_SHOWNA : SW_HIDE);
     });
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_READY), shown == kReady);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_CAMPAIGN), shown == kCampaign);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_TOGETHER), shown == kTogether);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_SETTINGS), shown == kSettings);
-    theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost || shown == kAdvanced);
-    theme::set_checked(GetDlgItem(dialog, IDC_TAB_WEAPONS), shown == kWeapons);
+    theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost || shown == kAdvanced || shown == kRules);
     SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : shown == kAdvanced ? IDC_A_BACK : shown == kReady ? IDC_R_BOTS : IDC_S_SAVE, 0);
     if (shown == kReady)
         ShowReady(dialog);
@@ -2229,8 +2241,8 @@ void ShowPage(HWND dialog, Page shown) {
         StartHostLook(dialog);
     if (shown == kAdvanced)
         ShowAdvanced(dialog);
-    if (shown == kSettings)
-        ShowPicked(dialog);  // (only the picked setting's own value control stays shown)
+    if (shown == kSettings || shown == kRules)
+        LoadSettings(dialog);  // (only the picked setting's own value control stays shown)
     InvalidateRect(dialog, nullptr, TRUE);
 }
 
@@ -2256,8 +2268,7 @@ theme::button StyleOf(int control) {
     case IDC_TAB_CAMPAIGN:
     case IDC_TAB_TOGETHER:
     case IDC_TAB_SETTINGS:
-    case IDC_TAB_HOST:
-    case IDC_TAB_WEAPONS: return theme::button::tab;
+    case IDC_TAB_HOST: return theme::button::tab;
     case IDC_MINIMIZE: return theme::button::minimize;
     case IDCANCEL: return theme::button::close;
     case IDC_C_START:
@@ -2631,7 +2642,6 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_TAB_TOGETHER: ShowPage(dialog, kTogether); StartFetch(dialog); break;
         case IDC_TAB_SETTINGS: ShowPage(dialog, kSettings); break;
         case IDC_TAB_HOST: ShowPage(dialog, kHost); break;
-        case IDC_TAB_WEAPONS: ShowPage(dialog, kWeapons); break;
         case IDC_H_START:
             // (Enter in the password box presses the page's default button, Start session: there it means Set.)
             if (GetFocus() == GetDlgItem(dialog, IDC_H_PASS))
@@ -2670,6 +2680,8 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_H_FOLDER: OpenPath(dialog, InstancePath(), false); break;
         case IDC_H_BOTS: NextBotLevel(dialog); break;
         case IDC_H_ADVANCED: ShowPage(dialog, kAdvanced); break;
+        case IDC_H_RULES: ShowPage(dialog, kRules); break;
+        case IDC_L_BACK: ShowPage(dialog, kHost); break;
         case IDC_A_BACK:
             // (Enter in a box presses the page's default button, Back: there it does nothing.)
             if (GetFocus() != GetDlgItem(dialog, IDC_A_GAMEPORT) &&
@@ -2793,7 +2805,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (int i = 1; arguments && i + 1 < count; ++i) {
         if (_wcsicmp(arguments[i], L"--page") == 0) {
             const wchar_t* p = arguments[++i];
-            page = _wcsicmp(p, L"setup") == 0 ? kReady : _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : kCampaign;
+            page = _wcsicmp(p, L"setup") == 0 ? kReady : _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : _wcsicmp(p, L"rules") == 0 ? kRules : kCampaign;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
         } else if (_wcsicmp(arguments[i], L"--change") == 0 && i + 3 < count) {
