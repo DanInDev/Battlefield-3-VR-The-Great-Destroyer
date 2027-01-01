@@ -61,7 +61,7 @@ constexpr uint64_t kEvery = 10000;  // ms between two lines at the least
 
 // What came since the last line: a line every ten seconds while fire comes near, none while none does.
 struct Tally {
-    bool seen = false;
+    bool seen = false, open = false;
     float since = 0.0f, most = 0.0f;
     int came = 0;
     uint64_t at = 0, from = 0, onMs = 0;
@@ -70,23 +70,23 @@ struct Tally {
 // Once a frame with what was read (now in ms). True: words holds the line to log.
 inline bool Step(Tally& t, const Live& live, uint64_t now, char* words, size_t size) {
     const uint64_t passed = t.seen && now > t.at ? now - t.at : 0;
-    // (the count's word comes again with each near miss the server sends, several in one of its steps as one, and its seconds start over)
-    if (live.gathered > 0.0f && (!t.seen || live.since < t.since)) {
-        if (!t.came)
-            t.from = now;
-        ++t.came;
-    }
-    if (t.came) {
+    // (the count's word comes again with each near miss the server sends, several in one of its steps as one, and its seconds start over.
+    // An explosion close by adds too.)
+    const bool came = live.gathered > 0.0f && (!t.seen || live.since < t.since);
+    if (!t.open && (came || live.on))  // (still suppressed from before the last line: its seconds belong in the next)
+        t.open = true, t.from = now;
+    t.came += came;
+    if (t.open) {
         t.most = live.gathered > t.most ? live.gathered : t.most;
         t.onMs += live.on ? passed : 0;
     }
     t.seen = true, t.since = live.since, t.at = now;
-    if (!t.came || now - t.from < kEvery)
+    if (!t.open || now - t.from < kEvery)
         return false;
     std::snprintf(words, size, "near misses came %d times in %.0f s, %.0f%% gathered at the most; the game's mark is %.1f%%, till %.1f%%: %s%.1f s suppressed", t.came,
                   static_cast<double>(now - t.from) / 1000.0, 100.0 * t.most, 100.0 * live.high, 100.0 * live.low, t.onMs ? "" : "never past it, ",
                   static_cast<double>(t.onMs) / 1000.0);
-    t.came = 0, t.most = 0.0f, t.onMs = 0;
+    t.open = false, t.came = 0, t.most = 0.0f, t.onMs = 0;
     return true;
 }
 

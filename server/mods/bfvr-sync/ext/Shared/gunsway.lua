@@ -51,7 +51,7 @@ function G.Mark(player, mark)
 			r.suppressionHighThreshold = mark or marks[1]
 			r.suppressionLowThreshold = mark and mark / 10 or marks[2]
 			data.reactionToSuppression = r
-			r = data.reactionToSuppression -- (said as the game's data has it now, not as meant: whether the lowered mark of 2026-12-27 was ever in there isn't known)
+			r = data.reactionToSuppression -- (said as the game's data has it now, not as meant)
 			G.mark = mark
 		end
 		return string.format('suppressed past %.3f, till %.3f (shown %.3f), fades %.3f, reach %.2f m, waits %.2f x%.2f', r.suppressionHighThreshold, r.suppressionLowThreshold,

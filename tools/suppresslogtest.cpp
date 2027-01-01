@@ -87,6 +87,15 @@ int main(int argc, char** argv) {
     run(11.0f, 0.6f, 0.5f, true);
     check(lines == 1 && std::string(words).find("never") == std::string::npos && std::string(words).find("40.0%, till 30.0%") != std::string::npos, "3 past the mark: the seconds suppressed");
     std::printf("      %s\n", words);
+    t = Tally{}, lines = 0;
+    run(10.1f, 0.6f, 0.5f, true);
+    run(3.0f, 0.5f, 0.0f, true);
+    run(12.0f, 0.0f, 0.0f, false);
+    float suppressed = 0.0f;
+    if (const char* at = std::strstr(words, "%: "))
+        std::sscanf(at, "%%: %f s", &suppressed);
+    std::printf("      %s\n", words);
+    check(lines == 2 && suppressed > 2.5f && suppressed < 3.5f, "3 still suppressed after a line with no more fire: those seconds in the next line");
     lines = 0;
     run(60.0f, 0.0f, 0.0f, false);
     check(lines <= 1, "3 the fire over: at most the line still owed");

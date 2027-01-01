@@ -91,9 +91,7 @@ local function clampValue(v, low, high)
 end
 
 NetEvents:Subscribe('bfvr:sync:report', function(player, text)
-	if player ~= nil and type(text) == 'string' then -- (a stranger's client can send anything)
-		reports[player.name] = { text = string.sub(text, 1, 8000), at = SharedUtils:GetTimeMS() }
-	end
+	reports[player.name] = { text = text, at = SharedUtils:GetTimeMS() }
 end)
 
 Events:Subscribe('Player:Left', function(player)
