@@ -44,7 +44,9 @@ Add-Result 'our VU server instance (bench)' $(if (Test-Path $instance) { 'OK' } 
 $test = Join-Path $env:LOCALAPPDATA 'bf3vr-together'
 Add-Result 'together test install (bench)' $(if (Test-Path $test) { 'OK' } else { 'WARN' }) $test
 $mem = Join-Path $root 'build\bf3_mem.exe'
-Add-Result 'memory image build\bf3_mem.exe (tests SKIP without it)' $(if (Test-Path $mem) { 'OK' } else { 'WARN' }) ''
+Add-Result 'memory image build\bf3_mem.exe (the campaign''s; tests SKIP without it)' $(if (Test-Path $mem) { 'OK' } else { 'WARN' }) ''
+
+Add-Result 'memory image build\vu_mem.exe (VU''s client: tools\vuimagecheck.ps1)' $(if (Test-Path (Join-Path $root 'build\vu_mem.exe')) { 'OK' } else { 'WARN' }) ''
 
 $guard = Get-AntiCheatProcesses
 Add-Result 'no Battlefield 6 / EasyAntiCheat running' $(if ($guard) { 'MISSING' } else { 'OK' }) ($guard -join ', ')

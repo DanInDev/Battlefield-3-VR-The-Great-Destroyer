@@ -218,6 +218,14 @@ try {
 		if ($LASTEXITCODE -ne 0) { $said }
 	}
 
+	# The tests of the game's code once more against VU's client (build\vu_mem.exe, git-ignored; passed over without it): ten seconds.
+	if (-not $Only -and $script:built) {
+		Step "the game's code as VU's client has it (tools\vuimagecheck.ps1)" {
+			$said = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'vuimagecheck.ps1')
+			if ($LASTEXITCODE -ne 0) { $said } else { Write-Host "      $($said | Select-Object -Last 1)" }
+		}
+	}
+
 	# The PowerShell tests that need no game (each exits with its count of failures). The others (selftest, lifttest, weapontest ...) need
 	# BF3 running and are never run here.
 	if (-not $Only) {
