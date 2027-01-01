@@ -2,6 +2,9 @@
 # (README.md "Host your own server", docs/TOGETHER.md).
 #   server\vu-server.ps1 setup [-KeyPath <server.key>] [-InstancePath <dir>]   copy server\instance-template into the
 #                                                   instance folder, fill in random passwords, copy the server key
+#   server\vu-server.ps1 easy [-KeyPath <server.key>]         all of it once (the launcher's Set up server): setup, bfvr-sync, fun-bots fetched
+#                                                   from its own page and added. Run again it does only what is missing
+#   server\vu-server.ps1 guid                                  the running server's ID, asked of it, into <instance>\server-guid.txt (host.ps1 does it)
 #   server\vu-server.ps1 command [-Hz 30|60|120] [-Headless]   print the command line that start would run
 #   server\vu-server.ps1 start   [-Hz 30|60|120] [-Headless]   start vu.exe -server -dedicated -unlisted
 #   server\vu-server.ps1 stop                                  close the server (asks it first, force after 15 s)
@@ -26,7 +29,7 @@
 #                                                   <instance>\Admin\bfvr-directory.txt (url=, join=open|invite, name=; the
 #                                                   token= is made there once); the directory itself: server\vr-directory.ps1
 #
-# join reads the server GUID from <instance>\server-guid.txt (the server log prints it: "Server GUID: ...").
+# join reads the server GUID from <instance>\server-guid.txt ('guid' writes it; the server log prints it too: "Server GUID: ...").
 # VU uses the password in a vu://join link only when the link starts the client; a link handed to a client
 # that is already open reaches the server but drops the password (2026-11-12), hence -RestartClient.
 #
@@ -34,7 +37,7 @@
 # The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'game', 'squad', 'difficulty')] [string]$Action = 'status',
+	[Parameter(Position = 0)][ValidateSet('setup', 'easy', 'guid', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'game', 'squad', 'difficulty')] [string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
 	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
 	[string]$KeyPath,
@@ -118,6 +121,44 @@ function Get-ModNames {
 	$modList = Join-Path $InstancePath 'Admin\ModList.txt'
 	if (-not (Test-Path -LiteralPath $modList)) { return @() }
 	@([IO.File]::ReadAllLines($modList) | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+# fun-bots as tested with this mod: a commit, not a tag or a branch, so what is fetched can't change under it. It has no licence of its own, so it's
+# never in our package: each host fetches it from its authors' page.
+$funBots = @{ Version = '3.6.0'; Commit = 'ab0ae6e87a29239bd742bf96ef2e720a1f4f99f9' }
+
+# A GitHub archive's entry to where it goes under fun-bots\: its top folder (<name>-<commit>/) cut, $null for what isn't needed (folders, its helper
+# program, the developers' files) or would land outside.
+function Get-BotsEntry([string]$Name) {
+	$slash = $Name.IndexOf('/')
+	if ($slash -lt 0) { return $null }
+	$rest = $Name.Substring($slash + 1)
+	if (-not $rest -or $rest.EndsWith('/') -or $rest -match '(^|/)\.\.(/|$)' -or $rest -match '[:\\]' -or $rest -match '^(fun-bots-helper|\.|docs/|tools/)') { return $null }
+	return $rest.Replace('/', '\')
+}
+
+# The archive unpacked into $Destination, which appears only when whole: unpacked beside it first, and its mod.json looked at.
+function Expand-Bots([string]$Zip, [string]$Destination, [string]$Version) {
+	Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+	$half = "$Destination.new"
+	if (Test-Path -LiteralPath $half) { Remove-Item -LiteralPath $half -Recurse -Force }
+	$archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+	try {
+		foreach ($entry in $archive.Entries) {
+			$name = Get-BotsEntry $entry.FullName
+			if (-not $name) { continue }
+			$to = Join-Path $half $name
+			[void][IO.Directory]::CreateDirectory((Split-Path $to))
+			[IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $to, $true)
+		}
+	} finally { $archive.Dispose() }
+	$json = Join-Path $half 'mod.json'
+	$mod = if (Test-Path -LiteralPath $json) { [IO.File]::ReadAllText($json) | ConvertFrom-Json }
+	if (-not $mod -or $mod.Name -ne 'fun-bots' -or $mod.Version -ne $Version) {
+		if (Test-Path -LiteralPath $half) { Remove-Item -LiteralPath $half -Recurse -Force }
+		throw "What came isn't fun-bots $Version."
+	}
+	Move-Item -LiteralPath $half -Destination $Destination
 }
 
 function Get-ServerArguments {
@@ -400,6 +441,55 @@ switch ($Action) {
 			Write-Host '  server.key          present'
 		} else {
 			Write-Warning "No server.key in $InstancePath. Create one at https://veniceunleashed.net/keys and run setup -KeyPath, or copy it there as server.key."
+		}
+	}
+	'easy' {
+		# The launcher shows the last line: what went wrong in one, with a ! before it.
+		try {
+			if (-not (Test-Path -LiteralPath $VuPath)) { throw 'Venice Unleashed is not installed yet.' }
+			if (@(Get-VuServer).Count) { throw 'Stop the server first.' }
+			$missing = @($templateFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $InstancePath $_)) })
+			if (-not (Test-KeyFile $key)) {
+				if (-not $KeyPath) { throw 'Pick your server key first (veniceunleashed.net/keys).' }
+				Write-Host '1/3 Making the server'
+				& $PSCommandPath setup -InstancePath $InstancePath -KeyPath $KeyPath
+			} elseif ($missing.Count) {
+				Write-Host '1/3 Making the server'
+				& $PSCommandPath setup -InstancePath $InstancePath
+			} else { Write-Host '1/3 The server is there already' }
+			$bots = Join-Path $InstancePath 'Admin\Mods\fun-bots'
+			if (Test-Path -LiteralPath (Join-Path $bots 'mod.json')) { Write-Host '2/3 The bots are there already' }
+			else {
+				if (Test-Path -LiteralPath $bots) { throw "$bots is there but has no mod.json: move it away first." }
+				Write-Host "2/3 Fetching the bots (fun-bots $($funBots.Version), github.com/Joe91/fun-bots)"
+				$zip = Join-Path ([IO.Path]::GetTempPath()) "bfvr-fun-bots-$PID.zip"
+				try {
+					[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+					$ProgressPreference = 'SilentlyContinue'  # (its bar makes the download many times slower in Windows PowerShell)
+					try { Invoke-WebRequest -UseBasicParsing "https://github.com/Joe91/fun-bots/archive/$($funBots.Commit).zip" -OutFile $zip -TimeoutSec 120 }
+					catch { throw 'The bots could not be fetched from GitHub. Check your connection and press it again.' }
+					Expand-Bots $zip $bots $funBots.Version
+				} finally { if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force } }
+			}
+			# (after the bots: the launcher takes the VR part in ModList.txt as set up, so a fetch that failed leaves its button as it was)
+			Write-Host '3/3 Adding VR'
+			& $PSCommandPath mod bfvr-sync -InstancePath $InstancePath
+			& $PSCommandPath bots -InstancePath $InstancePath
+			Write-Host 'Your server is ready: press Start session.'
+		} catch {
+			Write-Host "!$($_.Exception.Message)"
+			exit 1
+		}
+	}
+	'guid' {
+		[string[]]$answer = Invoke-Rcon @('bfvr.sync', 'guid') (Get-RconPassword)
+		if ($answer.Count -lt 2 -or $answer[0] -ne 'OK' -or $answer[1] -notmatch '^[0-9a-f]{32}$') { throw 'The server did not tell its ID (bfvr-sync 0.2.48 or newer does).' }
+		$file = Join-Path $InstancePath 'server-guid.txt'
+		$had = if (Test-Path -LiteralPath $file) { ([IO.File]::ReadAllText($file).Trim() -replace '-', '').ToLowerInvariant() } else { '' }
+		if ($had -eq $answer[1]) { Write-Host "The server's ID is saved already." }
+		else {
+			[IO.File]::WriteAllText($file, "$($answer[1])`r`n", (New-Object Text.UTF8Encoding($false)))
+			Write-Host "The server's ID is saved (server-guid.txt)."
 		}
 	}
 	'command' {

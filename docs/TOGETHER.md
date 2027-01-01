@@ -40,11 +40,11 @@ VR player's PC                                   your VU server                 
 
 ## Host your own server
 
-The steps are in [SETUP.md](SETUP.md#2-set-up-your-server-once). Everything runs from `server\` in this repository, in PowerShell. What they do:
+The launcher's **Set up server** does it all (`server\vu-server.ps1 easy`, [SETUP.md](SETUP.md#play-solo)). By hand, everything runs from `server\` in this repository, in PowerShell. What they do:
 
 - `vu-server.ps1 setup` copies `server\instance-template` to `Documents\Battlefield 3\Server`, writes a random game password and
   RCON password into `Admin\Startup.txt` and copies the key. The key and the passwords never go into the repository or a log.
-- The server key's ID is the server's GUID. `server-guid.txt` holds it for `invite` and `join`.
+- The server key's ID is the server's GUID. `server-guid.txt` holds it for `invite` and `join`; `host.ps1` asks the running server for it (`vu-server.ps1 guid`, bfvr-sync 0.2.48).
 - `vu-server.ps1 status` checks the running server's password against `Startup.txt` (never printed).
 - `vu-server.ps1 invite` writes the join link (`vu://join/<guid>/<password>`) to `invite.txt` in the server folder.
 - Ports for players outside the network: UDP 7948 and 25200 (`server\vu-server.ps1 game ports` moves them). RCON (TCP 47200) stays on this PC.
@@ -54,7 +54,7 @@ The steps are in [SETUP.md](SETUP.md#2-set-up-your-server-once). Everything runs
 
 [fun-bots](https://github.com/Joe91/fun-bots) fills the server with bots that also see the VR players' poses.
 
-Installing it: [SETUP.md](SETUP.md#2-set-up-your-server-once), step 6 (3.6.0; its `fun-bots-helper` folder isn't needed).
+Installing it: `vu-server.ps1 easy` fetches 3.6.0 from its authors' page by its commit (no licence, so never in our package) and leaves out its `fun-bots-helper` folder.
 
 Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
 RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. `funbots.config.UseVehicles false` keeps the bots out of the vehicles, so the bench can sit in them (then a fresh round). They last until the server stops (fun-bots
@@ -73,7 +73,7 @@ loaded); the same command again worked.
 
 ## Each VR player
 
-Joining, step by step: [SETUP.md](SETUP.md#3-play). `Join BF3 VR.bat` adds the server to `bf3vr.ini` `[together] servers` (never the
+Joining, step by step: [SETUP.md](SETUP.md). `Join BF3 VR.bat` adds the server to `bf3vr.ini` `[together] servers` (never the
 password), starts SteamVR, the injector in together mode and VU with the link. A link handed to a running client loses its
 password, so VU has to be closed first. Logs: `injector-together.log` and `bf3vr.log` beside the bat.
 

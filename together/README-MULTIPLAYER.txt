@@ -7,15 +7,11 @@ What you need
 - The host's join link: vu://join/<server id>/<password> (no password part when the host turned it off). Only private servers run this mod: the host's own, unlisted, with a
   password unless the host turned it off, and players who know about the mod (bf3-vr docs/SAFETY.md). Never on public VU servers.
 
-Join
-1. Unzip this folder anywhere (not into the Battlefield 3 folder).
-2. Double-click "Join BF3 VR.bat" and paste the join link. It adds the server to bf3vr.ini, starts SteamVR, the mod's injector and
-   VU. The mod loads into VU only when it joins a server listed in bf3vr.ini ([together] servers).
-3. Pick your soldier, deploy. Others see your head turn, your hands and your gun where your controllers are; you see theirs.
-
-Or with the launcher (new, being built): double-click bf3vr_launcher.exe. Multiplayer lists your group's VR directory (its address under
-Settings) and the invite links you added there (kept encrypted for your Windows user, passwords never shown); pick one, Join in VR.
-It runs the same join.ps1 as "Join BF3 VR.bat". After a session, Settings > Make a report.
+Play
+Open bf3vr_launcher.exe (not from inside the zip). Its Setup page ticks off what you have and has a button for what is missing.
+- Play solo: against bots on a server of your own. Press the big button: Set up server (once), Start session, Join in VR.
+- Join a friend: paste the link they sent you, Add invite, Join in VR.
+Without the launcher: double-click "Join BF3 VR.bat" and paste the link.
 
 What is different from the campaign mod
 - Off on a server, whatever bf3vr.ini says: god mode, faster bullets, quick-time events (these would change the game for everyone, or

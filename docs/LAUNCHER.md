@@ -196,6 +196,23 @@ Next in it: the campaign package's copy; each script step moved into the launche
 **The Weapons page (#107, 2026-12-25):** a tab with every gun by its class and how it reloads on our servers, and beside it how a reload by hand goes. It is built from
 `src/gunstatus.h`, the same table that writes [WEAPONS.md](WEAPONS.md) (which has the notes too), so the two can't differ. `--page weapons --shot` pictures it.
 
+**Setup in three steps (2027-01-01, the owner: "I want to make the setup WAY shorter for new players"):**
+- **Setup:** the first page until the PC has all it needs and a server of its own (`ready.h`): Battlefield 3 (its registry folder, and its settings file: started
+  once), Venice Unleashed, the game activated (EA's licence file for a content id of BF3's own installerdata.xml), SteamVR (Steam's registry), the mod's files (an
+  `injector.exe` taken by an antivirus told apart). Each missing one has a button: VU's own guide, its activation, Steam, Windows Security's page. Nothing is changed
+  for the player there. VU's sign-in can't be seen from outside: the row only says it.
+- **The Host page's big button** is the next step: **Set up server** (`vu-server.ps1 easy`: the key picked once, the instance, fun-bots fetched, bfvr-sync), **Start
+  session**, **Join in VR** (this PC's own server, no link to paste). `host.ps1` saves the server's ID itself and puts a newer bfvr-sync into the instance first.
+- **The installer** (`tools/installer/bf3vr.iss`, Inno Setup 6): for this Windows user, no administrator rights; the player's own files written only when missing, so
+  an update keeps them and uninstalling leaves them.
+- **Updates** (`update.h`): **Check for updates** asks GitHub's list of this fork's releases, only when pressed; the newest `v<version>-multiplayer` against
+  `BF3VR_VERSION`; its `BF3-VR-Setup.exe` only from our own release downloads and only with the SHA-256 GitHub lists, then run over this copy.
+- Signing: [CODE-SIGNING.md](CODE-SIGNING.md).
+Checked: `launcherreadytest`, `vuservertest` 14-17; install, update over changed settings and uninstall in a scratch folder; Set up server and Check for updates pressed
+in a real window (window messages) on a scratch instance with the real download; the server's ID from the running server the same as the one once copied by hand.
+Not checked: a PC without the things (only made-up facts), the key's file picker, the Activate button, Join in VR from the button, and an update found and
+installed (no newer release exists).
+
 ## Phases (issues)
 1. Together session report and version check (desk) - first, it is needed by every test with others.
 2. Test step 2 with a friend without VR (owner: who, when; the invite is the owner's to hand out).

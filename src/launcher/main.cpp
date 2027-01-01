@@ -9,7 +9,8 @@
 //
 //   Host      the server on this PC (server/vu-server.ps1's instance) read over RCON (hosting.h); Start runs server\host.ps1, the game's buttons and Stop
 //             vu-server.ps1, the invite link to the clipboard
-// Usage: bf3vr_launcher.exe [--page campaign|together|host|settings] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
+//   Setup     what this PC still needs, each with its button (ready.h), and the updates (update.h); the first page until all is there
+// Usage: bf3vr_launcher.exe [--page setup|campaign|together|host|settings] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
 //   --change and --save: the Settings page given each value as if typed, then Save pressed (the bench's check of the page without a click).
 //   --shot draws the window off-screen (never activated, never in front of anything), saves it as a bitmap and closes: the bench's look at it.
 
@@ -39,10 +40,13 @@
 #include "launcher/hosting.h"
 #include "launcher/invites.h"
 #include "gunstatus.h"
+#include "launcher/ready.h"
 #include "launcher/resource.hpp"
 #include "launcher/serverlist.h"
 #include "launcher/settingsfile.h"
 #include "launcher/theme.hpp"
+#include "launcher/update.h"
+#include "launcherversion.h"
 
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "version.lib")
@@ -56,10 +60,11 @@ constexpr UINT_PTR kRefreshTimer = 1;
 constexpr UINT kFitMessage = WM_APP + 1;
 constexpr UINT kListMessage = WM_APP + 2;  // lparam: a std::string* the directory's answer (or "!why"), owned by the receiver
 constexpr UINT kHostMessage = WM_APP + 3;  // lparam: a HostLook* (the Host page's look at this PC's server), owned by the receiver
+constexpr UINT kUpdateMessage = WM_APP + 6;  // lparam: an UpdateSaid* (the releases' answer, or the installer fetched), owned by the receiver
 constexpr UINT kSaidMessage = WM_APP + 4;  // lparam: a std::wstring* what a hidden script said last, owned by the receiver
 
-// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced. The tabs' order is launcher.rc's.)
-enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kAdvanced, kPageCount };
+// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup. The tabs' order is launcher.rc's.)
+enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kAdvanced, kReady, kPageCount };
 
 // Dialog units, as in launcher.rc.
 constexpr RECT kHeaderBand{0, 0, 420, 22};
@@ -72,6 +77,7 @@ constexpr RECT kPanels[kPageCount][3] = {
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's state; the session's buttons
     {{10, 32, 270, 218}, {276, 32, 410, 218}},  // every gun; a reload by hand
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's password, folder and ports; what to know
+    {{10, 32, 290, 218}, {300, 32, 410, 218}},  // what this PC needs; where to go from here
 };
 
 enum class Tone { kNormal, kGood, kBad };
@@ -105,6 +111,9 @@ struct App {
     bool hostBusy = false;       // something answers or listens on the server's admin port: its ports and folder are left alone
     bool gameSetting = false;    // vu-server.ps1 game under way: its buttons wait for what it says
     bool botPicked = false;      // clicked here: kept over the instance's file till that file says the same (vu-server.ps1 writes it a moment later)
+    ready::Step step = ready::Step::kWait;  // the Host page's big button: what it does now
+    bool settingUp = false;      // vu-server.ps1 easy under way
+    bool updating = false;       // the releases asked, or the installer on its way
     bool hostScripts = false;    // server\host.ps1 found (beside the launcher or in the repository)
     std::filesystem::path shot;  // --shot
     std::vector<std::array<std::wstring, 3>> changes;  // --change <section> <key> <value>: given as if typed on the Settings page
@@ -154,7 +163,7 @@ RECT ToPixels(HWND dialog, RECT area) {
     return area;
 }
 
-int PageOf(int control) { return control >= 1100 && control < 1700 ? control / 100 - 11 : -1; }
+int PageOf(int control) { return control >= 1100 && control < 1800 ? control / 100 - 11 : -1; }
 
 template <typename Visit>
 void ForEachChild(HWND dialog, Visit&& visit) {
@@ -173,6 +182,7 @@ std::filesystem::path Ini() { return Beside(L"bf3vr.ini"); }
 
 std::filesystem::path InstancePath();
 bool WriteWhole(const std::filesystem::path& path, const std::string& text);
+std::filesystem::path VuClient();
 
 // [together] directory= in bf3vr.ini; without one, the directory this PC's own server reports to (serverlist::HostDirectory), so a host's
 // Together page lists its own directory with nothing typed.
@@ -775,6 +785,7 @@ void Wipe(std::string& secret) {
 struct HostLook {
     std::filesystem::path instance;
     bool setUp = false, key = false, guid = false, vu = false;
+    bool vr = false;  // ModList.txt loads bfvr-sync: vu-server.ps1 easy got to its end
     hosting::Answers rcon;
     hosting::Info info;
     hosting::Sync sync;
@@ -823,6 +834,7 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
     look->vu = Running(L"vu.exe") || Running(L"vu.com");
     if (!look->setUp)
         return look;
+    look->vr = ReadText(instance / L"Admin" / L"ModList.txt").find("bfvr-sync") != std::string::npos;
     look->game = hostgame::Read(ReadText(instance / L"Admin" / L"MapList.txt"), ReadText(instance / L"Admin" / L"bfvr-game.txt"));
     for (std::filesystem::directory_iterator it(instance / L"Admin" / L"Mods" / L"fun-bots" / L"mapfiles", error), end; !error && it != end;
          it.increment(error)) {
@@ -946,7 +958,9 @@ void ShowHost(HWND dialog, const HostLook& look) {
     const std::string dot = "  \xc2\xb7  ";
     // State
     if (!look.setUp)
-        Show(dialog, IDC_H_STATE, L"Not set up on this PC: server\\vu-server.ps1 setup -KeyPath <server.key> (docs/TOGETHER.md)", Tone::kNormal);
+        Show(dialog, IDC_H_STATE, L"No server yet: press Set up server. It needs a free key from Venice Unleashed.", Tone::kNormal);
+    else if (!look.rcon.ok && !look.rcon.listening && (!look.key || !look.vr))
+        Show(dialog, IDC_H_STATE, L"Not finished yet: press Set up server.", Tone::kNormal);
     else if (look.rcon.ok) {
         // (Its second line: the rules it's held to, [host] in Settings, as the server says them, and what this look changed.)
         const std::string rules = hosting::RulesLine(look.health, look.sync.recoil, look.sync.botHealth, look.sync.suppression, look.sync.gameKick,
@@ -988,7 +1002,7 @@ void ShowHost(HWND dialog, const HostLook& look) {
         default: safe = L"The password couldn't be read over RCON"; break;
         }
     } else if (look.setUp) {
-        safe = look.key ? L"server.key present" : L"No server.key in the instance (https://veniceunleashed.net/keys, then setup -KeyPath)";
+        safe = look.key ? L"server.key present" : L"No server key yet";
         safeTone = look.key ? Tone::kNormal : Tone::kBad;
     }
     Show(dialog, IDC_H_SAFE, safe, safeTone);
@@ -1001,10 +1015,13 @@ void ShowHost(HWND dialog, const HostLook& look) {
     else if (!app.hostScripts)
         dir = L"server\\host.ps1 isn't beside the launcher: Start and Stop need the server folder";
     else if (look.setUp && !look.guid)
-        dir = L"No server-guid.txt yet: copy the GUID from the server's window into it (the invite needs it)";
+        dir = L"The invite link comes after the first Start session";
     Show(dialog, IDC_H_DIR, dir, Tone::kNormal);
 
-    EnableWindow(GetDlgItem(dialog, IDC_H_START), app.hostScripts && look.setUp && !look.rcon.ok && !look.rcon.listening);
+    app.step = ready::Next(look.setUp && look.key && look.vr, look.rcon.ok, look.rcon.listening, look.guid);
+    SetWindowTextW(GetDlgItem(dialog, IDC_H_START), app.settingUp ? L"Setting up..." : Widen(ready::StepName(app.step)).c_str());
+    EnableWindow(GetDlgItem(dialog, IDC_H_START), app.step == ready::Step::kJoin || (app.step != ready::Step::kWait && app.hostScripts && !app.gameSetting));
+    InvalidateRect(GetDlgItem(dialog, IDC_H_START), nullptr, TRUE);
     EnableWindow(GetDlgItem(dialog, IDC_H_ROUND), app.hostScripts && look.rcon.ok && !app.gameSetting);
     EnableWindow(GetDlgItem(dialog, IDC_H_STOP), app.hostScripts && (look.rcon.ok || look.rcon.listening));
     EnableWindow(GetDlgItem(dialog, IDC_H_INVITE), look.setUp && look.guid);
@@ -1101,7 +1118,7 @@ void StartSession(HWND dialog) {
     }
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    Show(dialog, IDC_MESSAGE, L"Starting the session: host.ps1's window says each step. The level loads for a minute or two; STATE turns to Running.",
+    Show(dialog, IDC_MESSAGE, L"Starting. Leave the windows that open alone. In a minute or two the button turns into Join in VR.",
          Tone::kGood);
 }
 
@@ -1309,7 +1326,7 @@ void PickInstance(HWND dialog) {
         else if (Exists(std::filesystem::path(path) / L"Admin" / L"Startup.txt"))
             Show(dialog, IDC_MESSAGE, L"The launcher uses the server in this folder now.", Tone::kGood);
         else
-            Say(dialog, L"No server in this folder yet. Set it up once: server\\vu-server.ps1 setup -InstancePath \"<this folder>\" -KeyPath <server.key>");
+            Say(dialog, L"No server in this folder yet: press Back, then Set up server.");
         ++app.hostChange;
         app.hostAt = 0;
         ShowAdvanced(dialog);
@@ -1348,20 +1365,99 @@ void SetPorts(HWND dialog, bool usual) {
     Say(dialog, L"Setting the ports...");
 }
 
-void CopyInvite(HWND dialog) {
+// This PC's own server's join link, its password in it: the caller wipes it. false: said why on the page.
+bool OwnLink(HWND dialog, std::wstring& wide, bool& open) {
     const std::filesystem::path instance = InstancePath();
     std::string startup = ReadText(instance / L"Admin" / L"Startup.txt");
     std::string password = hosting::StartupValue(startup, "vars.gamePassword");
     Wipe(startup);
     std::string link, why;
-    const bool made = hosting::InviteLink(ReadText(instance / L"server-guid.txt"), password, link, why), open = password.empty();
+    const bool made = hosting::InviteLink(ReadText(instance / L"server-guid.txt"), password, link, why);
+    open = password.empty();
     Wipe(password);
     if (!made) {
         Fail(dialog, Widen("No invite link: " + why + "."));
+        return false;
+    }
+    wide = Widen(link);
+    Wipe(link);
+    return true;
+}
+
+// The Host page's Join in VR: this PC's own server, no link to copy or paste.
+void JoinOwn(HWND dialog) {
+    if (Running(L"bf3.exe")) {
+        Fail(dialog, L"Battlefield 3 is running: close it first (VU starts its own).");
         return;
     }
-    std::wstring wide = Widen(link);
-    Wipe(link);
+    std::wstring link;
+    bool open = false;
+    if (!OwnLink(dialog, link, open))
+        return;
+    std::wstring argument = L"-Link \"" + link + L"\"";
+    SecureZeroMemory(link.data(), link.size() * sizeof(wchar_t));
+    const bool started = RunScript(dialog, L"join.ps1", argument);
+    SecureZeroMemory(argument.data(), argument.size() * sizeof(wchar_t));
+    if (started)
+        Show(dialog, IDC_MESSAGE, L"Joining your server. Put the headset on, pick your soldier and press DEPLOY.", Tone::kGood);
+}
+
+// The Host page's Set up server: the key picked once, then vu-server.ps1 easy does the rest (run again it does only what's missing).
+void SetUpServer(HWND dialog) {
+    const std::filesystem::path script = ServerScript(L"vu-server.ps1");
+    if (script.empty() || app.gameSetting)
+        return;
+    if (!Exists(VuClient())) {
+        Fail(dialog, L"Venice Unleashed isn't installed yet: the Setup page shows how.");
+        return;
+    }
+    std::wstring words = L"easy";
+    std::error_code error;
+    const auto size = std::filesystem::file_size(InstancePath() / L"server.key", error);
+    if (error || size == 0) {
+        const int answer = MessageBoxW(dialog,
+            L"Your server needs a key from Venice Unleashed. It's free.\n\nYes: I have it, let me pick the file (server.key).\nNo: open the page to make one. Then press this button again.\n\n"
+            L"The bots (fun-bots) are downloaded from their own page on GitHub.",
+            L"Set up server", MB_YESNOCANCEL | MB_ICONQUESTION);
+        if (answer == IDNO)
+            ShellExecuteW(dialog, L"open", L"https://veniceunleashed.net/keys", nullptr, nullptr, SW_SHOWNORMAL);
+        if (answer != IDYES)
+            return;
+        IFileOpenDialog* open = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&open))))
+            return;
+        const COMDLG_FILTERSPEC kinds[] = {{L"Server key", L"*.key"}, {L"All files", L"*.*"}};
+        open->SetFileTypes(2, kinds);
+        open->SetOptions(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        open->SetTitle(L"Your server key (server.key)");
+        IShellItem* downloads = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Downloads, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&downloads)))) {
+            open->SetDefaultFolder(downloads);
+            downloads->Release();
+        }
+        IShellItem* item = nullptr;
+        PWSTR path = nullptr;
+        if (SUCCEEDED(open->Show(dialog)) && SUCCEEDED(open->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)))
+            words += L" -KeyPath \"" + std::wstring(path) + L"\"";
+        CoTaskMemFree(path);
+        if (item)
+            item->Release();
+        open->Release();
+        if (words == L"easy")
+            return;
+    }
+    app.gameSetting = app.settingUp = true;
+    SetWindowTextW(GetDlgItem(dialog, IDC_H_START), L"Setting up...");
+    EnableWindow(GetDlgItem(dialog, IDC_H_START), FALSE);
+    RunHidden(dialog, script, words);
+    Say(dialog, L"Setting up your server and fetching the bots. This takes up to a minute...");
+}
+
+void CopyInvite(HWND dialog) {
+    std::wstring wide;
+    bool open = false;
+    if (!OwnLink(dialog, wide, open))
+        return;
     bool copied = false;
     if (OpenClipboard(dialog)) {
         EmptyClipboard();
@@ -1890,6 +1986,190 @@ void BenchChanges(HWND dialog) {
         SaveSettings(dialog);
 }
 
+// ---- The Setup page: what this PC still needs (ready.h), and the updates (update.h) ----
+
+std::filesystem::path KnownFolder(const KNOWNFOLDERID& id) {
+    PWSTR text = nullptr;
+    std::filesystem::path path;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &text)))
+        path = text;
+    CoTaskMemFree(text);
+    return path;
+}
+std::filesystem::path VuClient() { return KnownFolder(FOLDERID_LocalAppData) / L"VeniceUnleashed" / L"client" / L"vu.exe"; }
+
+ready::Facts LookAtPc() {
+    ready::Facts f;
+    wchar_t folder[MAX_PATH]{};
+    DWORD size = sizeof(folder);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\EA Games\\Battlefield 3", L"Install Dir", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY, nullptr, folder, &size) ==
+        ERROR_SUCCESS)
+        f.game = folder[0] && Exists(std::filesystem::path(folder) / L"bf3.exe");
+    f.started = Exists(KnownFolder(FOLDERID_Documents) / L"Battlefield 3" / L"settings" / L"PROF_SAVE_profile");
+    f.vu = Exists(VuClient());
+    const std::filesystem::path licences = KnownFolder(FOLDERID_ProgramData) / L"Electronic Arts" / L"EA Services" / L"License";
+    for (const wchar_t* name : ready::kLicences)
+        f.activated = f.activated || Exists(licences / name);
+    DWORD installed = 0;
+    size = sizeof(installed);
+    f.steamVr = (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\Apps\\250820", L"Installed", RRF_RT_REG_DWORD, nullptr, &installed, &size) ==
+                     ERROR_SUCCESS && installed) || Running(L"vrserver.exe");
+    f.injector = Exists(Beside(L"injector.exe"));
+    f.files = !ServerScript(L"vu-server.ps1").empty();
+    for (const wchar_t* name : {L"bf3vr.dll", L"bf3vr.ini", L"join.ps1", L"gamesounds.exe"})
+        f.files = f.files && Exists(Beside(name));
+    return f;
+}
+
+void ShowReady(HWND dialog) {
+    const ready::Facts facts = LookAtPc();
+    for (int i = 0; i < ready::kItemCount; ++i) {
+        const ready::Row row = ready::Look(static_cast<ready::Item>(i), facts);
+        const std::wstring says = Widen(row.says), button = Widen(row.button);
+        // (Every 2 s: only what changed is drawn again, or the page flickers.)
+        if (WindowText(dialog, IDC_R_SAYS + i) != says)
+            Show(dialog, IDC_R_SAYS + i, says, row.ok ? Tone::kGood : Tone::kBad);
+        const HWND fix = GetDlgItem(dialog, IDC_R_FIX + i);
+        if (WindowText(dialog, IDC_R_FIX + i) != button)
+            SetWindowTextW(fix, button.c_str());
+        ShowWindow(fix, app.current == kReady && !button.empty() ? SW_SHOWNA : SW_HIDE);
+    }
+    const int missing = ready::Missing(facts);
+    const std::wstring hint = missing == 0 ? L"You're ready. Solo is against bots, on a server of your own."
+                              : missing == 1 ? L"One thing left to do. Then pick one of these."
+                                             : std::to_wstring(missing) + L" things left to do. Then pick one of these.";
+    if (WindowText(dialog, IDC_R_HINT) != hint)
+        SetDlgItemTextW(dialog, IDC_R_HINT, hint.c_str()), InvalidateRect(GetDlgItem(dialog, IDC_R_HINT), nullptr, TRUE);
+    for (const int id : {IDC_R_BOTS, IDC_R_FRIEND})
+        EnableWindow(GetDlgItem(dialog, id), missing == 0);
+    EnableWindow(GetDlgItem(dialog, IDC_R_UPDATE), !app.updating);
+}
+
+void Browse(HWND dialog, const wchar_t* address) {
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(dialog, L"open", address, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        Fail(dialog, std::wstring(L"Windows couldn't open ") + address);
+}
+
+void Fix(HWND dialog, ready::Item item) {
+    const ready::Facts facts = LookAtPc();
+    switch (item) {
+    case ready::kGame: Browse(dialog, L"https://store.steampowered.com/app/1238820"); break;
+    case ready::kVu:
+        if (facts.vu)
+            OpenPath(dialog, VuClient(), false);
+        else
+            Browse(dialog, L"https://docs.veniceunleashed.net/general/playing/");
+        break;
+    case ready::kActivated:
+        if (!Running(L"EADesktop.exe")) {
+            Fail(dialog, L"Open the EA app and sign in first, then press Activate again.");
+            break;
+        }
+        // (The same words as the Start menu's Activate BF3, which VU's installer makes.)
+        if (reinterpret_cast<INT_PTR>(ShellExecuteW(dialog, L"open", VuClient().c_str(), L"-console -wait -activate -lsx", VuClient().parent_path().c_str(), SW_SHOWNORMAL)) <= 32)
+            Fail(dialog, L"Venice Unleashed didn't start.");
+        else
+            Say(dialog, L"Venice Unleashed's own window says how it went.");
+        break;
+    case ready::kSteamVr:
+        Browse(dialog, Running(L"steam.exe") ? L"steam://install/250820" : L"https://store.steampowered.com/app/250820");
+        break;
+    case ready::kMod:
+        if (!facts.files) {
+            Browse(dialog, Widen(update::kPage).c_str());
+            break;
+        }
+        // (Windows Security's own page: the player decides and adds the folder, nothing is changed from here.)
+        Browse(dialog, L"windowsdefender://threatsettings");
+        Say(dialog, L"Under Exclusions add only this folder: " + app.dir.wstring() + L". Then install BF3 VR again. Leave your antivirus on.");
+        break;
+    default: break;
+    }
+}
+
+struct UpdateSaid {
+    update::Release release;
+    std::string why;              // not empty: it failed
+    std::filesystem::path setup;  // the installer fetched and checked
+};
+
+template <typename Work>
+void UpdateWork(HWND dialog, Work work) {
+    app.updating = true;
+    EnableWindow(GetDlgItem(dialog, IDC_R_UPDATE), FALSE);
+    std::thread([dialog, work] {
+        auto* said = new UpdateSaid;
+        work(*said);
+        if (!PostMessageW(dialog, kUpdateMessage, 0, reinterpret_cast<LPARAM>(said)))
+            delete said;
+    }).detach();
+}
+
+void CheckForUpdates(HWND dialog) {
+    if (app.updating)
+        return;
+    Say(dialog, L"Asking GitHub for the newest version...");
+    UpdateWork(dialog, [](UpdateSaid& said) {
+        std::string body;
+        if (update::Get(update::kFeed, 8u << 20, body, said.why) && !update::Newest(body, said.release))
+            said.why = "GitHub's answer wasn't a list of releases";
+    });
+}
+
+void UpdateAnswered(HWND dialog, const UpdateSaid& said) {
+    app.updating = false;
+    if (!said.why.empty()) {
+        Fail(dialog, Widen("No update: " + said.why + "."));
+        return;
+    }
+    if (!said.setup.empty()) {
+        // Over this copy (/DIR), the player's own files kept (tools/installer/bf3vr.iss); it opens the launcher again.
+        const std::wstring words = L"/SILENT /NORESTART /REOPEN=1 /DIR=\"" + app.dir.wstring() + L"\"";
+        if (reinterpret_cast<INT_PTR>(ShellExecuteW(dialog, L"open", said.setup.c_str(), words.c_str(), nullptr, SW_SHOWNORMAL)) <= 32)
+            Fail(dialog, L"The installer didn't start.");
+        else
+            SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+        return;
+    }
+    if (said.release.tag.empty() || update::Compare(said.release.tag, BF3VR_VERSION_TEXT) <= 0) {
+        Show(dialog, IDC_MESSAGE, L"You have the newest version.", Tone::kGood);
+        return;
+    }
+    const std::wstring tag = Widen(said.release.tag);
+    if (said.release.url.empty() || said.release.sha256.empty() || !Exists(Beside(L"join.ps1"))) {
+        Say(dialog, tag + L" is out: get it from the page that opens.");
+        Browse(dialog, Widen(update::kPage).c_str());
+        return;
+    }
+    if (MessageBoxW(dialog, (tag + L" is out. You have " + Widen(BF3VR_VERSION_TEXT) + L".\n\nDownload and install it now? The launcher closes and opens again. Your settings stay.").c_str(),
+                    L"BF3 VR launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    if (Running(L"vu.exe") || Running(L"vu.com") || Running(L"bf3.exe") || Running(L"injector.exe")) {
+        Fail(dialog, L"Close the game and its injector window and stop your server first, then check again.");
+        return;
+    }
+    Say(dialog, L"Downloading " + tag + L"...");
+    UpdateWork(dialog, [release = said.release](UpdateSaid& next) {
+        std::string body;
+        if (!update::Get(release.url, 128u << 20, body, next.why))
+            return;
+        if (update::Sha256(body) != release.sha256) {
+            next.why = "the download isn't the file GitHub lists (its SHA-256 differs)";
+            return;
+        }
+        std::error_code error;
+        const std::filesystem::path folder = std::filesystem::temp_directory_path(error) / L"bf3vr-update", file = folder / Widen(update::kInstaller);
+        std::filesystem::create_directories(folder, error);
+        std::ofstream out(file, std::ios::binary);
+        out.write(body.data(), static_cast<std::streamsize>(body.size()));
+        out.close();
+        if (out)
+            next.setup = file;
+        else
+            next.why = "the download couldn't be saved";
+    });
+}
+
 // ---- The Campaign page and the status ----
 
 void Refresh(HWND dialog) {
@@ -1903,6 +2183,8 @@ void Refresh(HWND dialog) {
     Show(dialog, IDC_C_GAME, bf3 ? L"Battlefield 3 is running" : vu ? L"Venice Unleashed is running" : L"not running", bf3 || vu ? Tone::kGood : Tone::kNormal);
     EnableWindow(GetDlgItem(dialog, IDC_C_START), Exists(Beside(L"Start BF3 VR.bat")));
     UpdateButtons(dialog);
+    if (app.current == kReady)
+        ShowReady(dialog);
     if (app.current == kTogether) {
         if (!app.fetching && (app.fetchedAt == 0 || GetTickCount64() - app.fetchedAt > kStaleAfter))
             StartFetch(dialog);
@@ -1934,12 +2216,15 @@ void ShowPage(HWND dialog, Page shown) {
         if (owner >= 0)
             ShowWindow(child, owner == shown ? SW_SHOWNA : SW_HIDE);
     });
+    theme::set_checked(GetDlgItem(dialog, IDC_TAB_READY), shown == kReady);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_CAMPAIGN), shown == kCampaign);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_TOGETHER), shown == kTogether);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_SETTINGS), shown == kSettings);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost || shown == kAdvanced);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_WEAPONS), shown == kWeapons);
-    SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : shown == kAdvanced ? IDC_A_BACK : IDC_S_SAVE, 0);
+    SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : shown == kAdvanced ? IDC_A_BACK : shown == kReady ? IDC_R_BOTS : IDC_S_SAVE, 0);
+    if (shown == kReady)
+        ShowReady(dialog);
     if (shown == kHost)
         StartHostLook(dialog);
     if (shown == kAdvanced)
@@ -1967,6 +2252,7 @@ theme::surface BackdropOf(HWND dialog, HWND control) {
 
 theme::button StyleOf(int control) {
     switch (control) {
+    case IDC_TAB_READY:
     case IDC_TAB_CAMPAIGN:
     case IDC_TAB_TOGETHER:
     case IDC_TAB_SETTINGS:
@@ -1976,6 +2262,8 @@ theme::button StyleOf(int control) {
     case IDCANCEL: return theme::button::close;
     case IDC_C_START:
     case IDC_T_JOIN:
+    case IDC_R_BOTS:
+    case IDC_R_FRIEND:
     case IDC_H_START: return theme::button::launch;
     case IDC_H_PASSON:
     case IDC_T_VRONLY: return theme::button::toggle;
@@ -2172,6 +2460,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     switch (message) {
     case WM_INITDIALOG:
         InitWindow(dialog);
+        SetDlgItemTextW(dialog, IDC_R_VERSION, Widen(std::string("Version ") + BF3VR_VERSION_TEXT).c_str());
         app.directory = ReadDirectoryAddress();
         InitList(dialog);
         InitSettingsList(dialog);
@@ -2185,7 +2474,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         BenchChanges(dialog);
         StartFetch(dialog);
         if (app.shot.empty()) {
-            Say(dialog, L"BF3 VR. Campaign: the original mod's single player. Multiplayer: VR on bfvr-sync servers, ours or invited (docs/SAFETY.md).");
+            Say(dialog, L"Private servers only: never use BF3 VR on official or public servers, you could be banned.");
             SetTimer(dialog, kRefreshTimer, 2000, nullptr);
         }
         return TRUE;
@@ -2220,10 +2509,16 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         app.hostLooking = false;
         if (look->change != app.hostChange) {
             app.hostAt = 0;  // (begun before a change here: look again)
+            StartHostLook(dialog);
             return TRUE;
         }
         app.hostAt = GetTickCount64();
         ShowHost(dialog, *look);
+        return TRUE;
+    }
+    case kUpdateMessage: {
+        const std::unique_ptr<UpdateSaid> said(reinterpret_cast<UpdateSaid*>(lparam));
+        UpdateAnswered(dialog, *said);
         return TRUE;
     }
     case kSaidMessage: {
@@ -2232,9 +2527,10 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             Fail(dialog, said->substr(1));
         else
             Say(dialog, *said);
-        app.gameSetting = false;
+        app.gameSetting = app.settingUp = false;
         ++app.hostChange;
         app.hostAt = 0;  // (look again now: the game or the stop changed what the page shows)
+        StartHostLook(dialog);
         return TRUE;
     }
     case WM_NOTIFY: {
@@ -2340,9 +2636,26 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             // (Enter in the password box presses the page's default button, Start session: there it means Set.)
             if (GetFocus() == GetDlgItem(dialog, IDC_H_PASS))
                 SetTypedPassword(dialog);
-            else
+            else if (app.step == ready::Step::kSetUp)
+                SetUpServer(dialog);
+            else if (app.step == ready::Step::kJoin)
+                JoinOwn(dialog);
+            else if (app.step == ready::Step::kStart)
                 StartSession(dialog);
             break;
+        case IDC_TAB_READY: ShowPage(dialog, kReady); break;
+        case IDC_R_BOTS: ShowPage(dialog, kHost); break;
+        case IDC_R_FRIEND:
+            ShowPage(dialog, kTogether);
+            StartFetch(dialog);
+            Say(dialog, L"Paste the link your friend sent you, press Add invite, then Join in VR.");
+            break;
+        case IDC_R_UPDATE: CheckForUpdates(dialog); break;
+        case IDC_R_FIX + ready::kGame:
+        case IDC_R_FIX + ready::kVu:
+        case IDC_R_FIX + ready::kActivated:
+        case IDC_R_FIX + ready::kSteamVr:
+        case IDC_R_FIX + ready::kMod: Fix(dialog, static_cast<ready::Item>(LOWORD(wparam) - IDC_R_FIX)); break;
         case IDC_H_PASSON: TogglePassword(dialog); break;
         case IDC_H_ROUND:
             if (MessageBoxW(dialog, L"Start a new round now? The one being played ends for everyone.", L"BF3 VR launcher", MB_YESNO | MB_ICONQUESTION) == IDYES)
@@ -2472,13 +2785,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
     app.dir = length && length < MAX_PATH ? std::filesystem::path(path).parent_path() : std::filesystem::current_path();
 
-    Page page = kCampaign;
+    // Setup till this PC has all it needs and a server of its own; then the campaign where its package is, else the Host page.
+    const bool server = Exists(InstancePath() / L"Admin" / L"Startup.txt");
+    Page page = ready::Missing(LookAtPc()) || !server ? kReady : Exists(Beside(L"Start BF3 VR.bat")) ? kCampaign : kHost;
     int count = 0;
     wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     for (int i = 1; arguments && i + 1 < count; ++i) {
         if (_wcsicmp(arguments[i], L"--page") == 0) {
             const wchar_t* p = arguments[++i];
-            page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : kCampaign;
+            page = _wcsicmp(p, L"setup") == 0 ? kReady : _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : _wcsicmp(p, L"advanced") == 0 ? kAdvanced : kCampaign;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
         } else if (_wcsicmp(arguments[i], L"--change") == 0 && i + 3 < count) {

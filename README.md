@@ -23,8 +23,9 @@ criminalvictory, the VR mod for the Battlefield 3 campaign. This fork adds **mul
 
 | I want to... | Go to |
 | --- | --- |
-| **Try multiplayer in VR** against bots | **[The setup guide](docs/SETUP.md)**, step by step |
+| **Try multiplayer in VR** against bots | **[The setup guide](docs/SETUP.md)**, three steps |
 | **Join a friend** who sent me a link | [Join a friend's server](docs/SETUP.md#join-a-friends-server) |
+| **Host for friends** | [Hosting](docs/HOSTING.md) |
 | **Play the campaign** in VR | [The original mod's guide](README-CAMPAIGN.md#download-and-play) and [download](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases) |
 | Know the buttons | [Controls](#controls) |
 | Work on the mod | [For developers](#for-developers) |
@@ -33,7 +34,7 @@ criminalvictory, the VR mod for the Battlefield 3 campaign. This fork adds **mul
 multiplayer also Venice Unleashed, which is free.
 
 > [!NOTE]
-> **[Download the newest version](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (`bf3vr-multiplayer.zip`), then follow the [setup guide](docs/SETUP.md).
+> **[Download the newest version](https://github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer/releases)** (`BF3-VR-Setup.exe`). The [setup guide](docs/SETUP.md) is short.
 
 ## What you can do
 
@@ -124,7 +125,7 @@ Needs Visual Studio with the C++ workload (it brings CMake and Ninja). Work and 
 
 ```
 build.bat                          # build\bf3vr.dll, build\injector.exe and the tests
-tools\package-together.ps1         # build\bf3vr-multiplayer(.zip): the package VR players join with
+tools\package-together.ps1 -Installer  # build\BF3-VR-Setup.exe (Inno Setup 6) and build\bf3vr-multiplayer(.zip): what players install
 ```
 
 | Where | What |

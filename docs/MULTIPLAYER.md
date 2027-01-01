@@ -123,7 +123,7 @@ copied by hand (SAFETY.md 3): never through the repository, a chat or a log.
 
 1. `server\vu-server.ps1 setup -KeyPath <the key>` (the instance, random passwords), `server\vu-server.ps1 mod bfvr-sync`,
    fun-bots unpacked, then `server\vu-server.ps1 bots`.
-2. The first start prints `Server GUID: ...`: save it as `server-guid.txt` in the instance folder.
+2. The first `server\host.ps1` saves the server's ID as `server-guid.txt` in the instance folder.
 3. `<instance>\Admin\bfvr-directory.txt`: made by the first `directory`; `url=http://127.0.0.1:47300` is right when the directory
    runs on the same machine; `name=` what players see.
 4. The router: forward **UDP 25200 and 7948** (the game) and **TCP 47300** (the directory) to the machine. Never RCON (TCP 47200:

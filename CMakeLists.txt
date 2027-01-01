@@ -2213,9 +2213,14 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 
 # The BF3 VR launcher (docs/LAUNCHER.md, #69): one window for the campaign and together, BF4-VR's launcher's look (src/launcher/theme.cpp, ported
 # as is); the scripts beside it stay the engine behind its buttons. "bf3vr_launcher.exe --page together --shot x.bmp" draws it off-screen.
+# BF3VR_VERSION: the multiplayer package's version, in the launcher (its updates compare it with the releases' tags, v<version>-multiplayer) and the
+# installer (tools/package-together.ps1 reads it from here). Raised with each release.
+set(BF3VR_VERSION "0.2.0")
+string(REPLACE "." "," BF3VR_VERSION_NUMBERS "${BF3VR_VERSION}.0")
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/launcherversion.h CONTENT "#define BF3VR_VERSION_TEXT \"@BF3VR_VERSION@\"\n#define BF3VR_VERSION_NUMBERS @BF3VR_VERSION_NUMBERS@\n" @ONLY)
 add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp src/launcher/invites.cpp src/launcher/hosting.cpp src/launcher/launcher.rc
-    src/launcher/launcher.manifest)
-target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    src/launcher/update.cpp src/launcher/launcher.manifest)
+target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(bf3vr_launcher PRIVATE NOMINMAX UNICODE _UNICODE)
 target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32 msimg32)
 # (The art the resources embed: a changed picture rebuilds the exe.)
@@ -2374,6 +2379,13 @@ target_compile_definitions(launcherlisttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
 add_executable(launcherhosttest tools/launcherhosttest.cpp src/launcher/hosting.cpp)
 target_include_directories(launcherhosttest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The launcher's Setup page and its updates without a window or a network (src/launcher/ready.h, update.h, update.cpp; docs/LAUNCHER.md "Setup"):
+# what a PC still needs and each row's button, the Host page's big button, GitHub's list of releases read, versions compared, the installer
+# taken only from this fork's downloads and with its SHA-256.
+add_executable(launcherreadytest tools/launcherreadytest.cpp src/launcher/update.cpp)
+target_include_directories(launcherreadytest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(launcherreadytest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
 # Every gun as the real one, the rules without a game (src/gunmech.h; #72, #81): hold-open and ride-forward, one dry click, B per release kind,
 # the catch and the trigger sending the bolt home, tactical +1, the handle's stroke (short rides home, eased shows the chamber), the AK's

@@ -1,7 +1,7 @@
 #pragma once
 
 // The BF3 VR launcher's resources (docs/LAUNCHER.md). Plain #defines: the resource compiler reads this too.
-// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons), the rest always shown; a caption's
+// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons, 16xx the Host page's Advanced, 17xx Setup), the rest always shown; a caption's
 // style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
 #define IDD_MAIN 100
 #define IDI_APP 101        // art/launcher.ico: the exe's, the window's and the tray's icon (16 to 256 px, the owner's art)
@@ -14,6 +14,7 @@
 #define IDC_MESSAGE 1005
 #define IDC_TAB_HOST 1006
 #define IDC_TAB_WEAPONS 1007
+#define IDC_TAB_READY 1008
 
 #define IDC_C_HEADING 1140
 #define IDC_C_MOD_LABEL 1150
@@ -102,3 +103,15 @@
 #define IDC_A_SETPORTS 1618
 #define IDC_A_USUAL 1619
 #define IDC_A_BACK 1620
+
+// Setup (src/launcher/ready.h): five rows, each its label, what it says and its button, in ready::Item's order.
+#define IDC_R_SAYS 1710      // to 1714
+#define IDC_R_FIX 1720       // to 1724
+#define IDC_R_BOTS 1730
+#define IDC_R_FRIEND 1731
+#define IDC_R_UPDATE 1732
+#define IDC_R_HEADING 1740
+#define IDC_R_SIDE_HEADING 1741
+#define IDC_R_LABEL 1750     // to 1754
+#define IDC_R_VERSION 1755
+#define IDC_R_HINT 1770

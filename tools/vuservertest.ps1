@@ -70,4 +70,42 @@ try {
 			$moved -match '127\.0\.0\.1:47201' -and $kept -eq $moved -and (& $line) -eq $plain) '13 game ports: in the start line, kept by another setting, back to the usual; RCON stays on this PC'
 	}
 } finally { if (Test-Path -LiteralPath $made) { Remove-Item -LiteralPath $made -Recurse -Force } }
+# The launcher's Set up server ('easy'): the bots' archive unpacked, and a made-up instance with its bots already there, so nothing is fetched.
+foreach ($name in 'Get-BotsEntry', 'Expand-Bots') {
+	$f = $tree.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
+	. ([scriptblock]::Create($f[0].Extent.Text))
+}
+Check ((Get-BotsEntry 'fun-bots-ab0/ext/Server/a.lua') -eq 'ext\Server\a.lua' -and $null -eq (Get-BotsEntry 'fun-bots-ab0/') -and $null -eq (Get-BotsEntry 'fun-bots-ab0/../../x.lua') -and
+	$null -eq (Get-BotsEntry 'fun-bots-ab0/fun-bots-helper/h.exe') -and $null -eq (Get-BotsEntry 'fun-bots-ab0/C:/x.lua') -and $null -eq (Get-BotsEntry 'loose.txt')) '14 the archive: its top folder cut; the helper program and anything that would land outside left out'
+$made = Join-Path ([IO.Path]::GetTempPath()) "bfvr-easytest-$PID"
+try {
+	Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+	[void][IO.Directory]::CreateDirectory($made)
+	function New-Zip([string]$Path, [string]$Version) {
+		$zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
+		foreach ($e in @(@('fun-bots-ab0/mod.json', "{`"Name`":`"fun-bots`",`"Version`":`"$Version`"}"), @('fun-bots-ab0/ext/a.lua', 'x'), @('fun-bots-ab0/../../out.txt', 'x'))) {
+			$w = New-Object IO.StreamWriter($zip.CreateEntry($e[0]).Open()); $w.Write($e[1]); $w.Dispose()
+		}
+		$zip.Dispose()
+	}
+	New-Zip "$made\good.zip" '3.6.0'; New-Zip "$made\other.zip" '9.9.9'
+	Expand-Bots "$made\good.zip" "$made\good" '3.6.0'
+	$refused = try { Expand-Bots "$made\other.zip" "$made\other" '3.6.0'; $false } catch { $true }
+	Check ((Test-Path "$made\good\ext\a.lua") -and -not (Test-Path "$made\good.new") -and $refused -and -not (Test-Path "$made\other") -and -not (Test-Path "$made\other.new") -and
+		-not (Test-Path (Join-Path (Split-Path $made) 'out.txt'))) '15 unpacked whole or not at all: another version refused and nothing left of it'
+	if (Get-CimInstance Win32_Process -Filter "Name = 'vu.exe' OR Name = 'vu.com'" | Where-Object { $_.CommandLine -match '-server' }) { Write-Host '  SKIP  16-17 a server runs here' }
+	else {
+		$instance = Join-Path $made 'Server'
+		[IO.File]::WriteAllText("$made\made.key", 'not a key')
+		$easy = { param([string[]]$more) $ErrorActionPreference = 'Continue'; @(& powershell -NoProfile -ExecutionPolicy Bypass -File $path easy -InstancePath $instance -VuPath "$made\good.zip" @more 2>&1 | ForEach-Object { "$_" }) }
+		$none = @(& $easy @())
+		Check ($none[-1] -match '^!Pick your server key' -and -not (Test-Path $instance)) '16 easy without a key: says so in its last line, nothing made'
+		[void][IO.Directory]::CreateDirectory("$instance\Admin\Mods"); Copy-Item "$made\good" "$instance\Admin\Mods\fun-bots" -Recurse
+		$first = @(& $easy @('-KeyPath', "$made\made.key"))
+		$startup = [IO.File]::ReadAllText("$instance\Admin\Startup.txt"); $mods = [IO.File]::ReadAllText("$instance\Admin\ModList.txt")
+		$again = @(& $easy @())
+		Check ($first[-1] -match '^Your server is ready' -and $again[-1] -match '^Your server is ready' -and $startup -notmatch 'CHANGE_ME' -and $startup -eq [IO.File]::ReadAllText("$instance\Admin\Startup.txt") -and
+			$mods -match 'bfvr-sync\s+fun-bots' -and $mods -eq [IO.File]::ReadAllText("$instance\Admin\ModList.txt") -and (Test-Path "$instance\server.key")) '17 easy: key, passwords, VR and bots in one go; again: nothing changed'
+	}
+} finally { if (Test-Path -LiteralPath $made) { Remove-Item -LiteralPath $made -Recurse -Force } }
 exit $script:failed
