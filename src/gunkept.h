@@ -17,6 +17,7 @@ struct Frame {
     int hand = 0;            // which: 0 the left, 1 the right
     bool gripped = false;    // the right hand's own grip closed (not the one frozen for the gun through a hold)
     bool gunInRight = false; // the right hand holds the gun by its pistol grip, as the hands' step before left it
+    bool stowed = false;     // the hands have the gun on the body
     int slot = -1;           // the game's slot in hand (0 the primary, 1 the sidearm)
 };
 
@@ -28,21 +29,28 @@ public:
         was_ = f.valid && f.holding;
         if (!f.valid) {
             slot_ = -1;
+            letGo_ = false;
             return -1;
         }
         if (began) {
             // (A second grenade before the gun came back: still the same gun in the same grip.)
             if (f.hand != 0 || !f.gripped)
                 slot_ = -1;
-            else if (slot_ < 0 && f.gunInRight && (f.slot == 0 || f.slot == 1))
+            else if (slot_ < 0 && !letGo_ && f.gunInRight && (f.slot == 0 || f.slot == 1))
                 slot_ = f.slot;
             back_ = open_ = 0.0f;
+        }
+        if (letGo_) {
+            back_ = f.holding ? 0.0f : back_ + f.seconds;
+            if ((f.stowed && (f.slot == 0 || f.slot == 1)) || back_ > kBackSeconds)
+                letGo_ = false;
         }
         if (slot_ < 0)
             return -1;
         open_ = f.gripped ? 0.0f : open_ + f.seconds;
         if (open_ >= kOpenSeconds || (f.holding && f.hand != 0)) {
             slot_ = -1;  // (let go of: the sling has it from here)
+            letGo_ = open_ >= kOpenSeconds;
             return -1;
         }
         if (f.holding)
@@ -52,9 +60,13 @@ public:
         return slot_ >= 0 && f.slot != slot_ ? slot_ : -1;
     }
 
+    // Let go of while the game had the grenade: the hands, told of no let-go through a hold, still count it held. True till they have put it away
+    // (hands_grenades.inl tells them as the game has the gun again), so it never comes back into that hand, open or closed on nothing.
+    bool LetGo() const { return letGo_; }
+
 private:
     int slot_ = -1;
-    bool was_ = false;
+    bool was_ = false, letGo_ = false;
     float back_ = 0.0f, open_ = 0.0f;
 };
 
