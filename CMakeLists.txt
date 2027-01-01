@@ -143,6 +143,7 @@ add_library(bf3vr SHARED
     src/vrpaint.cpp
     src/footsteps.cpp
     src/placecheck.cpp
+    src/gunmeshlock.cpp
     src/gripprompts.cpp
     src/controlwords.cpp
     src/hudplacerun.cpp
@@ -2314,6 +2315,11 @@ add_executable(bagthrowtest tools/bagthrowtest.cpp)
 # Where a gadget set down by hand stands when a wall or a kerb takes the room the game asks for at the hand's place (src/placespot.h, #97): the nearest
 # free place round the hand, 50 cm at most, never behind the feet; and the first bytes of the game's own check, which placecheck.cpp hooks.
 add_executable(placespottest tools/placespottest.cpp)
+# A gun's two meshes looked up by one thread at a time (src/gunmeshlock.h, #137): the two eyes' jobs at the game's own steps with no lock (one hands on an
+# emptied slot: the crash at vu.exe+133C137) and with it (never, each gun told once), and the game's code there as read in VU's client.
+add_executable(gunmeshlocktest tools/gunmeshlocktest.cpp)
+# The physics' step length as VU gives it to the game (src/vustep.h, #154), for the log beside a view that lurches: both of its words found, no others taken.
+add_executable(vusteptest tools/vusteptest.cpp)
 # The launcher under a rifle in multiplayer (src/underbarrel.h, #78): its draws, a second weapon by the rifle's name in slot 2, whose gun the hands hold; and
 # worked by the hand on its grip (src/launcherhand.h): in the hands while it's held, its own trigger, the rifle's never firing it, the rifle back after.
 add_executable(underbarreltest tools/underbarreltest.cpp)

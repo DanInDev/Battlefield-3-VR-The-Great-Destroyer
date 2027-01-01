@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <utility>
 
 #include "camera.h"
 #include "fardetail.h"
@@ -19,6 +21,7 @@
 #include "skin.h"
 #include "input.h"
 #include "tankrun.h"
+#include "togetherpolicy.h"
 #include "log.h"
 #include "mountseat.h"
 #include "podhalf.h"
@@ -28,6 +31,7 @@
 #include "seatroomrun.h"
 #include "jetgripsrun.h"
 #include "viewturn.h"
+#include "vustep.h"
 
 namespace {
 
@@ -253,6 +257,18 @@ void MoveWindows(uint8_t* const eye[2]) {
     s_state = 1;
 }
 
+// The physics' step length as VU gives it to the game now, for the log (vustep.h, #154): a server here steps 30 times a second, 0.0333 s each.
+const char* StepWords() {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)
+        return "";
+    static char s_words[96];
+    vustep::Step step;
+    if (!vustep::Take([](uint32_t at, void* out, size_t size) { return camera::SafeRead(at, out, size); }, step))
+        return "; VU's physics step not read";
+    sprintf_s(s_words, "; VU's physics step %.5f s%s", step.single, step.agree ? "" : ", its other word at odds with it");
+    return s_words;
+}
+
 // The two views made into the eyes: both start from the first view's cameras (the game's own),
 // are turned to the head, and are shifted half the eye distance each way along the head's right.
 // The first-person camera is turned only with a scripted main camera (a cutscene's or a ride's), by
@@ -333,11 +349,14 @@ void MakeEyes(uint8_t* views) {
             std::memcpy(s_rideRows, game, sizeof(s_rideRows));
             s_haveRide = true;
             camera::NoteSeatCamera(s_rideRows);
+            static bool s_stepSaid = false;  // (once a run, in a smooth session too: something to compare a lurching one's with)
+            if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !std::exchange(s_stepSaid, true))
+                Log("Cockpit: a seat taken%s", StepWords());
             static cockpit::Lurch s_lurch;
             static ULONGLONG s_lurchAt = 0;
             const ULONGLONG at = GetTickCount64();
             if (int times = 0; s_lurch.Step(std::atan2(s_rideRows[8], -s_rideRows[10]), (at - s_lurchAt) / 1000.0f, times) && mountseat::Cockpit() != cockpit::Kind::kPassenger)  // (his own gun's kick)
-                Log("Cockpit: the game's own view lurched back %d times in the last second while it turned (the server pulling the client's turn back? #154)", times);
+                Log("Cockpit: the game's own view lurched back %d times in the last second while it turned (the server pulling the client's turn back? #154)%s", times, StepWords());
             s_lurchAt = at;
         } else if (s_haveRide) {
             for (int e = 0; e < 2; ++e)
